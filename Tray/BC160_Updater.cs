@@ -714,6 +714,8 @@ namespace BC160Updater
                     if (root == null) { m.ErrorMessage = "Пустой ответ манифеста."; return m; }
 
                     m.LatestVersion = Str(root, "latest_version");
+                    string updType  = Str(root, "update_type", "hotfix");
+                    string baseVer  = Str(root, "base_version");
                     m.UmdVersion    = Str(root, "umd_version");
                     m.KmdVersions   = Str(root, "kmd_versions");
                     m.ReleaseUrl    = Str(root, "release_url", m.ReleaseUrl);
@@ -735,11 +737,15 @@ namespace BC160Updater
                     var delta = root.ContainsKey("delta") ? root["delta"] as Dictionary<string, object> : null;
                     var full  = root.ContainsKey("full")  ? root["full"]  as Dictionary<string, object> : null;
 
-                    if (delta != null)
+                    bool forceFull  = string.Equals(updType, "major", StringComparison.OrdinalIgnoreCase);
+                    bool hasPackDir = !string.IsNullOrEmpty(local.InstallDir) && Directory.Exists(local.InstallDir);
+
+                    if (!forceFull && delta != null)
                     {
                         string minFrom = Str(delta, "min_from_version");
+                        if (string.IsNullOrEmpty(minFrom)) minFrom = baseVer;
                         string dUrl    = Str(delta, isFsr4 ? "fsr4_url" : "clean_url");
-                        if (!string.IsNullOrEmpty(dUrl) && (string.IsNullOrEmpty(minFrom) || CompareVersions(local.PackageVersion, minFrom) >= 0))
+                        if (!string.IsNullOrEmpty(dUrl) && hasPackDir && (string.IsNullOrEmpty(minFrom) || CompareVersions(local.PackageVersion, minFrom) >= 0))
                         {
                             m.IsDelta         = true;
                             m.RequiresOffline = Bool(delta, "requires_offline", false);
@@ -2240,6 +2246,10 @@ namespace BC160Updater
                 await CheckForUpdatesAsync(false);
                 return;
             }
+            // Refresh manifest right before download so ExpectedSha256 is never stale
+            var fresh = await Task.Run(() => Engine.FetchManifest(_local));
+            if (fresh != null && string.IsNullOrEmpty(fresh.ErrorMessage) && !string.IsNullOrEmpty(fresh.DownloadUrl))
+                _remote = fresh;
 
             if (_remote.RequiresOffline)
             {
@@ -2370,8 +2380,55 @@ namespace BC160Updater
             }
         }
 
+        private static void SafeFileOverwrite(string src, string dst)
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(dst));
+            try
+            {
+                File.Copy(src, dst, true);
+            }
+            catch
+            {
+                string oldPath = dst + ".old_" + Environment.TickCount;
+                try { if (File.Exists(dst)) File.Move(dst, oldPath); } catch { }
+                File.Copy(src, dst, true);
+            }
+        }
+
         private void ApplyOrLaunchExtracted(string extractDir, bool isDelta)
         {
+            // 1) Delta / Hotfix patch: merge ONLY changed files over existing _local.InstallDir + C:\AMD_UMD_Custom!
+            if (isDelta && !string.IsNullOrEmpty(_local.InstallDir) && Directory.Exists(_local.InstallDir))
+            {
+                foreach (var f in Directory.GetFiles(extractDir, "*", SearchOption.AllDirectories))
+                {
+                    string rel = f.Substring(extractDir.Length).TrimStart('\\');
+                    string dst = Path.Combine(_local.InstallDir, rel);
+                    try { SafeFileOverwrite(f, dst); } catch { }
+
+                    // Also sync live tray / updater tools into C:\AMD_UMD_Custom
+                    string fn = Path.GetFileName(f);
+                    if (fn.Equals("BC160_FSR4_Tray.exe", StringComparison.OrdinalIgnoreCase) && File.Exists(Path.Combine(Engine.CustomRoot, fn)))
+                        try { SafeFileOverwrite(f, Path.Combine(Engine.CustomRoot, fn)); } catch { }
+                    else if (fn.Equals("BC160_Updater.exe", StringComparison.OrdinalIgnoreCase))
+                        try { SafeFileOverwrite(f, Path.Combine(Engine.CustomRoot, fn)); } catch { }
+                }
+
+                // Launch the freshly patched GUI installer directly from _local.InstallDir (where full KMD/Adrenalin binaries live!)
+                _lblUpdProgress.Text = "Хотфикс применён в " + _local.InstallDir + " — запускаю установщик...";
+                string guiExe = Path.Combine(_local.InstallDir, "BC160_Installer.exe");
+                if (File.Exists(guiExe))
+                {
+                    Process.Start(new ProcessStartInfo(guiExe) { WorkingDirectory = _local.InstallDir, UseShellExecute = true, Verb = "runas" });
+                    return;
+                }
+                var b2 = Directory.GetFiles(_local.InstallDir, "Install_BC160*.bat", SearchOption.TopDirectoryOnly);
+                if (b2.Length > 0)
+                    Process.Start(new ProcessStartInfo(b2[0]) { WorkingDirectory = _local.InstallDir, UseShellExecute = true, Verb = "runas" });
+                return;
+            }
+
+            // 2) Full package: launch BC160_Installer.exe (preferred) or Install_BC160*.bat from extracted folder
             var guis = Directory.GetFiles(extractDir, "BC160_Installer.exe", SearchOption.AllDirectories);
             if (guis.Length > 0)
             {
@@ -2389,22 +2446,6 @@ namespace BC160Updater
                     UseShellExecute = true,
                     Verb = "runas"
                 });
-                return;
-            }
-            // Delta patch without root .bat -> open extracted folder or copy over known install_dir
-            if (isDelta && !string.IsNullOrEmpty(_local.InstallDir) && Directory.Exists(_local.InstallDir))
-            {
-                foreach (var f in Directory.GetFiles(extractDir, "*", SearchOption.AllDirectories))
-                {
-                    string rel = f.Substring(extractDir.Length).TrimStart('\\');
-                    string dst = Path.Combine(_local.InstallDir, rel);
-                    Directory.CreateDirectory(Path.GetDirectoryName(dst));
-                    File.Copy(f, dst, true);
-                }
-                _lblUpdProgress.Text = "Патч применён в " + _local.InstallDir;
-                var b2 = Directory.GetFiles(_local.InstallDir, "Install_BC160*.bat", SearchOption.TopDirectoryOnly);
-                if (b2.Length > 0)
-                    Process.Start(new ProcessStartInfo(b2[0]) { WorkingDirectory = _local.InstallDir, UseShellExecute = true, Verb = "runas" });
                 return;
             }
             _lblUpdProgress.Text = "Распаковано в " + extractDir;
