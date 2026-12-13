@@ -556,7 +556,7 @@ namespace BC160Installer
             try { using (var k = Registry.CurrentUser.CreateSubKey(@"Software\BC160_FSR4_Tray")) if (k != null) k.SetValue("UiLang", lang, RegistryValueKind.String); } catch { }
             if (_lblLangRu != null) _lblLangRu.ForeColor = IsRu ? Theme.AmdRed : Theme.TextSecondary;
             if (_lblLangEn != null) _lblLangEn.ForeColor = !IsRu ? Theme.AmdRed : Theme.TextSecondary;
-            Text = T("AMD BC-160 — Установщик драйвера WHQL v3.1", "AMD BC-160 — WHQL Driver Installer v3.1");
+            Text = T("AMD BC-160 — Установщик драйвера WHQL v3.1.1", "AMD BC-160 — WHQL Driver Installer v3.1.1");
             foreach (var a in _i18n) a();
             UpdateNetWarnText();
             PopulateHwCard();
@@ -571,11 +571,13 @@ namespace BC160Installer
         private FlatButton _btnKmd2451, _btnKmd22103;
         private FlatButton _btnSpptSafe, _btnSpptOc, _btnSpptNone;
         private FlatButton _btnFsrLite, _btnFsrFull, _btnFsrStock;
-        private AdrenalinToggle _togCleanInstall, _togIgpu, _togUmd, _togOd8;
+        private AdrenalinToggle _togCleanInstall, _togIgpu, _togUmd, _togOd8, _togAutoReboot;
         private FlatProgressBar _pbInstall;
         private Label _lblStatus;
         private TextBox _txtLog;
         private FlatButton _btnStartInstall, _btnReboot;
+        private System.Windows.Forms.Timer _rebootTimer;
+        private int _rebootCountdown;
 
         // Tools tab dynamic controls
         private AdrenalinToggle _dtUmd, _dtOd8, _dtHybrid, _dtMpo, _dtBootWake;
@@ -603,7 +605,7 @@ namespace BC160Installer
             BackColor       = Theme.BgWindow;
             ForeColor       = Theme.TextPrimary;
             Font            = Theme.FontBody;
-            Text            = T("AMD BC-160 — Установщик драйвера WHQL v3.1", "AMD BC-160 — WHQL Driver Installer v3.1");
+            Text            = T("AMD BC-160 — Установщик драйвера WHQL v3.1.1", "AMD BC-160 — WHQL Driver Installer v3.1.1");
             DoubleBuffered  = true;
 
             BuildHeader();
@@ -648,7 +650,7 @@ namespace BC160Installer
 
             var lblBrand = new Label
             {
-                Text = "BC-160 INSTALLER  |  v3.1",
+                Text = "BC-160 INSTALLER  |  v3.1.1",
                 Font = Theme.FontBrand, ForeColor = Theme.TextPrimary, AutoSize = true, Location = new Point(62, 15), BackColor = Color.Transparent
             };
             lblBrand.MouseDown += (s, e) => { if (e.Button == MouseButtons.Left) { ReleaseCapture(); SendMessage(Handle, WM_NCLBUTTONDOWN, HT_CAPTION, 0); } };
@@ -760,22 +762,23 @@ namespace BC160Installer
             _btnSpptOc.Click   += (s, e) => setSppt("oc");
             _btnSpptNone.Click += (s, e) => setSppt("none");
 
-            // Toggles (function FIRST, technical name AFTER)
-            int ty = 166;
+            // Toggles (function FIRST, technical name AFTER — 5 crisp rows at 28px step)
+            int ty = 162;
             _togCleanInstall = AddOptToggle(cardOpt, "Удалить старые дрова AMD и кэш перед установкой (Clean Install)", "Wipe old AMD display drivers & shader cache first (Clean Install)", ty, true);
-            _togIgpu         = AddOptToggle(cardOpt, "Драйвер на встройку / вторую видеокарту AMD (WHQL iGPU / RX 500)", "Install WHQL driver on AMD iGPU / secondary AMD GPU (Vega / RX 500)", ty + 34, _hw.RecommendIgpu);
-            _togUmd          = AddOptToggle(cardOpt, "Новые DX12 SM 6.8 / Vulkan 1.4 / OpenGL 4.6 (Стек UMD 26.11.2)", "Modern DX12 SM 6.8 / Vulkan 1.4 / OpenGL 4.6 (UMD 26.11.2 Stack)", ty + 68, true);
-            _togOd8          = AddOptToggle(cardOpt, "Ползунки разгона, вольтажа и кулера в Adrenalin (OD8 Bridge)", "Unlock overclock, voltage & fan sliders in Adrenalin (OD8 Bridge)", ty + 102, true);
+            _togIgpu         = AddOptToggle(cardOpt, "Драйвер на встройку / вторую видеокарту AMD (WHQL iGPU / RX 500)", "Install WHQL driver on AMD iGPU / secondary AMD GPU (Vega / RX 500)", ty + 28, _hw.RecommendIgpu);
+            _togUmd          = AddOptToggle(cardOpt, "Новые DX12 SM 6.8 / Vulkan 1.4 / OpenGL 4.6 (Стек UMD 26.11.2)", "Modern DX12 SM 6.8 / Vulkan 1.4 / OpenGL 4.6 (UMD 26.11.2 Stack)", ty + 56, true);
+            _togOd8          = AddOptToggle(cardOpt, "Ползунки разгона, вольтажа и кулера в Adrenalin (OD8 Bridge)", "Unlock overclock, voltage & fan sliders in Adrenalin (OD8 Bridge)", ty + 84, true);
+            _togAutoReboot   = AddOptToggle(cardOpt, "Автоперезагрузка ПК после установки (при белом экране — ждите)", "Auto-reboot PC after install (if screen turns white — just wait)", ty + 112, true);
 
             cardOpt.Controls.AddRange(new Control[] { _btnKmd2451, _btnKmd22103, _btnSpptSafe, _btnSpptOc, _btnSpptNone });
 
             // FSR 4 selector (unified build: Lite / Full / Skip FSR 4 for 100% clean anti-cheat install)
             if (_hw.IsFsr4Edition)
             {
-                cardOpt.Controls.Add(L(new Label { Font = Theme.FontSmall, ForeColor = Theme.TextSecondary, Location = new Point(18, 304), AutoSize = true }, "Масштабирование FSR 4 (можно не ставить — чистый драйвер для античитов):", "FSR 4 Upscaling (or skip for 100% clean stock anti-cheat driver):"));
-                _btnFsrLite  = new FlatButton { Text = "FSR 4.1.2 Lite (4L)", Location = new Point(18, 324),  Size = new Size(182, 32), IsSelected = true };
-                _btnFsrFull  = new FlatButton { Text = "FSR 4.1.2 Full (4F)", Location = new Point(206, 324), Size = new Size(182, 32), IsSelected = false };
-                _btnFsrStock = L(new FlatButton { Location = new Point(394, 324), Size = new Size(182, 32), IsSelected = false }, "Не ставить FSR 4 (Чистый)", "Skip FSR 4 (Clean / EAC)");
+                cardOpt.Controls.Add(L(new Label { Font = Theme.FontSmall, ForeColor = Theme.TextSecondary, Location = new Point(18, 306), AutoSize = true }, "Масштабирование FSR 4 (можно не ставить — чистый драйвер для античитов):", "FSR 4 Upscaling (or skip for 100% clean stock anti-cheat driver):"));
+                _btnFsrLite  = new FlatButton { Text = "FSR 4.1.2 Lite (4L)", Location = new Point(18, 326),  Size = new Size(182, 32), IsSelected = true };
+                _btnFsrFull  = new FlatButton { Text = "FSR 4.1.2 Full (4F)", Location = new Point(206, 326), Size = new Size(182, 32), IsSelected = false };
+                _btnFsrStock = L(new FlatButton { Location = new Point(394, 326), Size = new Size(182, 32), IsSelected = false }, "Не ставить FSR 4 (Чистый)", "Skip FSR 4 (Clean / EAC)");
                 Action<string> setFsr = m =>
                 {
                     _selFsr4 = m;
@@ -790,14 +793,14 @@ namespace BC160Installer
 
             // Bottom: Live Log + Progress + Action Buttons
             var logBox = new SharpPanel { Location = new Point(20, 404), Size = new Size(918, 126), BackColor = Theme.BgInput };
-            _txtLog = new TextBox
+            _txtLog = L(new TextBox
             {
                 Location = new Point(10, 8), Size = new Size(898, 110),
                 Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Vertical,
                 BackColor = Theme.BgInput, ForeColor = Color.FromArgb(204, 204, 204),
-                BorderStyle = BorderStyle.None, Font = Theme.FontMono,
-                Text = T("Готов к установке. Проверьте выбранное ядро и нажмите «УСТАНОВИТЬ ДРАЙВЕР».", "Ready to install. Verify kernel selection and click INSTALL DRIVER.")
-            };
+                BorderStyle = BorderStyle.None, Font = Theme.FontMono
+            }, "Готов к установке. Проверьте выбранное ядро и нажмите «УСТАНОВИТЬ ДРАЙВЕР».\r\nПримечание: если при установке (особенно вместе со встройкой) экран на BC-160 станет белым — не пугайтесь, просто дождитесь автоперезагрузки (или перезагрузите ПК вручную), после ребута изображение появится.",
+               "Ready to install. Verify kernel selection and click INSTALL DRIVER.\r\nNote: if the BC-160 screen turns white during install (especially with an active iGPU), do not panic — just wait for auto-reboot (or reboot manually); display output appears right after reboot.");
             ApplyDarkTheme(_txtLog);
             logBox.Controls.Add(_txtLog);
 
@@ -810,8 +813,28 @@ namespace BC160Installer
             _btnReboot = L(new FlatButton { IsPrimary = false, Location = new Point(267, 554), Size = new Size(175, 38) }, "ПЕРЕЗАГРУЗИТЬ ПК", "REBOOT PC");
             _btnReboot.Click += (s, e) =>
             {
+                if (_rebootTimer != null && _rebootTimer.Enabled)
+                {
+                    CancelAutoReboot();
+                    return;
+                }
                 if (MessageBox.Show(T("Перезагрузить компьютер сейчас?", "Reboot your PC now?"), T("Перезагрузка", "Reboot"), MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
                     Process.Start("shutdown.exe", "/r /t 2");
+            };
+
+            _rebootTimer = new System.Windows.Forms.Timer { Interval = 1000 };
+            _rebootTimer.Tick += (s, e) =>
+            {
+                _rebootCountdown--;
+                if (_rebootCountdown <= 0)
+                {
+                    _rebootTimer.Stop();
+                    _lblStatus.Text = T("Перезагрузка ПК...", "Rebooting PC...");
+                    try { Process.Start("shutdown.exe", "/r /t 1"); } catch { }
+                    return;
+                }
+                _lblStatus.ForeColor = Theme.WarnAmber;
+                _lblStatus.Text = T("Автоперезагрузка через " + _rebootCountdown + " с... (нажмите «ОТМЕНИТЬ»)", "Auto-reboot in " + _rebootCountdown + "s... (click CANCEL)");
             };
 
             _pageInstall.Controls.AddRange(new Control[] { cardHw, _netWarnPanel, cardOpt, logBox, _pbInstall, _btnStartInstall, _btnReboot, _lblStatus });
@@ -1107,10 +1130,36 @@ namespace BC160Installer
             _lblStatus.Text = _togCleanInstall.Checked
                 ? T("Очистка старых драйверов и установка...", "Wiping old AMD drivers & installing...")
                 : T("Установка драйвера BC-160...", "Installing BC-160 driver...");
-            await RunPsBackendAsync(sbArgs.ToString(), _txtLog, updateProgress: true);
+            int exitCode = await RunPsBackendAsync(sbArgs.ToString(), _txtLog, updateProgress: true);
             _hw = HwProbe.Collect();
             PopulateHwCard();
             SyncDynamicStates();
+
+            if (exitCode == 0 && _togAutoReboot != null && _togAutoReboot.Checked)
+            {
+                StartAutoRebootCountdown();
+            }
+        }
+
+        private void StartAutoRebootCountdown()
+        {
+            _rebootCountdown = 10;
+            _btnReboot.IsPrimary = true;
+            _btnReboot.Text = T("ОТМЕНИТЬ РЕБУТ", "CANCEL REBOOT");
+            _btnReboot.Invalidate();
+            _lblStatus.ForeColor = Theme.WarnAmber;
+            _lblStatus.Text = T("Автоперезагрузка через 10 с... (нажмите «ОТМЕНИТЬ»)", "Auto-reboot in 10s... (click CANCEL)");
+            _rebootTimer.Start();
+        }
+
+        private void CancelAutoReboot()
+        {
+            if (_rebootTimer != null) _rebootTimer.Stop();
+            _btnReboot.IsPrimary = false;
+            _btnReboot.Text = T("ПЕРЕЗАГРУЗИТЬ ПК", "REBOOT PC");
+            _btnReboot.Invalidate();
+            _lblStatus.ForeColor = Theme.OkGreen;
+            _lblStatus.Text = T("Автоперезагрузка отменена. Перезагрузите ПК вручную.", "Auto-reboot cancelled. Reboot your PC manually.");
         }
 
         private async Task RunActionAsync(string actionName, bool switchToInstall = true)
