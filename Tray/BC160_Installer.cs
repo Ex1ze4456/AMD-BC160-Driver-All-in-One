@@ -648,7 +648,7 @@ namespace BC160Installer
 
             var lblBrand = new Label
             {
-                Text = _hw.IsFsr4Edition ? "BC-160 INSTALLER  |  FSR 4 LITE" : "BC-160 INSTALLER  |  CLEAN",
+                Text = "BC-160 INSTALLER  |  v3.1",
                 Font = Theme.FontBrand, ForeColor = Theme.TextPrimary, AutoSize = true, Location = new Point(62, 15), BackColor = Color.Transparent
             };
             lblBrand.MouseDown += (s, e) => { if (e.Button == MouseButtons.Left) { ReleaseCapture(); SendMessage(Handle, WM_NCLBUTTONDOWN, HT_CAPTION, 0); } };
@@ -769,22 +769,22 @@ namespace BC160Installer
 
             cardOpt.Controls.AddRange(new Control[] { _btnKmd2451, _btnKmd22103, _btnSpptSafe, _btnSpptOc, _btnSpptNone });
 
-            // FSR 4 selector (only if FSR4-Lite edition)
+            // FSR 4 selector (unified build: Lite / Full / Skip FSR 4 for 100% clean anti-cheat install)
             if (_hw.IsFsr4Edition)
             {
-                cardOpt.Controls.Add(L(new Label { Font = Theme.FontSmall, ForeColor = Theme.TextSecondary, Location = new Point(18, 304), AutoSize = true }, "Стартовый режим FSR 4 (переключается в трее / горячей клавишей):", "Initial FSR 4 mode (switchable via tray / hotkey without reboot):"));
+                cardOpt.Controls.Add(L(new Label { Font = Theme.FontSmall, ForeColor = Theme.TextSecondary, Location = new Point(18, 304), AutoSize = true }, "Масштабирование FSR 4 (можно не ставить — чистый драйвер для античитов):", "FSR 4 Upscaling (or skip for 100% clean stock anti-cheat driver):"));
                 _btnFsrLite  = new FlatButton { Text = "FSR 4.1.2 Lite (4L)", Location = new Point(18, 324),  Size = new Size(182, 32), IsSelected = true };
                 _btnFsrFull  = new FlatButton { Text = "FSR 4.1.2 Full (4F)", Location = new Point(206, 324), Size = new Size(182, 32), IsSelected = false };
-                _btnFsrStock = L(new FlatButton { Location = new Point(394, 324), Size = new Size(182, 32), IsSelected = false }, "Stock AMD (Античит)", "Stock AMD (Anti-Cheat)");
+                _btnFsrStock = L(new FlatButton { Location = new Point(394, 324), Size = new Size(182, 32), IsSelected = false }, "Не ставить FSR 4 (Чистый)", "Skip FSR 4 (Clean / EAC)");
                 Action<string> setFsr = m =>
                 {
                     _selFsr4 = m;
-                    _btnFsrLite.IsSelected = (m == "lite"); _btnFsrFull.IsSelected = (m == "full"); _btnFsrStock.IsSelected = (m == "stock");
+                    _btnFsrLite.IsSelected = (m == "lite"); _btnFsrFull.IsSelected = (m == "full"); _btnFsrStock.IsSelected = (m == "off");
                     _btnFsrLite.Invalidate(); _btnFsrFull.Invalidate(); _btnFsrStock.Invalidate();
                 };
                 _btnFsrLite.Click  += (s, e) => setFsr("lite");
                 _btnFsrFull.Click  += (s, e) => setFsr("full");
-                _btnFsrStock.Click += (s, e) => setFsr("stock");
+                _btnFsrStock.Click += (s, e) => setFsr("off");
                 cardOpt.Controls.AddRange(new Control[] { _btnFsrLite, _btnFsrFull, _btnFsrStock });
             }
 
