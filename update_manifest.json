@@ -18,11 +18,11 @@
     "full":  {
                  "requires_offline":  true,
                  "fsr4_url":  "https://github.com/Ex1ze4456/AMD-BC160-Driver-and-UMD-Swapper/releases/download/v3.1/BC160-WHQL-AllInOne-26.11.2-DualKMD-WDDM31-v3.1.7z",
-                 "fsr4_sha256":  "0BBB55A094DBAE5BE2F952B6492E31EBBC5E20EB7EA4D82A313300E323CBB35B",
-                 "fsr4_size":  1368669745,
+                 "fsr4_sha256":  "054A9F9CA6A58F674009A0E977F320F6E384AC7408F751CE92D5525FF6D3870B",
+                 "fsr4_size":  1368669368,
                  "clean_url":  "https://github.com/Ex1ze4456/AMD-BC160-Driver-and-UMD-Swapper/releases/download/v3.1/BC160-WHQL-AllInOne-26.11.2-DualKMD-WDDM31-v3.1.7z",
-                 "clean_sha256":  "0BBB55A094DBAE5BE2F952B6492E31EBBC5E20EB7EA4D82A313300E323CBB35B",
-                 "clean_size":  1368669745
+                 "clean_sha256":  "054A9F9CA6A58F674009A0E977F320F6E384AC7408F751CE92D5525FF6D3870B",
+                 "clean_size":  1368669368
              },
     "log_upload_url":  "https://bc160-log-relay.vercel.app/api/upload",
     "log_upload_urls":  [
