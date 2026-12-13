@@ -1335,9 +1335,9 @@ namespace BC160Updater
         // Updates tab controls
         private Label _lblUpdBannerTitle, _lblUpdBannerSub, _lblUpdProgress;
         private SharpPanel _cardUpdate;
-        private TextBox _txtChangelog;
+        private TextBox _txtChangelog, _txtInstallDir;
         private FlatProgressBar _pbDownload;
-        private FlatButton _btnPrimaryAction, _btnCheckNow, _btnOpenGitHub;
+        private FlatButton _btnPrimaryAction, _btnCheckNow, _btnOpenGitHub, _btnBrowseDir;
         private Panel _kvConfigPanel;
         private AdrenalinToggle _togAutostart, _togNotify, _togAutoBackup;
 
@@ -1671,11 +1671,11 @@ namespace BC160Updater
                 AutoSize  = true
             };
 
-            var chgBox = new SharpPanel { Location = new Point(20, 104), Size = new Size(518, 290), BackColor = Theme.BgInput };
+            var chgBox = new SharpPanel { Location = new Point(20, 104), Size = new Size(518, 236), BackColor = Theme.BgInput };
             _txtChangelog = new TextBox
             {
                 Location    = new Point(10, 10),
-                Size        = new Size(498, 270),
+                Size        = new Size(498, 216),
                 Multiline   = true,
                 ReadOnly    = true,
                 ScrollBars  = ScrollBars.Vertical,
@@ -1687,6 +1687,41 @@ namespace BC160Updater
             };
             ApplyDarkTheme(_txtChangelog);
             chgBox.Controls.Add(_txtChangelog);
+
+            var lblDirHdr = new Label
+            {
+                Text      = "ПАПКА УСТАНОВКИ ПАКЕТА",
+                Font      = Theme.FontSection,
+                ForeColor = Theme.TextSecondary,
+                Location  = new Point(20, 348),
+                AutoSize  = true
+            };
+            var dirBox = new SharpPanel { Location = new Point(20, 368), Size = new Size(408, 30), BackColor = Theme.BgInput };
+            _txtInstallDir = new TextBox
+            {
+                Location    = new Point(8, 6),
+                Size        = new Size(392, 18),
+                ReadOnly    = true,
+                BackColor   = Theme.BgInput,
+                ForeColor   = Theme.TextPrimary,
+                BorderStyle = BorderStyle.None,
+                Font        = Theme.FontSmall,
+                Text        = GetTargetInstallDir()
+            };
+            dirBox.Controls.Add(_txtInstallDir);
+
+            _btnBrowseDir = new FlatButton { Text = "ВЫБРАТЬ", IsPrimary = false, Location = new Point(436, 368), Size = new Size(102, 30) };
+            _btnBrowseDir.Click += (s, e) =>
+            {
+                using (var fbd = new FolderBrowserDialog { Description = "Выберите папку для загрузки и установки пакета драйвера BC-160", SelectedPath = GetTargetInstallDir() })
+                {
+                    if (fbd.ShowDialog(this) == DialogResult.OK && !string.IsNullOrWhiteSpace(fbd.SelectedPath))
+                    {
+                        Engine.SetStringPref("InstallTargetDir", fbd.SelectedPath);
+                        _txtInstallDir.Text = fbd.SelectedPath;
+                    }
+                }
+            };
 
             _pbDownload = new FlatProgressBar { Location = new Point(20, 412), Size = new Size(518, 6), Value = 0 };
             _lblUpdProgress = new Label
@@ -1737,6 +1772,7 @@ namespace BC160Updater
 
             _cardUpdate.Controls.AddRange(new Control[] {
                 _lblUpdBannerTitle, _lblUpdBannerSub, lblChgHdr, chgBox,
+                lblDirHdr, dirBox, _btnBrowseDir,
                 _pbDownload, _lblUpdProgress, _btnPrimaryAction, _btnCheckNow, _btnOpenGitHub
             });
 
@@ -2123,9 +2159,18 @@ namespace BC160Updater
         // =====================================================================
         // State Refresh & Actions
         // =====================================================================
+        private string GetTargetInstallDir()
+        {
+            string pref = Engine.GetStringPref("InstallTargetDir", "");
+            if (!string.IsNullOrWhiteSpace(pref)) return pref;
+            if (_local != null && !string.IsNullOrWhiteSpace(_local.InstallDir) && Directory.Exists(_local.InstallDir)) return _local.InstallDir;
+            return @"C:\BC160_Driver";
+        }
+
         private void RefreshLocalState()
         {
             _local = Engine.CollectLocalStatus();
+            if (_txtInstallDir != null) _txtInstallDir.Text = GetTargetInstallDir();
 
             _kvConfigPanel.Controls.Clear();
             AddKvRow(_kvConfigPanel, "Версия пакета", "v" + _local.PackageVersion, 0);
@@ -2306,26 +2351,30 @@ namespace BC160Updater
                         throw new Exception("Контрольная сумма SHA-256 не совпала! Файл повреждён.\nОжидалось: " + _remote.ExpectedSha256 + "\nПолучено: " + actual);
                 }
 
-                // Step 4: Extract & launch installer
-                string extractDir = Path.Combine(dlDir, "Extracted");
-                if (Directory.Exists(extractDir)) try { Directory.Delete(extractDir, true); } catch { }
-                Directory.CreateDirectory(extractDir);
-
+                // Step 4: Extract & apply or launch installer (using user-selected install folder)
+                string targetDir = GetTargetInstallDir();
                 if (dstFile.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
                 {
-                    _lblUpdProgress.Text = "Распаковка ZIP-патча...";
+                    string extractDir = Path.Combine(dlDir, "Extracted");
+                    if (Directory.Exists(extractDir)) try { Directory.Delete(extractDir, true); } catch { }
+                    Directory.CreateDirectory(extractDir);
+                    _lblUpdProgress.Text = "Распаковка обновления...";
                     await Task.Run(() => ZipFile.ExtractToDirectory(dstFile, extractDir));
                     ApplyOrLaunchExtracted(extractDir, isDelta: _remote.IsDelta);
+                    try { File.Delete(dstFile); } catch { }
+                    try { Directory.Delete(extractDir, true); } catch { }
                 }
                 else
                 {
                     string sz = Engine.Find7zExe();
                     if (sz != null)
                     {
-                        _lblUpdProgress.Text = "Распаковка 7z архива (может занять ~1 мин)...";
-                        int rc = await Task.Run(() => Engine.RunHidden(sz, "x \"" + dstFile + "\" -o\"" + extractDir + "\" -y", 300000));
+                        Directory.CreateDirectory(targetDir);
+                        _lblUpdProgress.Text = "Распаковка пакета в " + targetDir + "...";
+                        int rc = await Task.Run(() => Engine.RunHidden(sz, "x \"" + dstFile + "\" -o\"" + targetDir + "\" -y", 300000));
                         if (rc != 0) throw new Exception("7-Zip вернул ошибку (код " + rc + "). Архив сохранён в: " + dstFile);
-                        ApplyOrLaunchExtracted(extractDir, isDelta: false);
+                        try { File.Delete(dstFile); } catch { }
+                        ApplyOrLaunchExtracted(targetDir, isDelta: false);
                     }
                     else
                     {
@@ -2408,16 +2457,18 @@ namespace BC160Updater
 
         private void ApplyOrLaunchExtracted(string extractDir, bool isDelta)
         {
-            // 1) Delta / Hotfix patch: apply 100% silently inside BC160_Updater (ZERO cmd.exe windows!)
-            if (isDelta && !string.IsNullOrEmpty(_local.InstallDir) && Directory.Exists(_local.InstallDir))
+            // 1) Delta / Hotfix patch: apply cleanly inside BC160_Updater
+            string destPackDir = (!string.IsNullOrEmpty(_local.InstallDir) && Directory.Exists(_local.InstallDir))
+                ? _local.InstallDir
+                : GetTargetInstallDir();
+            if (isDelta && Directory.Exists(destPackDir))
             {
                 foreach (var f in Directory.GetFiles(extractDir, "*", SearchOption.AllDirectories))
                 {
                     string rel = f.Substring(extractDir.Length).TrimStart('\\');
-                    string dst = Path.Combine(_local.InstallDir, rel);
+                    string dst = Path.Combine(destPackDir, rel);
                     try { SafeFileOverwrite(f, dst); } catch { }
 
-                    // Also sync live tray / updater tools into C:\AMD_UMD_Custom
                     string fn = Path.GetFileName(f);
                     if (fn.Equals("BC160_FSR4_Tray.exe", StringComparison.OrdinalIgnoreCase) && File.Exists(Path.Combine(Engine.CustomRoot, fn)))
                         try { SafeFileOverwrite(f, Path.Combine(Engine.CustomRoot, fn)); } catch { }
@@ -2425,15 +2476,14 @@ namespace BC160Updater
                         try { SafeFileOverwrite(f, Path.Combine(Engine.CustomRoot, fn)); } catch { }
                 }
 
-                // Run silent PowerShell ApplyHotfix (no window!) to apply registry/OpenCL/name/tray updates & bump installed_version.json
-                string ps1 = Path.Combine(_local.InstallDir, @"Data\Install_BC160_WHQL_v3.0.ps1");
+                string ps1 = Path.Combine(destPackDir, @"Data\Install_BC160_WHQL_v3.0.ps1");
                 if (File.Exists(ps1))
                 {
-                    _lblUpdProgress.Text = "Применение хотфикса v" + _remote.LatestVersion + " (без консольных окон)...";
+                    _lblUpdProgress.Text = "Установка обновления v" + _remote.LatestVersion + "...";
                     Application.DoEvents();
                     var psi = new ProcessStartInfo("powershell.exe", "-NoProfile -ExecutionPolicy Bypass -File \"" + ps1 + "\" -Lang ru -GuiAction ApplyHotfix")
                     {
-                        WorkingDirectory = _local.InstallDir,
+                        WorkingDirectory = destPackDir,
                         UseShellExecute  = false,
                         CreateNoWindow   = true,
                         WindowStyle      = ProcessWindowStyle.Hidden
@@ -2446,7 +2496,7 @@ namespace BC160Updater
 
                 RefreshLocalState();
                 _pbDownload.Value = 100;
-                _lblUpdProgress.Text = "Хотфикс v" + _remote.LatestVersion + " успешно применён!";
+                _lblUpdProgress.Text = "Обновление v" + _remote.LatestVersion + " установлено.";
                 if (_remote != null && Engine.CompareVersions(_remote.LatestVersion, _local.PackageVersion) <= 0)
                 {
                     _cardUpdate.LeftAccent = Theme.OkGreen;
@@ -2458,8 +2508,8 @@ namespace BC160Updater
                     _tray.Text = "AMD BC-160 Updater (v" + _local.PackageVersion + ")";
                     _cardUpdate.Invalidate();
                 }
-                _tray.ShowBalloonTip(3500, "Хотфикс v" + _remote.LatestVersion + " установлен",
-                    "Изменённые файлы и настройки обновлены без перекачки полного архива.", ToolTipIcon.Info);
+                _tray.ShowBalloonTip(3500, "Обновление v" + _remote.LatestVersion + " установлено",
+                    "Компоненты и настройки драйвера BC-160 обновлены.", ToolTipIcon.Info);
                 return;
             }
 
