@@ -1,16 +1,24 @@
-// BC160_Updater.cs — Built-in 1-Click Auto-Updater for AMD BC-160 Driver Tray
-// Supports both fast delta updates (.zip, no offline needed) and full KMD releases (.7z)
-// with SHA-256 verification, live download progress, and GitHub manifest + API fallback.
+// BC160_Updater.exe — AMD Software: Adrenalin Edition Styled Updater + Backup & Rollback Manager
+// Strictly flat dark Adrenalin UI (#121212 / #1C1C1C / #ED1C24), zero rounded AI chrome.
+// Features:
+//   - Optional background tray check + native Windows notifications (never forces updates)
+//   - Delta/Hotfix ZIP & Full 7z download with live MB/s speed, ETA, SHA-256 verification
+//   - Full System Backup & 1-Click Rollback (Registry, SPPT, UMD 26.11.2, FSR4, OD8 Bridge, System32 ADL, WHQL INF)
+//   - Auto-backup before applying any update
 // by @Ex1zeQuat
 
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
+using System.Drawing.Drawing2D;
+using System.Drawing.Text;
 using System.IO;
 using System.IO.Compression;
 using System.Net;
+using System.Runtime.InteropServices;
 using System.Security.Cryptography;
+using System.Security.Principal;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
@@ -18,87 +26,499 @@ using System.Web.Script.Serialization;
 using System.Windows.Forms;
 using Microsoft.Win32;
 
-namespace BC160Fsr4Tray
+namespace BC160Updater
 {
-    internal sealed class LocalInstallInfo
+    // =========================================================================
+    // Exact AMD Software: Adrenalin Edition Palette & Flat Controls
+    // =========================================================================
+    internal static class Theme
     {
-        public string Version = "1.3.6";
-        public string Edition = "FSR4"; // "FSR4" or "Clean"
-        public string Kernel  = "2210";
-        public string Umd     = "26.11.2";
+        public static readonly Color BgWindow      = Color.FromArgb(18, 18, 18);     // #121212
+        public static readonly Color BgHeader      = Color.FromArgb(26, 26, 26);     // #1A1A1A
+        public static readonly Color BgPanel       = Color.FromArgb(28, 28, 28);     // #1C1C1C
+        public static readonly Color BgPanelAlt    = Color.FromArgb(22, 22, 22);     // #161616
+        public static readonly Color BgInput       = Color.FromArgb(17, 17, 17);     // #111111
+        public static readonly Color BgRowSel      = Color.FromArgb(46, 20, 22);     // #2E1416
+        public static readonly Color Border        = Color.FromArgb(46, 46, 46);     // #2E2E2E
+        public static readonly Color BorderLight   = Color.FromArgb(68, 68, 68);     // #444444
+        public static readonly Color Divider       = Color.FromArgb(38, 38, 38);     // #262626
+
+        public static readonly Color AmdRed        = Color.FromArgb(237, 28, 36);    // #ED1C24
+        public static readonly Color AmdRedHover   = Color.FromArgb(255, 48, 56);    // #FF3038
+        public static readonly Color AmdRedDown    = Color.FromArgb(196, 20, 27);    // #C4141B
+
+        public static readonly Color BtnSec        = Color.FromArgb(38, 38, 38);     // #262626
+        public static readonly Color BtnSecHover   = Color.FromArgb(52, 52, 52);     // #343434
+        public static readonly Color BtnSecDown    = Color.FromArgb(30, 30, 30);     // #1E1E1E
+        public static readonly Color BtnDisabled   = Color.FromArgb(32, 32, 32);
+
+        public static readonly Color TextPrimary   = Color.FromArgb(242, 242, 242);  // #F2F2F2
+        public static readonly Color TextSecondary = Color.FromArgb(158, 158, 158);  // #9E9E9E
+        public static readonly Color TextMuted     = Color.FromArgb(105, 105, 105);  // #696969
+        public static readonly Color OkGreen       = Color.FromArgb(52, 199, 89);    // #34C759
+        public static readonly Color WarnAmber     = Color.FromArgb(235, 175, 45);   // #EBAF2D
+
+        public static readonly PrivateFontCollection CustomFonts = new PrivateFontCollection();
+        private static readonly string HeadingFamily;
+        private static readonly string BodyFamily;
+
+        public static readonly Font FontBrand;
+        public static readonly Font FontTab;
+        public static readonly Font FontSection;
+        public static readonly Font FontTitle;
+        public static readonly Font FontBody;
+        public static readonly Font FontBodyBold;
+        public static readonly Font FontSmall;
+        public static readonly Font FontMono = new Font("Consolas", 8.5f, FontStyle.Regular);
+
+        static Theme()
+        {
+            LoadLocalFonts();
+            HeadingFamily = PickFontFamily(new[] { "Klavika", "Klavika Medium", "Klavika Bold", "Klavika Basic", "Effra", "Segoe UI" });
+            BodyFamily    = PickFontFamily(new[] { "Effra", "Effra Medium", "Klavika", "Segoe UI" });
+
+            FontBrand    = MakeFont(HeadingFamily, 11.0f, FontStyle.Bold);
+            FontTab      = MakeFont(HeadingFamily, 9.25f, FontStyle.Bold);
+            FontSection  = MakeFont(HeadingFamily, 8.75f, FontStyle.Bold);
+            FontTitle    = MakeFont(HeadingFamily, 13.5f, FontStyle.Bold);
+            FontBody     = MakeFont(BodyFamily,    9.0f,  FontStyle.Regular);
+            FontBodyBold = MakeFont(BodyFamily,    9.0f,  FontStyle.Bold);
+            FontSmall    = MakeFont(BodyFamily,    8.25f, FontStyle.Regular);
+        }
+
+        private static void LoadLocalFonts()
+        {
+            string[] dirs = {
+                Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Fonts"),
+                Path.Combine(Engine.CustomRoot, "Fonts")
+            };
+            foreach (var d in dirs)
+            {
+                if (!Directory.Exists(d)) continue;
+                foreach (var f in Directory.GetFiles(d, "*.*"))
+                {
+                    if (f.EndsWith(".ttf", StringComparison.OrdinalIgnoreCase) || f.EndsWith(".otf", StringComparison.OrdinalIgnoreCase))
+                        try { CustomFonts.AddFontFile(f); } catch { }
+                }
+            }
+        }
+
+        private static string PickFontFamily(string[] preferred)
+        {
+            foreach (var pref in preferred)
+            {
+                foreach (var fam in CustomFonts.Families)
+                    if (fam.Name.IndexOf(pref, StringComparison.OrdinalIgnoreCase) >= 0) return fam.Name;
+                using (var inst = new InstalledFontCollection())
+                    foreach (var fam in inst.Families)
+                        if (fam.Name.IndexOf(pref, StringComparison.OrdinalIgnoreCase) >= 0) return fam.Name;
+            }
+            return "Segoe UI";
+        }
+
+        private static Font MakeFont(string family, float size, FontStyle style)
+        {
+            foreach (var fam in CustomFonts.Families)
+            {
+                if (string.Equals(fam.Name, family, StringComparison.OrdinalIgnoreCase))
+                {
+                    if (!fam.IsStyleAvailable(style)) style = FontStyle.Regular;
+                    return new Font(fam, size, style);
+                }
+            }
+            return new Font(family, size, style);
+        }
     }
 
-    internal sealed class UpdateManifest
+    // Sharp flat rectangular Adrenalin button (0px corner radius)
+    internal sealed class FlatButton : Control
     {
-        public string LatestVersion  = "";
-        public string UmdVersion     = "";
-        public string KmdVersions    = "";
-        public string ReleaseUrl     = "https://github.com/Ex1ze4456/AMD-BC160-Driver-and-UMD-Swapper/releases/latest";
-        public string ChangelogRu    = "";
-        public string ChangelogEn    = "";
+        public bool IsPrimary { get; set; }
+        private bool _hover;
+        private bool _down;
 
-        public bool   UseDelta        = false;
+        public FlatButton()
+        {
+            SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
+            Cursor = Cursors.Hand;
+            Font = Theme.FontSection;
+            Height = 34;
+        }
+
+        protected override void OnMouseEnter(EventArgs e) { _hover = true; Invalidate(); base.OnMouseEnter(e); }
+        protected override void OnMouseLeave(EventArgs e) { _hover = false; _down = false; Invalidate(); base.OnMouseLeave(e); }
+        protected override void OnMouseDown(MouseEventArgs e) { if (e.Button == MouseButtons.Left) { _down = true; Invalidate(); } base.OnMouseDown(e); }
+        protected override void OnMouseUp(MouseEventArgs e) { _down = false; Invalidate(); base.OnMouseUp(e); }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var g = e.Graphics;
+            Color bg;
+            Color fg;
+            Color border;
+
+            if (!Enabled)
+            {
+                bg = Theme.BtnDisabled;
+                fg = Theme.TextMuted;
+                border = Theme.Border;
+            }
+            else if (IsPrimary)
+            {
+                bg = _down ? Theme.AmdRedDown : (_hover ? Theme.AmdRedHover : Theme.AmdRed);
+                fg = Color.White;
+                border = bg;
+            }
+            else
+            {
+                bg = _down ? Theme.BtnSecDown : (_hover ? Theme.BtnSecHover : Theme.BtnSec);
+                fg = Theme.TextPrimary;
+                border = _hover ? Color.FromArgb(95, 95, 95) : Theme.BorderLight;
+            }
+
+            using (var br = new SolidBrush(bg))
+                g.FillRectangle(br, ClientRectangle);
+            using (var pen = new Pen(border, 1))
+                g.DrawRectangle(pen, 0, 0, Width - 1, Height - 1);
+
+            TextRenderer.DrawText(g, Text, Font, ClientRectangle, fg,
+                TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine);
+        }
+    }
+
+    // Exact Adrenalin rectangular toggle switch (dark track -> #ED1C24 when ON, crisp white square thumb)
+    internal sealed class AdrenalinToggle : Control
+    {
+        private bool _checked;
+        public event EventHandler CheckedChanged;
+
+        public bool Checked
+        {
+            get { return _checked; }
+            set { if (_checked != value) { _checked = value; Invalidate(); if (CheckedChanged != null) CheckedChanged(this, EventArgs.Empty); } }
+        }
+
+        public AdrenalinToggle()
+        {
+            SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer, true);
+            Size = new Size(38, 18);
+            Cursor = Cursors.Hand;
+        }
+
+        protected override void OnClick(EventArgs e)
+        {
+            Checked = !Checked;
+            base.OnClick(e);
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var g = e.Graphics;
+            g.Clear(Parent != null ? Parent.BackColor : Theme.BgPanel);
+            Color track = _checked ? Theme.AmdRed : Color.FromArgb(62, 62, 62);
+            using (var br = new SolidBrush(track))
+                g.FillRectangle(br, 0, 0, Width, Height);
+            using (var pen = new Pen(_checked ? Theme.AmdRed : Theme.BorderLight, 1))
+                g.DrawRectangle(pen, 0, 0, Width - 1, Height - 1);
+
+            int thumbW = 14;
+            int thumbX = _checked ? (Width - thumbW - 2) : 2;
+            using (var tbr = new SolidBrush(Color.White))
+                g.FillRectangle(tbr, thumbX, 2, thumbW, Height - 4);
+        }
+    }
+
+    // Sharp flat 1px bordered panel
+    internal sealed class SharpPanel : Panel
+    {
+        public Color BorderColor { get; set; }
+        public Color LeftAccent { get; set; }
+
+        public SharpPanel()
+        {
+            BorderColor = Theme.Border;
+            LeftAccent = Color.Empty;
+            BackColor = Theme.BgPanel;
+            SetStyle(ControlStyles.ResizeRedraw | ControlStyles.OptimizedDoubleBuffer, true);
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            base.OnPaint(e);
+            using (var pen = new Pen(BorderColor, 1))
+                e.Graphics.DrawRectangle(pen, 0, 0, Width - 1, Height - 1);
+            if (LeftAccent != Color.Empty)
+            {
+                using (var br = new SolidBrush(LeftAccent))
+                    e.Graphics.FillRectangle(br, 0, 0, 3, Height);
+            }
+        }
+    }
+
+    // Flat red progress bar (0px corners, no gloss)
+    internal sealed class FlatProgressBar : Control
+    {
+        private int _value;
+        public int Value
+        {
+            get { return _value; }
+            set { int v = Math.Max(0, Math.Min(100, value)); if (_value != v) { _value = v; Invalidate(); } }
+        }
+
+        public FlatProgressBar()
+        {
+            SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer, true);
+            Height = 6;
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var g = e.Graphics;
+            using (var bg = new SolidBrush(Color.FromArgb(40, 40, 40)))
+                g.FillRectangle(bg, ClientRectangle);
+            if (_value > 0)
+            {
+                int w = (int)Math.Round(Width * (_value / 100.0));
+                using (var fg = new SolidBrush(Theme.AmdRed))
+                    g.FillRectangle(fg, 0, 0, w, Height);
+            }
+        }
+    }
+
+    // =========================================================================
+    // Data Models
+    // =========================================================================
+    internal sealed class LocalStatus
+    {
+        public string PackageVersion = "3.0.1";
+        public string Edition        = "FSR4-Lite"; // "FSR4-Lite" or "Clean"
+        public string BcKeyIndex     = "";
+        public string BcKeyPath      = "";
+        public string DriverDesc     = "Не найден";
+        public string DriverVer      = "N/A";
+        public string KernelLabel    = "N/A";
+        public string InfPath        = "";
+        public string DriverStoreDir = "";
+        public string UmdVersion     = "N/A";
+        public string UmdSignature   = "N/A";
+        public string Fsr4Mode       = "OFF";
+        public int    SpptBytes      = 0;
+        public int    DceVm          = -1;
+        public int    DisableWs      = -1;
+        public string DpAudioStatus  = "Нет (1002:AB38 скрыт)";
+        public bool   HasOd8Bridge   = false;
+        public string InstallDir     = "";
+    }
+
+    internal sealed class RemoteManifest
+    {
+        public string LatestVersion   = "";
+        public string UmdVersion      = "";
+        public string KmdVersions     = "";
+        public string ReleaseUrl      = "https://github.com/Ex1ze4456/AMD-BC160-Driver-and-UMD-Swapper/releases/latest";
+        public string ChangelogRu     = "";
+        public string ChangelogEn     = "";
+        public bool   IsDelta         = false;
         public bool   RequiresOffline = true;
         public string DownloadUrl     = "";
         public string ExpectedSha256  = "";
         public long   ExpectedSize    = 0;
+        public List<string> LogUploadUrls = new List<string>();
+        public string ErrorMessage    = "";
     }
 
-    internal static class UpdateManager
+    internal sealed class BackupMeta
     {
-        public const string DefaultAppVersion = "1.3.6";
-        private const string ManifestUrl = "https://raw.githubusercontent.com/Ex1ze4456/AMD-BC160-Driver-and-UMD-Swapper/main/update_manifest.json";
-        private const string ReleasesApi = "https://api.github.com/repos/Ex1ze4456/AMD-BC160-Driver-and-UMD-Swapper/releases/latest";
-        private const string VersionJsonPath = @"C:\AMD_UMD_Custom\version.json";
-        private const string UpdatesDir      = @"C:\AMD_UMD_Custom\Updates";
-        private const string PrefRegSub      = @"Software\BC160_FSR4_Tray";
+        public string Id             = "";
+        public string FolderPath     = "";
+        public string CreatedAt      = "";
+        public string Label          = "";
+        public string PackageVersion = "";
+        public string Edition        = "";
+        public string BcKeyIndex     = "";
+        public string DriverVer      = "";
+        public string InfName        = "";
+        public string DriverStoreInf = "";
+        public string UmdVersion     = "";
+        public string Fsr4Mode       = "";
+        public int    SpptBytes      = 0;
+        public long   TotalBytes     = 0;
+    }
 
-        static UpdateManager()
+    // =========================================================================
+    // Core Driver Inspection, Manifest Fetch, Backup & Rollback Engine
+    // =========================================================================
+    internal static class Engine
+    {
+        public const string RepoSlug       = "Ex1ze4456/AMD-BC160-Driver-and-UMD-Swapper";
+        public const string ManifestUrl    = "https://raw.githubusercontent.com/Ex1ze4456/AMD-BC160-Driver-and-UMD-Swapper/main/update_manifest.json";
+        public const string ClassRegSub    = @"SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}";
+        public const string CustomRoot     = @"C:\AMD_UMD_Custom";
+        public const string UmdDir         = @"C:\AMD_UMD_Custom\26.11.2";
+        public const string Fsr4AssetsDir  = @"C:\AMD_UMD_Custom\FSR4_Assets";
+        public const string BackupsRoot    = @"C:\AMD_UMD_Custom\Backups";
+        public const string VersionFile    = @"C:\AMD_UMD_Custom\installed_version.json";
+        public const string PrefsRegKey    = @"Software\BC160_Updater";
+        public const string AutostartTask  = "BC160_Updater_Tray";
+        public const string CNextDir       = @"C:\Program Files\AMD\CNext\CNext";
+
+        private static readonly byte[] PatXcPatched = { 0x8D,0x41,0xDC,0x83,0xF8,0x03,0xEB,0x0F };
+        private static readonly byte[] PatFfxLite   = { 0x32,0xC9,0x81,0xFA,0x8F,0x00,0x00,0x00 };
+        private static readonly byte[] PatFfxFull   = { 0x90,0x90 };
+
+        public static bool IsAdministrator()
         {
-            // Mandatory TLS 1.2 for GitHub on Windows 10 .NET 4.x
-            try { ServicePointManager.SecurityProtocol = (SecurityProtocolType)3072 | SecurityProtocolType.Tls12; }
+            try
+            {
+                using (var id = WindowsIdentity.GetCurrent())
+                    return new WindowsPrincipal(id).IsInRole(WindowsBuiltInRole.Administrator);
+            }
+            catch { return false; }
+        }
+
+        public static bool GetBoolPref(string name, bool defVal)
+        {
+            try
+            {
+                using (var k = Registry.CurrentUser.OpenSubKey(PrefsRegKey, false))
+                {
+                    if (k == null) return defVal;
+                    object v = k.GetValue(name);
+                    if (v is int) return ((int)v) != 0;
+                }
+            }
+            catch { }
+            return defVal;
+        }
+
+        public static void SetBoolPref(string name, bool val)
+        {
+            try
+            {
+                using (var k = Registry.CurrentUser.CreateSubKey(PrefsRegKey))
+                    if (k != null) k.SetValue(name, val ? 1 : 0, RegistryValueKind.DWord);
+            }
             catch { }
         }
 
-        public static bool IsAutoCheckEnabled()
+        public static string GetStringPref(string name, string defVal)
         {
             try
             {
-                using (var k = Registry.CurrentUser.OpenSubKey(PrefRegSub, false))
+                using (var k = Registry.CurrentUser.OpenSubKey(PrefsRegKey, false))
                 {
-                    if (k == null) return true;
-                    object v = k.GetValue("AutoCheckUpdates");
-                    if (v == null) return true;
-                    return Convert.ToInt32(v) != 0;
+                    if (k == null) return defVal;
+                    var v = k.GetValue(name) as string;
+                    return string.IsNullOrEmpty(v) ? defVal : v;
                 }
             }
-            catch { return true; }
+            catch { return defVal; }
         }
 
-        public static void SetAutoCheckEnabled(bool enabled)
+        public static void SetStringPref(string name, string val)
         {
             try
             {
-                using (var k = Registry.CurrentUser.CreateSubKey(PrefRegSub))
-                {
-                    if (k != null) k.SetValue("AutoCheckUpdates", enabled ? 1 : 0, RegistryValueKind.DWord);
-                }
+                using (var k = Registry.CurrentUser.CreateSubKey(PrefsRegKey))
+                    if (k != null) k.SetValue(name, val ?? "", RegistryValueKind.String);
             }
             catch { }
         }
 
-        public static LocalInstallInfo GetLocalInstallInfo()
+        public static bool IsAutostartEnabled()
         {
-            var info = new LocalInstallInfo { Version = DefaultAppVersion };
-
-            // Detect edition by presence of FSR4_Assets proxy if version.json missing
-            bool hasFsr4Assets = File.Exists(@"C:\AMD_UMD_Custom\FSR4_Assets\amdxcffx64_rdna1_proxy.dll");
-            info.Edition = hasFsr4Assets ? "FSR4" : "Clean";
-
-            // Detect active kernel from Display Class registry
             try
             {
-                using (var root = Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}", false))
+                var psi = new ProcessStartInfo("schtasks.exe", "/query /tn \"" + AutostartTask + "\"")
+                {
+                    CreateNoWindow = true, UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true
+                };
+                using (var p = Process.Start(psi))
+                {
+                    p.WaitForExit(4000);
+                    return p.ExitCode == 0;
+                }
+            }
+            catch { return false; }
+        }
+
+        public static void SetAutostart(bool enable)
+        {
+            if (!enable)
+            {
+                RunHidden("schtasks.exe", "/delete /tn \"" + AutostartTask + "\" /f", 6000);
+                return;
+            }
+            string targetExe = Path.Combine(CustomRoot, "BC160_Updater.exe");
+            string curExe = Process.GetCurrentProcess().MainModule.FileName;
+            try
+            {
+                Directory.CreateDirectory(CustomRoot);
+                if (!string.Equals(curExe, targetExe, StringComparison.OrdinalIgnoreCase))
+                    File.Copy(curExe, targetExe, true);
+            }
+            catch { targetExe = curExe; }
+            RunHidden("schtasks.exe", "/create /tn \"" + AutostartTask + "\" /tr \"\\\"" + targetExe + "\\\" --tray\" /sc onlogon /rl highest /f", 8000);
+        }
+
+        public static int RunHidden(string exe, string args, int timeoutMs = 15000)
+        {
+            var psi = new ProcessStartInfo(exe, args)
+            {
+                CreateNoWindow = true, UseShellExecute = false, WindowStyle = ProcessWindowStyle.Hidden
+            };
+            using (var p = Process.Start(psi))
+            {
+                if (p == null) return -1;
+                if (!p.WaitForExit(timeoutMs)) { try { p.Kill(); } catch { } return -2; }
+                return p.ExitCode;
+            }
+        }
+
+        public static string FindBc160ClassIndex()
+        {
+            try
+            {
+                using (var pci = Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Enum\PCI", false))
+                {
+                    if (pci != null)
+                    {
+                        foreach (var devKey in pci.GetSubKeyNames())
+                        {
+                            if (devKey.IndexOf("VEN_1002", StringComparison.OrdinalIgnoreCase) < 0 ||
+                                devKey.IndexOf("DEV_7360", StringComparison.OrdinalIgnoreCase) < 0)
+                                continue;
+                            using (var dk = pci.OpenSubKey(devKey, false))
+                            {
+                                if (dk == null) continue;
+                                foreach (var inst in dk.GetSubKeyNames())
+                                {
+                                    using (var ik = dk.OpenSubKey(inst, false))
+                                    {
+                                        var drv = ik != null ? (ik.GetValue("Driver") as string) : null;
+                                        if (!string.IsNullOrEmpty(drv) &&
+                                            drv.IndexOf("4d36e968-e325-11ce-bfc1-08002be10318", StringComparison.OrdinalIgnoreCase) >= 0 &&
+                                            drv.LastIndexOf('\\') >= 0)
+                                        {
+                                            string idx = drv.Substring(drv.LastIndexOf('\\') + 1);
+                                            if (idx.Length == 4)
+                                            {
+                                                using (var chk = Registry.LocalMachine.OpenSubKey(ClassRegSub + "\\" + idx, false))
+                                                    if (chk != null) return idx;
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            catch { }
+
+            try
+            {
+                using (var root = Registry.LocalMachine.OpenSubKey(ClassRegSub, false))
                 {
                     if (root != null)
                     {
@@ -108,661 +528,2021 @@ namespace BC160Fsr4Tray
                             using (var k = root.OpenSubKey(sub, false))
                             {
                                 if (k == null) continue;
-                                var id = (k.GetValue("MatchingDeviceId") as string) ?? "";
-                                if (id.IndexOf("7360", StringComparison.OrdinalIgnoreCase) >= 0)
-                                {
-                                    var drvVer = (k.GetValue("DriverVersion") as string) ?? "";
-                                    if (drvVer.StartsWith("32.0.13031.")) info.Kernel = "2430";
-                                    else if (drvVer.StartsWith("31.0.22044.")) info.Kernel = "2320";
-                                    else info.Kernel = "2210";
-
-                                    var swVer = (k.GetValue("RadeonSoftwareVersion") as string) ?? "";
-                                    if (!string.IsNullOrEmpty(swVer)) info.Umd = swVer;
-                                    break;
-                                }
+                                var mid = (k.GetValue("MatchingDeviceId") as string) ?? "";
+                                if (mid.IndexOf("7360", StringComparison.OrdinalIgnoreCase) >= 0) return sub;
                             }
                         }
                     }
                 }
             }
             catch { }
+            return "";
+        }
 
-            // Override with C:\AMD_UMD_Custom\version.json if present
+        private static bool CheckBytesAt(string path, int offset, byte[] pat)
+        {
+            if (!File.Exists(path)) return false;
             try
             {
-                if (File.Exists(VersionJsonPath))
+                using (var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
                 {
-                    string json = File.ReadAllText(VersionJsonPath, Encoding.UTF8);
-                    var ser = new JavaScriptSerializer();
-                    var d = ser.Deserialize<Dictionary<string, object>>(json);
+                    if (fs.Length < offset + pat.Length) return false;
+                    var buf = new byte[pat.Length];
+                    fs.Seek(offset, SeekOrigin.Begin);
+                    if (fs.Read(buf, 0, buf.Length) != buf.Length) return false;
+                    for (int i = 0; i < pat.Length; i++) if (buf[i] != pat[i]) return false;
+                    return true;
+                }
+            }
+            catch { return false; }
+        }
+
+        public static LocalStatus CollectLocalStatus()
+        {
+            var st = new LocalStatus();
+
+            // 1. Read installed_version.json if present
+            if (File.Exists(VersionFile))
+            {
+                try
+                {
+                    var js = new JavaScriptSerializer();
+                    var d = js.Deserialize<Dictionary<string, object>>(File.ReadAllText(VersionFile, Encoding.UTF8));
                     if (d != null)
                     {
-                        if (d.ContainsKey("version") && d["version"] != null) info.Version = d["version"].ToString().TrimStart('v', 'V');
-                        if (d.ContainsKey("edition") && d["edition"] != null) info.Edition = d["edition"].ToString();
-                        if (d.ContainsKey("kernel")  && d["kernel"]  != null) info.Kernel  = d["kernel"].ToString();
-                        if (d.ContainsKey("umd")     && d["umd"]     != null) info.Umd     = d["umd"].ToString();
+                        if (d.ContainsKey("version") && d["version"] != null) st.PackageVersion = d["version"].ToString();
+                        if (d.ContainsKey("edition") && d["edition"] != null) st.Edition = d["edition"].ToString();
+                        if (d.ContainsKey("install_dir") && d["install_dir"] != null) st.InstallDir = d["install_dir"].ToString();
+                    }
+                }
+                catch { }
+            }
+            else
+            {
+                st.Edition = (File.Exists(Path.Combine(CustomRoot, "BC160_FSR4_Tray.exe")) || Directory.Exists(Fsr4AssetsDir))
+                    ? "FSR4-Lite" : "Clean";
+            }
+
+            // 2. Inspect BC-160 Display Class registry
+            st.BcKeyIndex = FindBc160ClassIndex();
+            if (!string.IsNullOrEmpty(st.BcKeyIndex))
+            {
+                st.BcKeyPath = ClassRegSub + "\\" + st.BcKeyIndex;
+                try
+                {
+                    using (var k = Registry.LocalMachine.OpenSubKey(st.BcKeyPath, false))
+                    {
+                        if (k != null)
+                        {
+                            st.DriverDesc = (k.GetValue("DriverDesc") as string) ?? "AMD BC-160";
+                            st.DriverVer  = (k.GetValue("DriverVersion") as string) ?? "N/A";
+                            st.InfPath    = (k.GetValue("InfPath") as string) ?? "";
+                            var sppt      = k.GetValue("PP_PhmSoftPowerPlayTable") as byte[];
+                            st.SpptBytes  = sppt != null ? sppt.Length : 0;
+                            object dv     = k.GetValue("KMD_EnableDceVmSupport");
+                            st.DceVm      = dv is int ? (int)dv : -1;
+                            object dw     = k.GetValue("DisableWorkstation");
+                            st.DisableWs  = dw is int ? (int)dw : -1;
+                            var umdArr    = k.GetValue("UserModeDriverName") as string[];
+                            if (umdArr != null && umdArr.Length >= 4 && umdArr[3].IndexOf("26.11.2", StringComparison.OrdinalIgnoreCase) >= 0)
+                                st.UmdVersion = "26.11.2";
+                            else
+                                st.UmdVersion = "Stock KMD";
+                        }
+                    }
+                }
+                catch { }
+            }
+
+            if (st.DriverVer.StartsWith("31.0.24033.")) st.KernelLabel = "WHQL 24.5.1 (WDDM 3.1)";
+            else if (st.DriverVer.StartsWith("31.0.12029.")) st.KernelLabel = "WHQL 22.10.3 (WDDM 3.1)";
+            else if (st.DriverVer.StartsWith("30.0.21020.")) st.KernelLabel = "WHQL 22.Q2 (WDDM 3.0)";
+            else if (st.DriverVer.StartsWith("32.0.13031.")) st.KernelLabel = "WHQL 25.3.1 (WDDM 3.2)";
+            else st.KernelLabel = st.DriverVer;
+
+            // Active DriverStore folder
+            string svcName = (st.DriverVer.StartsWith("31.0.24033.") || st.DriverVer.StartsWith("32.0.13031.")) ? "amduw23g" : "amdwddmg";
+            try
+            {
+                using (var sv = Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Services\" + svcName, false))
+                {
+                    string img = sv != null ? (sv.GetValue("ImagePath") as string) : null;
+                    if (!string.IsNullOrEmpty(img))
+                    {
+                        if (img.StartsWith(@"\SystemRoot\", StringComparison.OrdinalIgnoreCase))
+                            img = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), img.Substring(12));
+                        st.DriverStoreDir = Path.GetDirectoryName(img) ?? "";
                     }
                 }
             }
             catch { }
 
-            return info;
-        }
+            // FSR 4 mode check
+            string xc = Path.Combine(UmdDir, "amdxc64.dll");
+            string ffx = Path.Combine(UmdDir, "amdxcffx64.dll");
+            if (File.Exists(xc))
+            {
+                if (CheckBytesAt(xc, 0x26B7E2, PatXcPatched))
+                {
+                    if (CheckBytesAt(ffx, 0x111F14, PatFfxLite)) st.Fsr4Mode = "FSR 4.1.2 Lite (4L)";
+                    else if (CheckBytesAt(ffx, 0x11295D, PatFfxFull)) st.Fsr4Mode = "FSR 4.1.2 Full (4F)";
+                    else st.Fsr4Mode = "FSR 4 Активен";
+                }
+                else st.Fsr4Mode = "Stock AMD (Античит OK)";
+            }
 
-        public static void SaveLocalInstallInfo(LocalInstallInfo info)
-        {
+            st.HasOd8Bridge = File.Exists(Path.Combine(CNextDir, "atiadlxx_od8.dll"));
+
+            // Check PCI 1002:AB38 Mini-DP Audio
             try
             {
-                Directory.CreateDirectory(Path.GetDirectoryName(VersionJsonPath));
-                var ser = new JavaScriptSerializer();
-                var d = new Dictionary<string, object>
+                using (var pci = Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Enum\PCI", false))
                 {
-                    { "version", info.Version },
-                    { "edition", info.Edition },
-                    { "kernel",  info.Kernel },
-                    { "umd",     info.Umd },
-                    { "updatedAt", DateTime.Now.ToString("s") }
-                };
-                File.WriteAllText(VersionJsonPath, ser.Serialize(d), new UTF8Encoding(false));
+                    if (pci != null)
+                    {
+                        foreach (var k in pci.GetSubKeyNames())
+                        {
+                            if (k.IndexOf("VEN_1002", StringComparison.OrdinalIgnoreCase) >= 0 &&
+                                k.IndexOf("DEV_AB38", StringComparison.OrdinalIgnoreCase) >= 0)
+                            {
+                                st.DpAudioStatus = "Разблокирован (1002:AB38)";
+                                break;
+                            }
+                        }
+                    }
+                }
             }
             catch { }
+
+            return st;
         }
 
-        public static Version ParseSemVer(string s)
+        public static int CompareVersions(string a, string b)
         {
-            if (string.IsNullOrWhiteSpace(s)) return new Version(0, 0, 0);
-            s = s.Trim().TrimStart('v', 'V');
-            int dash = s.IndexOf('-');
-            if (dash >= 0) s = s.Substring(0, dash);
-            Version v;
-            if (Version.TryParse(s, out v)) return v;
-            return new Version(0, 0, 0);
-        }
-
-        public static bool IsNewerVersion(string remoteVer, string localVer)
-        {
-            return ParseSemVer(remoteVer) > ParseSemVer(localVer);
-        }
-
-        private static string GetStr(Dictionary<string, object> d, string key, string def = "")
-        {
-            if (d == null || !d.ContainsKey(key) || d[key] == null) return def;
-            return d[key].ToString();
-        }
-
-        private static bool GetBool(Dictionary<string, object> d, string key, bool def = false)
-        {
-            if (d == null || !d.ContainsKey(key) || d[key] == null) return def;
-            try { return Convert.ToBoolean(d[key]); } catch { return def; }
-        }
-
-        private static long GetLong(Dictionary<string, object> d, string key, long def = 0)
-        {
-            if (d == null || !d.ContainsKey(key) || d[key] == null) return def;
-            try { return Convert.ToInt64(d[key]); } catch { return def; }
-        }
-
-        private static string DownloadString(string url, int timeoutMs = 10000)
-        {
-            var req = (HttpWebRequest)WebRequest.Create(url);
-            req.UserAgent = "BC160-Driver-Tray/" + DefaultAppVersion;
-            req.Accept = "application/json";
-            req.Timeout = timeoutMs;
-            req.ReadWriteTimeout = timeoutMs;
-            req.CachePolicy = new System.Net.Cache.RequestCachePolicy(System.Net.Cache.RequestCacheLevel.NoCacheNoStore);
-            using (var resp = (HttpWebResponse)req.GetResponse())
-            using (var st = resp.GetResponseStream())
-            using (var sr = new StreamReader(st, Encoding.UTF8))
+            if (string.IsNullOrWhiteSpace(a)) a = "0.0.0";
+            if (string.IsNullOrWhiteSpace(b)) b = "0.0.0";
+            a = a.Trim().TrimStart('v', 'V');
+            b = b.Trim().TrimStart('v', 'V');
+            var pa = a.Split('.');
+            var pb = b.Split('.');
+            int n = Math.Max(pa.Length, pb.Length);
+            for (int i = 0; i < n; i++)
             {
-                return sr.ReadToEnd();
+                int va = 0, vb = 0;
+                if (i < pa.Length) int.TryParse(pa[i].Split('-')[0], out va);
+                if (i < pb.Length) int.TryParse(pb[i].Split('-')[0], out vb);
+                if (va != vb) return va.CompareTo(vb);
             }
+            return 0;
         }
 
-        public static UpdateManifest FetchManifest(LocalInstallInfo local)
+        public static RemoteManifest FetchManifest(LocalStatus local)
         {
-            var ser = new JavaScriptSerializer();
-            bool isFsr4 = string.Equals(local.Edition, "FSR4", StringComparison.OrdinalIgnoreCase);
-
-            // 1. Primary: update_manifest.json from GitHub main branch
+            var m = new RemoteManifest();
             try
             {
-                string raw = DownloadString(ManifestUrl + "?t=" + DateTime.UtcNow.Ticks);
-                var root = ser.Deserialize<Dictionary<string, object>>(raw);
-                if (root != null && root.ContainsKey("latest_version"))
+                ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12;
+                using (var wc = new WebClient())
                 {
-                    var m = new UpdateManifest
-                    {
-                        LatestVersion = GetStr(root, "latest_version").TrimStart('v', 'V'),
-                        UmdVersion    = GetStr(root, "umd_version"),
-                        KmdVersions   = GetStr(root, "kmd_versions"),
-                        ReleaseUrl    = GetStr(root, "release_url", "https://github.com/Ex1ze4456/AMD-BC160-Driver-and-UMD-Swapper/releases/latest"),
-                        ChangelogRu   = GetStr(root, "changelog_ru"),
-                        ChangelogEn   = GetStr(root, "changelog_en")
-                    };
+                    wc.Encoding = Encoding.UTF8;
+                    wc.Headers.Add("User-Agent", "BC160-Updater/3.0");
+                    wc.Headers.Add("Cache-Control", "no-cache");
+                    string json = wc.DownloadString(ManifestUrl + "?t=" + DateTime.UtcNow.Ticks);
 
-                    // Check if fast delta update is eligible for current local version
+                    var js = new JavaScriptSerializer();
+                    var root = js.Deserialize<Dictionary<string, object>>(json);
+                    if (root == null) { m.ErrorMessage = "Пустой ответ манифеста."; return m; }
+
+                    m.LatestVersion = Str(root, "latest_version");
+                    m.UmdVersion    = Str(root, "umd_version");
+                    m.KmdVersions   = Str(root, "kmd_versions");
+                    m.ReleaseUrl    = Str(root, "release_url", m.ReleaseUrl);
+                    m.ChangelogRu   = Str(root, "changelog_ru");
+                    m.ChangelogEn   = Str(root, "changelog_en");
+                    string singleLogUrl = Str(root, "log_upload_url");
+                    if (!string.IsNullOrWhiteSpace(singleLogUrl)) m.LogUploadUrls.Add(singleLogUrl.Trim());
+                    if (root.ContainsKey("log_upload_urls") && root["log_upload_urls"] is object[])
+                    {
+                        foreach (var o in (object[])root["log_upload_urls"])
+                        {
+                            string u = o != null ? o.ToString().Trim() : "";
+                            if (!string.IsNullOrEmpty(u) && !m.LogUploadUrls.Contains(u)) m.LogUploadUrls.Add(u);
+                        }
+                    }
+
+                    bool isFsr4 = local.Edition.IndexOf("FSR4", StringComparison.OrdinalIgnoreCase) >= 0;
+
                     var delta = root.ContainsKey("delta") ? root["delta"] as Dictionary<string, object> : null;
+                    var full  = root.ContainsKey("full")  ? root["full"]  as Dictionary<string, object> : null;
+
                     if (delta != null)
                     {
-                        string dUrl = GetStr(delta, isFsr4 ? "fsr4_url" : "clean_url");
-                        string minFrom = GetStr(delta, "min_from_version");
-                        bool eligible = !string.IsNullOrEmpty(dUrl) &&
-                                        (string.IsNullOrEmpty(minFrom) || ParseSemVer(local.Version) >= ParseSemVer(minFrom));
-                        if (eligible)
+                        string minFrom = Str(delta, "min_from_version");
+                        string dUrl    = Str(delta, isFsr4 ? "fsr4_url" : "clean_url");
+                        if (!string.IsNullOrEmpty(dUrl) && (string.IsNullOrEmpty(minFrom) || CompareVersions(local.PackageVersion, minFrom) >= 0))
                         {
-                            m.UseDelta        = true;
-                            m.RequiresOffline = GetBool(delta, "requires_offline", false);
+                            m.IsDelta         = true;
+                            m.RequiresOffline = Bool(delta, "requires_offline", false);
                             m.DownloadUrl     = dUrl;
-                            m.ExpectedSha256  = GetStr(delta, isFsr4 ? "fsr4_sha256" : "clean_sha256");
-                            m.ExpectedSize    = GetLong(delta, isFsr4 ? "fsr4_size" : "clean_size");
-                            return m;
+                            m.ExpectedSha256  = Str(delta, isFsr4 ? "fsr4_sha256" : "clean_sha256");
+                            m.ExpectedSize    = Long(delta, isFsr4 ? "fsr4_size" : "clean_size");
                         }
                     }
 
-                    // Otherwise fall back to full release archive
-                    var full = root.ContainsKey("full") ? root["full"] as Dictionary<string, object> : null;
-                    if (full != null)
+                    if (string.IsNullOrEmpty(m.DownloadUrl) && full != null)
                     {
-                        m.UseDelta        = false;
-                        m.RequiresOffline = GetBool(full, "requires_offline", true);
-                        m.DownloadUrl     = GetStr(full, isFsr4 ? "fsr4_url" : "clean_url");
-                        m.ExpectedSha256  = GetStr(full, isFsr4 ? "fsr4_sha256" : "clean_sha256");
-                        m.ExpectedSize    = GetLong(full, isFsr4 ? "fsr4_size" : "clean_size");
-                    }
-                    return m;
-                }
-            }
-            catch { }
-
-            // 2. Fallback: GitHub Releases API (/releases/latest)
-            string apiRaw = DownloadString(ReleasesApi);
-            var rel = ser.Deserialize<Dictionary<string, object>>(apiRaw);
-            if (rel == null) throw new Exception("Не удалось получить данные о релизе с GitHub.");
-
-            var mf = new UpdateManifest
-            {
-                LatestVersion   = GetStr(rel, "tag_name").TrimStart('v', 'V'),
-                ReleaseUrl      = GetStr(rel, "html_url"),
-                ChangelogRu     = GetStr(rel, "body"),
-                UseDelta        = false,
-                RequiresOffline = true
-            };
-
-            var assets = rel.ContainsKey("assets") ? rel["assets"] as object[] : null;
-            if (assets != null)
-            {
-                foreach (var obj in assets)
-                {
-                    var a = obj as Dictionary<string, object>;
-                    if (a == null) continue;
-                    string nm = GetStr(a, "name");
-                    if (!nm.EndsWith(".7z", StringComparison.OrdinalIgnoreCase)) continue;
-                    if (!nm.StartsWith("BC160-AllInOne", StringComparison.OrdinalIgnoreCase)) continue;
-                    bool assetIsFsr4 = nm.IndexOf("FSR4", StringComparison.OrdinalIgnoreCase) >= 0;
-                    if (assetIsFsr4 == isFsr4)
-                    {
-                        mf.DownloadUrl  = GetStr(a, "browser_download_url");
-                        mf.ExpectedSize = GetLong(a, "size");
-                        break;
+                        m.IsDelta         = false;
+                        m.RequiresOffline = Bool(full, "requires_offline", true);
+                        m.DownloadUrl     = Str(full, isFsr4 ? "fsr4_url" : "clean_url");
+                        m.ExpectedSha256  = Str(full, isFsr4 ? "fsr4_sha256" : "clean_sha256");
+                        m.ExpectedSize    = Long(full, isFsr4 ? "fsr4_size" : "clean_size");
                     }
                 }
-            }
-            return mf;
-        }
-
-        public static string Find7ZipExe()
-        {
-            string[] cands = {
-                @"C:\AMD_UMD_Custom\7zr.exe",
-                @"C:\Program Files\7-Zip\7z.exe",
-                @"C:\Program Files (x86)\7-Zip\7z.exe"
-            };
-            foreach (var c in cands)
-                if (File.Exists(c)) return c;
-            return null;
-        }
-
-        public static string GetUpdatesDir()
-        {
-            return UpdatesDir;
-        }
-    }
-
-    internal sealed class UpdateDialog : Form
-    {
-        private readonly LocalInstallInfo _local;
-        private readonly UpdateManifest   _manifest;
-        private readonly bool             _hasUpdate;
-
-        private readonly Label       _lblTitle;
-        private readonly Label       _lblBadge;
-        private readonly TextBox     _txtChangelog;
-        private readonly ProgressBar _progress;
-        private readonly Label       _lblStatus;
-        private readonly Button      _btnUpdate;
-        private readonly Button      _btnGitHub;
-        private readonly Button      _btnClose;
-
-        private CancellationTokenSource _cts;
-        private bool _isDownloading = false;
-
-        public UpdateDialog(LocalInstallInfo local, UpdateManifest manifest, bool forceShowUpdateButton = false)
-        {
-            _local     = local;
-            _manifest  = manifest;
-            _hasUpdate = forceShowUpdateButton || UpdateManager.IsNewerVersion(manifest.LatestVersion, local.Version);
-
-            Text = "Обновление драйвера AMD BC-160";
-            FormBorderStyle = FormBorderStyle.FixedDialog;
-            MaximizeBox = false;
-            MinimizeBox = false;
-            StartPosition = FormStartPosition.CenterScreen;
-            ClientSize = new Size(520, 385);
-            BackColor = Color.FromArgb(24, 24, 28);
-            ForeColor = Color.FromArgb(240, 240, 245);
-            Font = new Font("Segoe UI", 9.5f);
-            TopMost = true;
-
-            _lblTitle = new Label
-            {
-                Location = new Point(18, 14),
-                Size = new Size(484, 42),
-                Font = new Font("Segoe UI", 11f, FontStyle.Bold),
-                ForeColor = Color.White,
-                Text = _hasUpdate
-                    ? string.Format("Доступно обновление: v{0}  ->  v{1}  ({2})", local.Version, manifest.LatestVersion, local.Edition)
-                    : string.Format("У вас установлена актуальная версия: v{0} ({1})", local.Version, local.Edition)
-            };
-
-            string sizeStr = manifest.ExpectedSize > 0
-                ? string.Format("{0:F1} МБ", manifest.ExpectedSize / (1024.0 * 1024.0))
-                : "неизвестно";
-
-            _lblBadge = new Label
-            {
-                Location = new Point(18, 56),
-                Size = new Size(484, 24),
-                Font = new Font("Segoe UI", 9f, FontStyle.Bold),
-                ForeColor = manifest.UseDelta ? Color.FromArgb(74, 222, 128) : Color.FromArgb(250, 204, 21),
-                Text = manifest.UseDelta
-                    ? "Быстрый патч (" + sizeStr + ") — установка в 1 клик без отключения интернета"
-                    : "Полный пакет (" + sizeStr + ") — перед установкой ядра KMD отключите интернет"
-            };
-
-            var lblCh = new Label
-            {
-                Location = new Point(18, 86),
-                Size = new Size(200, 20),
-                ForeColor = Color.FromArgb(180, 180, 195),
-                Text = "Что нового в v" + manifest.LatestVersion + ":"
-            };
-
-            string notes = !string.IsNullOrWhiteSpace(manifest.ChangelogRu) ? manifest.ChangelogRu : manifest.ChangelogEn;
-            if (string.IsNullOrWhiteSpace(notes)) notes = "Исправления стабильности и совместимости.";
-            notes = notes.Replace("\r\n", "\n").Replace("\n", "\r\n");
-
-            _txtChangelog = new TextBox
-            {
-                Location = new Point(18, 108),
-                Size = new Size(484, 155),
-                Multiline = true,
-                ReadOnly = true,
-                ScrollBars = ScrollBars.Vertical,
-                BackColor = Color.FromArgb(34, 34, 40),
-                ForeColor = Color.FromArgb(230, 230, 238),
-                BorderStyle = BorderStyle.FixedSingle,
-                Font = new Font("Segoe UI", 9.5f),
-                Text = notes
-            };
-
-            _progress = new ProgressBar
-            {
-                Location = new Point(18, 276),
-                Size = new Size(484, 20),
-                Minimum = 0,
-                Maximum = 1000,
-                Value = 0
-            };
-
-            _lblStatus = new Label
-            {
-                Location = new Point(18, 300),
-                Size = new Size(484, 22),
-                ForeColor = Color.FromArgb(180, 190, 210),
-                Text = _hasUpdate
-                    ? "Нажмите «Обновить сейчас» для автоматической загрузки и установки."
-                    : "Можно переустановить текущую версию или открыть страницу релиза на GitHub."
-            };
-
-            _btnUpdate = new Button
-            {
-                Location = new Point(18, 334),
-                Size = new Size(190, 34),
-                FlatStyle = FlatStyle.Flat,
-                BackColor = _hasUpdate ? Color.FromArgb(37, 99, 235) : Color.FromArgb(55, 65, 81),
-                ForeColor = Color.White,
-                Font = new Font("Segoe UI", 9.5f, FontStyle.Bold),
-                Text = _hasUpdate ? "Обновить сейчас" : "Переустановить v" + manifest.LatestVersion,
-                Enabled = !string.IsNullOrEmpty(manifest.DownloadUrl)
-            };
-            _btnUpdate.FlatAppearance.BorderSize = 0;
-            _btnUpdate.Click += (s, e) => StartUpdateAsync();
-
-            _btnGitHub = new Button
-            {
-                Location = new Point(220, 334),
-                Size = new Size(150, 34),
-                FlatStyle = FlatStyle.Flat,
-                BackColor = Color.FromArgb(45, 45, 54),
-                ForeColor = Color.White,
-                Text = "Открыть GitHub"
-            };
-            _btnGitHub.FlatAppearance.BorderSize = 0;
-            _btnGitHub.Click += (s, e) =>
-            {
-                try { Process.Start(new ProcessStartInfo(_manifest.ReleaseUrl) { UseShellExecute = true }); } catch { }
-            };
-
-            _btnClose = new Button
-            {
-                Location = new Point(382, 334),
-                Size = new Size(120, 34),
-                FlatStyle = FlatStyle.Flat,
-                BackColor = Color.FromArgb(45, 45, 54),
-                ForeColor = Color.White,
-                Text = "Позже"
-            };
-            _btnClose.FlatAppearance.BorderSize = 0;
-            _btnClose.Click += (s, e) =>
-            {
-                if (_isDownloading && _cts != null)
-                {
-                    _cts.Cancel();
-                }
-                else
-                {
-                    Close();
-                }
-            };
-
-            Controls.AddRange(new Control[] { _lblTitle, _lblBadge, lblCh, _txtChangelog, _progress, _lblStatus, _btnUpdate, _btnGitHub, _btnClose });
-
-            FormClosing += (s, e) =>
-            {
-                if (_isDownloading && _cts != null) _cts.Cancel();
-            };
-        }
-
-        private void SetStatus(string text, int permille = -1)
-        {
-            if (InvokeRequired)
-            {
-                BeginInvoke((Action)(() => SetStatus(text, permille)));
-                return;
-            }
-            _lblStatus.Text = text;
-            if (permille >= 0) _progress.Value = Math.Max(0, Math.Min(1000, permille));
-        }
-
-        private async void StartUpdateAsync()
-        {
-            if (_isDownloading) return;
-            _isDownloading = true;
-            _btnUpdate.Enabled = false;
-            _btnClose.Text = "Отмена";
-            _cts = new CancellationTokenSource();
-            var ct = _cts.Token;
-
-            try
-            {
-                string updRoot = UpdateManager.GetUpdatesDir();
-                Directory.CreateDirectory(updRoot);
-
-                string fileName = Path.GetFileName(new Uri(_manifest.DownloadUrl).LocalPath);
-                if (string.IsNullOrEmpty(fileName))
-                    fileName = _manifest.UseDelta ? "bc160_update.zip" : "bc160_update.7z";
-
-                string dlPath = Path.Combine(updRoot, fileName);
-                string tmpPath = dlPath + ".part";
-
-                // Step 1: Streaming download with live speed + SHA-256 computation
-                string computedSha = await Task.Run(() => DownloadAndHash(_manifest.DownloadUrl, tmpPath, _manifest.ExpectedSize, ct), ct);
-
-                if (File.Exists(dlPath)) File.Delete(dlPath);
-                File.Move(tmpPath, dlPath);
-
-                // Step 2: SHA-256 verification
-                if (!string.IsNullOrEmpty(_manifest.ExpectedSha256))
-                {
-                    SetStatus("Проверка контрольной суммы SHA-256...", 1000);
-                    if (!string.Equals(computedSha, _manifest.ExpectedSha256, StringComparison.OrdinalIgnoreCase))
-                    {
-                        try { File.Delete(dlPath); } catch { }
-                        throw new Exception("Ошибка проверки SHA-256! Файл повреждён при скачивании. Попробуйте снова.");
-                    }
-                }
-
-                // Step 3: Extract
-                string extractDir = Path.Combine(updRoot, "v" + _manifest.LatestVersion);
-                SetStatus("Распаковка обновления...", 1000);
-
-                if (dlPath.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
-                {
-                    await Task.Run(() =>
-                    {
-                        if (Directory.Exists(extractDir)) Directory.Delete(extractDir, true);
-                        ZipFile.ExtractToDirectory(dlPath, extractDir);
-                    }, ct);
-
-                    string applyPs1 = FindFileRecursive(extractDir, "Apply_Update.ps1");
-                    string instBat  = FindFileRecursive(extractDir, "Install_BC160.bat");
-
-                    if (applyPs1 != null)
-                    {
-                        SetStatus("Применение быстрого патча v" + _manifest.LatestVersion + "...", 1000);
-                        var psi = new ProcessStartInfo("powershell.exe",
-                            "-NoProfile -ExecutionPolicy Bypass -File \"" + applyPs1 + "\"")
-                        {
-                            UseShellExecute = true,
-                            Verb = "runas"
-                        };
-                        var proc = Process.Start(psi);
-                        if (proc != null) await Task.Run(() => proc.WaitForExit());
-
-                        if (proc == null || proc.ExitCode == 0)
-                        {
-                            _local.Version = _manifest.LatestVersion;
-                            if (!string.IsNullOrEmpty(_manifest.UmdVersion)) _local.Umd = _manifest.UmdVersion;
-                            UpdateManager.SaveLocalInstallInfo(_local);
-                            MessageBox.Show(this,
-                                "Обновление v" + _manifest.LatestVersion + " успешно установлено!",
-                                "AMD BC-160 Updater", MessageBoxButtons.OK, MessageBoxIcon.Information);
-                            DialogResult = DialogResult.OK;
-                            Close();
-                            return;
-                        }
-                        throw new Exception("Скрипт обновления завершился с кодом " + proc.ExitCode);
-                    }
-                    else if (instBat != null)
-                    {
-                        LaunchInstallerBat(instBat, _manifest.RequiresOffline);
-                        Close();
-                        return;
-                    }
-                    else
-                    {
-                        Process.Start("explorer.exe", "\"" + extractDir + "\"");
-                        Close();
-                        return;
-                    }
-                }
-                else // .7z full release
-                {
-                    string sz = UpdateManager.Find7ZipExe();
-                    bool extracted = false;
-
-                    if (sz != null)
-                    {
-                        await Task.Run(() =>
-                        {
-                            if (Directory.Exists(extractDir)) Directory.Delete(extractDir, true);
-                            Directory.CreateDirectory(extractDir);
-                            var psi = new ProcessStartInfo(sz, "x -y \"" + dlPath + "\" \"-o" + extractDir + "\"")
-                            {
-                                CreateNoWindow = true,
-                                UseShellExecute = false
-                            };
-                            using (var p = Process.Start(psi))
-                            {
-                                p.WaitForExit();
-                                extracted = (p.ExitCode == 0);
-                            }
-                        }, ct);
-                    }
-                    else
-                    {
-                        // Try built-in Windows 11 tar.exe (libarchive supports .7z)
-                        await Task.Run(() =>
-                        {
-                            try
-                            {
-                                if (Directory.Exists(extractDir)) Directory.Delete(extractDir, true);
-                                Directory.CreateDirectory(extractDir);
-                                var psi = new ProcessStartInfo("tar.exe", "-xf \"" + dlPath + "\" -C \"" + extractDir + "\"")
-                                {
-                                    CreateNoWindow = true,
-                                    UseShellExecute = false
-                                };
-                                using (var p = Process.Start(psi))
-                                {
-                                    p.WaitForExit();
-                                    extracted = (p.ExitCode == 0);
-                                }
-                            }
-                            catch { extracted = false; }
-                        }, ct);
-                    }
-
-                    if (extracted)
-                    {
-                        string instBat = FindFileRecursive(extractDir, "Install_BC160.bat");
-                        if (instBat != null)
-                        {
-                            LaunchInstallerBat(instBat, _manifest.RequiresOffline);
-                            Close();
-                            return;
-                        }
-                    }
-
-                    MessageBox.Show(this,
-                        "Архив скачан и проверен (SHA-256 OK):\n" + dlPath + "\n\nРаспакуйте его с помощью 7-Zip и запустите Install_BC160.bat.",
-                        "AMD BC-160 Updater", MessageBoxButtons.OK, MessageBoxIcon.Information);
-                    Process.Start("explorer.exe", "/select,\"" + dlPath + "\"");
-                    Close();
-                }
-            }
-            catch (OperationCanceledException)
-            {
-                SetStatus("Загрузка отменена.", 0);
             }
             catch (Exception ex)
             {
-                SetStatus("Ошибка: " + ex.Message, 0);
-                MessageBox.Show(this, ex.Message, "AMD BC-160 Updater", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                m.ErrorMessage = ex.Message;
             }
-            finally
+            return m;
+        }
+
+        private static string Str(Dictionary<string, object> d, string k, string def = "")
+        {
+            object v; return (d != null && d.TryGetValue(k, out v) && v != null) ? v.ToString() : def;
+        }
+        private static bool Bool(Dictionary<string, object> d, string k, bool def = false)
+        {
+            object v; if (d != null && d.TryGetValue(k, out v) && v is bool) return (bool)v; return def;
+        }
+        private static long Long(Dictionary<string, object> d, string k)
+        {
+            object v; if (d != null && d.TryGetValue(k, out v) && v != null) { long r; if (long.TryParse(v.ToString(), out r)) return r; } return 0;
+        }
+
+        // =====================================================================
+        // Backup & 1-Click Rollback Engine
+        // =====================================================================
+        private static void CopyDirSafe(string src, string dst)
+        {
+            if (!Directory.Exists(src)) return;
+            Directory.CreateDirectory(dst);
+            foreach (var f in Directory.GetFiles(src))
             {
-                _isDownloading = false;
-                if (!IsDisposed)
-                {
-                    _btnUpdate.Enabled = true;
-                    _btnClose.Text = "Закрыть";
-                }
+                try { File.Copy(f, Path.Combine(dst, Path.GetFileName(f)), true); } catch { }
+            }
+            foreach (var d in Directory.GetDirectories(src))
+            {
+                CopyDirSafe(d, Path.Combine(dst, Path.GetFileName(d)));
             }
         }
 
-        private void LaunchInstallerBat(string batPath, bool requiresOffline)
+        private static long DirSize(string path)
         {
-            if (requiresOffline)
-            {
-                var ask = MessageBox.Show(this,
-                    "Обновление v" + _manifest.LatestVersion + " скачано, проверено (SHA-256 OK) и распаковано!\n\n" +
-                    "ВАЖНО: Перед установкой нового ядра KMD отключите интернет (LAN / Wi-Fi), чтобы Windows Update не перезаписал драйвер.\n\n" +
-                    "Запустить Install_BC160.bat прямо сейчас?",
-                    "Готово к установке — AMD BC-160",
-                    MessageBoxButtons.YesNo, MessageBoxIcon.Information);
-                if (ask != DialogResult.Yes)
-                {
-                    Process.Start("explorer.exe", "\"" + Path.GetDirectoryName(batPath) + "\"");
-                    return;
-                }
-            }
-            Process.Start(new ProcessStartInfo(batPath)
-            {
-                WorkingDirectory = Path.GetDirectoryName(batPath),
-                UseShellExecute = true,
-                Verb = "runas"
-            });
-        }
-
-        private static string FindFileRecursive(string dir, string fileName)
-        {
+            if (!Directory.Exists(path)) return 0;
+            long sum = 0;
             try
             {
-                var hits = Directory.GetFiles(dir, fileName, SearchOption.AllDirectories);
-                if (hits.Length > 0) return hits[0];
+                foreach (var f in Directory.GetFiles(path, "*", SearchOption.AllDirectories))
+                    try { sum += new FileInfo(f).Length; } catch { }
             }
             catch { }
+            return sum;
+        }
+
+        private static void SafeReplaceFile(string src, string dst)
+        {
+            if (!File.Exists(src)) return;
+            Directory.CreateDirectory(Path.GetDirectoryName(dst));
+            try
+            {
+                File.Copy(src, dst, true);
+                return;
+            }
+            catch
+            {
+                try
+                {
+                    string old = dst + ".old_bak";
+                    try { if (File.Exists(old)) File.Delete(old); } catch { }
+                    if (File.Exists(dst)) File.Move(dst, old);
+                    File.Copy(src, dst, true);
+                    return;
+                }
+                catch
+                {
+                    RunHidden("takeown.exe", "/f \"" + dst + "\" /a", 5000);
+                    RunHidden("icacls.exe", "\"" + dst + "\" /grant *S-1-5-32-544:F", 5000);
+                    string old2 = dst + ".old_bak2";
+                    try { if (File.Exists(old2)) File.Delete(old2); } catch { }
+                    try { if (File.Exists(dst)) File.Move(dst, old2); } catch { }
+                    File.Copy(src, dst, true);
+                }
+            }
+        }
+
+        private static string FindDriverStoreInfPath(string driverStoreDir)
+        {
+            if (string.IsNullOrEmpty(driverStoreDir)) return "";
+            try
+            {
+                string parent = Directory.GetParent(driverStoreDir) != null ? Directory.GetParent(driverStoreDir).FullName : driverStoreDir;
+                if (Directory.Exists(parent))
+                {
+                    var infs = Directory.GetFiles(parent, "*.inf");
+                    if (infs.Length > 0) return infs[0];
+                }
+            }
+            catch { }
+            return "";
+        }
+
+        public static BackupMeta CreateBackup(string label, Action<string> log)
+        {
+            var st = CollectLocalStatus();
+            string stamp = DateTime.Now.ToString("yyyyMMdd_HHmmss");
+            string safeVer = (st.PackageVersion ?? "3.0").Replace(" ", "_");
+            string id = stamp + "_v" + safeVer;
+            string dir = Path.Combine(BackupsRoot, id);
+            Directory.CreateDirectory(dir);
+
+            log("[1/5] Экспорт ветки реестра BC-160 и служб...");
+            string regDir = Path.Combine(dir, "Registry");
+            Directory.CreateDirectory(regDir);
+
+            if (!string.IsNullOrEmpty(st.BcKeyIndex))
+            {
+                RunHidden("reg.exe", "export \"HKLM\\" + ClassRegSub + "\\" + st.BcKeyIndex + "\" \"" + Path.Combine(regDir, "bc160_class.reg") + "\" /y", 10000);
+            }
+            RunHidden("reg.exe", "export \"HKLM\\SYSTEM\\CurrentControlSet\\Services\\amduw23g\" \"" + Path.Combine(regDir, "svc_amduw23g.reg") + "\" /y", 10000);
+            RunHidden("reg.exe", "export \"HKLM\\SYSTEM\\CurrentControlSet\\Services\\amdwddmg\" \"" + Path.Combine(regDir, "svc_amdwddmg.reg") + "\" /y", 10000);
+            RunHidden("reg.exe", "export \"HKLM\\SOFTWARE\\AMD\\CN\" \"" + Path.Combine(regDir, "amd_cn.reg") + "\" /y", 10000);
+            RunHidden("reg.exe", "export \"HKLM\\SOFTWARE\\AMD\\DVR\" \"" + Path.Combine(regDir, "amd_dvr.reg") + "\" /y", 10000);
+
+            log("[2/5] Сохранение стека UMD (" + UmdDir + ")...");
+            CopyDirSafe(UmdDir, Path.Combine(dir, "UMD_26.11.2"));
+
+            log("[3/5] Сохранение ассетов FSR 4 и CNext OD8 Bridge...");
+            CopyDirSafe(Fsr4AssetsDir, Path.Combine(dir, "FSR4_Assets"));
+            string cnBak = Path.Combine(dir, "CNext");
+            Directory.CreateDirectory(cnBak);
+            foreach (var f in new[] { "atiadlxx.dll", "atiadlxx_real.dll", "atiadlxx_od8.dll", "amdadlx64.dll" })
+            {
+                string fp = Path.Combine(CNextDir, f);
+                if (File.Exists(fp)) try { File.Copy(fp, Path.Combine(cnBak, f), true); } catch { }
+            }
+
+            log("[4/5] Сохранение системных ADL DLL (System32 / SysWOW64)...");
+            string s32Bak = Path.Combine(dir, "System32");
+            string sw64Bak = Path.Combine(dir, "SysWOW64");
+            Directory.CreateDirectory(s32Bak);
+            Directory.CreateDirectory(sw64Bak);
+            string winDir = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
+            foreach (var f in new[] { "atiadlxx.dll", "amdadlx64.dll" })
+            {
+                string fp = Path.Combine(winDir, "System32", f);
+                if (File.Exists(fp)) try { File.Copy(fp, Path.Combine(s32Bak, f), true); } catch { }
+            }
+            foreach (var f in new[] { "atiadlxx.dll", "atiadlxy.dll", "amdadlx32.dll" })
+            {
+                string fp = Path.Combine(winDir, "SysWOW64", f);
+                if (File.Exists(fp)) try { File.Copy(fp, Path.Combine(sw64Bak, f), true); } catch { }
+            }
+
+            log("[5/5] Запись метаданных точки восстановления...");
+            var meta = new BackupMeta
+            {
+                Id             = id,
+                FolderPath     = dir,
+                CreatedAt      = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"),
+                Label          = string.IsNullOrWhiteSpace(label) ? ("Ручной бэкап v" + st.PackageVersion) : label,
+                PackageVersion = st.PackageVersion,
+                Edition        = st.Edition,
+                BcKeyIndex     = st.BcKeyIndex,
+                DriverVer      = st.DriverVer,
+                InfName        = st.InfPath,
+                DriverStoreInf = FindDriverStoreInfPath(st.DriverStoreDir),
+                UmdVersion     = st.UmdVersion,
+                Fsr4Mode       = st.Fsr4Mode,
+                SpptBytes      = st.SpptBytes,
+                TotalBytes     = DirSize(dir)
+            };
+
+            var js = new JavaScriptSerializer();
+            File.WriteAllText(Path.Combine(dir, "backup_meta.json"), js.Serialize(meta), Encoding.UTF8);
+            log(string.Format("[OK] Бэкап создан: {0} ({1:N1} МБ)", meta.Id, meta.TotalBytes / (1024.0 * 1024.0)));
+            return meta;
+        }
+
+        public static List<BackupMeta> ListBackups()
+        {
+            var list = new List<BackupMeta>();
+            if (!Directory.Exists(BackupsRoot)) return list;
+            var js = new JavaScriptSerializer();
+            foreach (var d in Directory.GetDirectories(BackupsRoot))
+            {
+                string mf = Path.Combine(d, "backup_meta.json");
+                if (!File.Exists(mf)) continue;
+                try
+                {
+                    var meta = js.Deserialize<BackupMeta>(File.ReadAllText(mf, Encoding.UTF8));
+                    if (meta != null)
+                    {
+                        meta.FolderPath = d;
+                        if (meta.TotalBytes <= 0) meta.TotalBytes = DirSize(d);
+                        list.Add(meta);
+                    }
+                }
+                catch { }
+            }
+            list.Sort((a, b) => string.Compare(b.Id, a.Id, StringComparison.OrdinalIgnoreCase));
+            return list;
+        }
+
+        public static void RestoreBackup(BackupMeta meta, Action<string> log)
+        {
+            if (meta == null || !Directory.Exists(meta.FolderPath))
+                throw new Exception("Папка бэкапа не найдена.");
+
+            log("[1/5] Остановка процессов Adrenalin и трея...");
+            foreach (var pname in new[] { "RadeonSoftware", "AMDRSServ", "AMDRSSrcExt", "cncmd", "AMDOW", "amddow", "BC160_FSR4_Tray" })
+            {
+                foreach (var p in Process.GetProcessesByName(pname))
+                    try { p.Kill(); } catch { }
+            }
+            Thread.Sleep(500);
+
+            log("[2/5] Восстановление файлов UMD 26.11.2 и ассетов FSR 4...");
+            string umdBak = Path.Combine(meta.FolderPath, "UMD_26.11.2");
+            if (Directory.Exists(umdBak))
+            {
+                Directory.CreateDirectory(UmdDir);
+                foreach (var f in Directory.GetFiles(umdBak))
+                    SafeReplaceFile(f, Path.Combine(UmdDir, Path.GetFileName(f)));
+            }
+            string fsrBak = Path.Combine(meta.FolderPath, "FSR4_Assets");
+            if (Directory.Exists(fsrBak))
+            {
+                Directory.CreateDirectory(Fsr4AssetsDir);
+                foreach (var f in Directory.GetFiles(fsrBak))
+                    SafeReplaceFile(f, Path.Combine(Fsr4AssetsDir, Path.GetFileName(f)));
+            }
+
+            log("[3/5] Восстановление CNext OD8 Bridge и System32 / SysWOW64 ADL...");
+            string cnBak = Path.Combine(meta.FolderPath, "CNext");
+            if (Directory.Exists(cnBak) && Directory.Exists(CNextDir))
+            {
+                foreach (var f in Directory.GetFiles(cnBak))
+                    SafeReplaceFile(f, Path.Combine(CNextDir, Path.GetFileName(f)));
+            }
+            string winDir = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
+            string s32Bak = Path.Combine(meta.FolderPath, "System32");
+            if (Directory.Exists(s32Bak))
+            {
+                foreach (var f in Directory.GetFiles(s32Bak))
+                    try { SafeReplaceFile(f, Path.Combine(winDir, "System32", Path.GetFileName(f))); } catch { }
+            }
+            string sw64Bak = Path.Combine(meta.FolderPath, "SysWOW64");
+            if (Directory.Exists(sw64Bak))
+            {
+                foreach (var f in Directory.GetFiles(sw64Bak))
+                    try { SafeReplaceFile(f, Path.Combine(winDir, "SysWOW64", Path.GetFileName(f))); } catch { }
+            }
+
+            log("[4/5] Восстановление реестра BC-160 (SPPT, UMD, DCEVM, ReLive)...");
+            string regDir = Path.Combine(meta.FolderPath, "Registry");
+            foreach (var rf in new[] { "bc160_class.reg", "svc_amduw23g.reg", "svc_amdwddmg.reg", "amd_cn.reg", "amd_dvr.reg" })
+            {
+                string rp = Path.Combine(regDir, rf);
+                if (File.Exists(rp))
+                {
+                    int rc = RunHidden("reg.exe", "import \"" + rp + "\"", 10000);
+                    log(string.Format("  reg import {0} -> exit {1}", rf, rc));
+                }
+            }
+
+            log("[5/5] Проверка версии WHQL-ядра и метаданных...");
+            var cur = CollectLocalStatus();
+            if (!string.IsNullOrEmpty(meta.DriverVer) && cur.DriverVer != meta.DriverVer && !string.IsNullOrEmpty(meta.DriverStoreInf) && File.Exists(meta.DriverStoreInf))
+            {
+                log("  Обнаружена смена ядра (" + cur.DriverVer + " -> " + meta.DriverVer + "), перепривязка через pnputil...");
+                RunHidden("pnputil.exe", "/add-driver \"" + meta.DriverStoreInf + "\" /install", 30000);
+            }
+
+            try
+            {
+                var js = new JavaScriptSerializer();
+                var vInfo = new Dictionary<string, object>
+                {
+                    { "version", meta.PackageVersion },
+                    { "edition", meta.Edition },
+                    { "kernel", meta.DriverVer },
+                    { "umd", meta.UmdVersion },
+                    { "restored_from", meta.Id }
+                };
+                File.WriteAllText(VersionFile, js.Serialize(vInfo), Encoding.UTF8);
+            }
+            catch { }
+
+            log("[OK] Откат к точке '" + meta.Label + "' завершён. Перезагрузите ПК!");
+        }
+
+        public static string ComputeSha256(string filePath)
+        {
+            using (var sha = SHA256.Create())
+            using (var fs = File.OpenRead(filePath))
+            {
+                byte[] hash = sha.ComputeHash(fs);
+                return BitConverter.ToString(hash).Replace("-", "").ToUpperInvariant();
+            }
+        }
+
+        public static string Find7zExe()
+        {
+            string[] cands = {
+                Path.Combine(CNextDir, "7z.exe"),
+                @"C:\Program Files\7-Zip\7z.exe",
+                @"C:\Program Files (x86)\7-Zip\7z.exe",
+                Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "7z.exe"),
+                Path.Combine(CustomRoot, "7z.exe")
+            };
+            foreach (var c in cands) if (File.Exists(c)) return c;
             return null;
         }
 
-        private string DownloadAndHash(string url, string dstPath, long knownSize, CancellationToken ct)
+        // =====================================================================
+        // Built-in Sanitized Diagnostic Log Builder & Telegram Relay Uploader
+        // =====================================================================
+        public static string Sanitize(string text)
         {
-            var req = (HttpWebRequest)WebRequest.Create(url);
-            req.UserAgent = "BC160-Driver-Tray/" + UpdateManager.DefaultAppVersion;
-            req.AllowAutoRedirect = true;
-            req.Timeout = 30000;
-            req.ReadWriteTimeout = 30000;
-
-            using (var resp = (HttpWebResponse)req.GetResponse())
-            using (var stream = resp.GetResponseStream())
-            using (var fs = new FileStream(dstPath, FileMode.Create, FileAccess.Write, FileShare.None, 65536))
-            using (var sha = SHA256.Create())
+            if (string.IsNullOrEmpty(text)) return "";
+            string user = Environment.UserName;
+            if (!string.IsNullOrWhiteSpace(user))
             {
-                long total = resp.ContentLength > 0 ? resp.ContentLength : knownSize;
-                byte[] buf = new byte[65536];
-                long downloaded = 0;
-                var sw = Stopwatch.StartNew();
-                long lastUiMs = 0;
+                text = System.Text.RegularExpressions.Regex.Replace(
+                    text,
+                    @"(?i)(C:\\Users\\)" + System.Text.RegularExpressions.Regex.Escape(user),
+                    "${1}<USER>");
+            }
+            return text;
+        }
 
-                int read;
-                while ((read = stream.Read(buf, 0, buf.Length)) > 0)
+        public static string BuildDiagnosticReport(string category, string contact, string description, bool includeInstallLog, bool includeEvents)
+        {
+            var sb = new StringBuilder();
+            var st = CollectLocalStatus();
+
+            sb.AppendLine("================================================================================");
+            sb.AppendLine("  AMD BC-160 DIAGNOSTIC REPORT (via BC160_Updater)");
+            sb.AppendLine("  Timestamp  : " + DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"));
+            sb.AppendLine("  Category   : " + (string.IsNullOrWhiteSpace(category) ? "Другое" : category));
+            sb.AppendLine("  Contact    : " + (string.IsNullOrWhiteSpace(contact) ? "(не указан)" : contact.Trim()));
+            sb.AppendLine("  Package    : v" + st.PackageVersion + " (" + st.Edition + ") | KMD: " + st.DriverVer + " | UMD: " + st.UmdVersion);
+            sb.AppendLine("================================================================================");
+            sb.AppendLine();
+            sb.AppendLine("[ОПИСАНИЕ ПРОБЛЕМЫ ПОЛЬЗОВАТЕЛЕМ]");
+            sb.AppendLine(string.IsNullOrWhiteSpace(description) ? "(не указано)" : description.Trim());
+            sb.AppendLine();
+
+            // Run full Collect_BC160_Diagnostics.ps1 if available
+            string[] diagCandidates = {
+                Path.Combine(CustomRoot, "Collect_BC160_Diagnostics.ps1"),
+                Path.Combine(AppDomain.CurrentDomain.BaseDirectory, @"Data\Collect_BC160_Diagnostics.ps1"),
+                string.IsNullOrEmpty(st.InstallDir) ? "" : Path.Combine(st.InstallDir, @"Data\Collect_BC160_Diagnostics.ps1")
+            };
+            string diagScript = null;
+            foreach (var c in diagCandidates)
+                if (!string.IsNullOrEmpty(c) && File.Exists(c)) { diagScript = c; break; }
+
+            if (diagScript != null)
+            {
+                string tmpOut = Path.Combine(Path.GetTempPath(), "bc160_diag_" + Guid.NewGuid().ToString("N") + ".txt");
+                try
                 {
-                    ct.ThrowIfCancellationRequested();
-                    fs.Write(buf, 0, read);
-                    sha.TransformBlock(buf, 0, read, null, 0);
-                    downloaded += read;
-
-                    if (sw.ElapsedMilliseconds - lastUiMs >= 150)
+                    RunHidden("powershell.exe", "-NoProfile -ExecutionPolicy Bypass -File \"" + diagScript + "\" -Silent -OutPath \"" + tmpOut + "\"", 45000);
+                    if (File.Exists(tmpOut))
                     {
-                        lastUiMs = sw.ElapsedMilliseconds;
-                        double mbDone = downloaded / (1024.0 * 1024.0);
-                        double speed  = downloaded / (1024.0 * 1024.0) / Math.Max(0.1, sw.Elapsed.TotalSeconds);
-                        if (total > 0)
+                        sb.AppendLine(File.ReadAllText(tmpOut, Encoding.UTF8));
+                        try { File.Delete(tmpOut); } catch { }
+                    }
+                }
+                catch { }
+            }
+            else
+            {
+                // Standalone fallback collector (pure C# + PowerShell one-shot)
+                sb.AppendLine("[1. SYSTEM & BC-160 SUMMARY]");
+                sb.AppendLine("  OS Version       : " + Environment.OSVersion);
+                sb.AppendLine("  GPU              : " + st.DriverDesc + " [Key " + st.BcKeyIndex + "]");
+                sb.AppendLine("  WHQL KMD         : " + st.DriverVer + " (" + st.KernelLabel + ") | INF: " + st.InfPath);
+                sb.AppendLine("  DriverStore      : " + st.DriverStoreDir);
+                sb.AppendLine("  UMD / FSR 4      : " + st.UmdVersion + " / " + st.Fsr4Mode);
+                sb.AppendLine("  SPPT             : " + (st.SpptBytes >= 1000 ? (st.SpptBytes + " bytes") : "None"));
+                sb.AppendLine("  DCE VM / DisWS   : KMD_EnableDceVmSupport=" + st.DceVm + " | DisableWorkstation=" + st.DisableWs);
+                sb.AppendLine("  OD8 Bridge       : " + st.HasOd8Bridge);
+                sb.AppendLine("  Mini-DP Audio    : " + st.DpAudioStatus);
+                sb.AppendLine();
+
+                // Dump all Display Class 000X keys
+                sb.AppendLine("[2. DISPLAY CLASS REGISTRY KEYS]");
+                try
+                {
+                    using (var root = Registry.LocalMachine.OpenSubKey(ClassRegSub, false))
+                    {
+                        if (root != null)
                         {
-                            double mbTot = total / (1024.0 * 1024.0);
-                            int pm = (int)Math.Min(1000, (downloaded * 1000L) / total);
-                            SetStatus(string.Format("Скачивание: {0:F1} / {1:F1} МБ  ({2:F1} МБ/с)...", mbDone, mbTot, speed), pm);
-                        }
-                        else
-                        {
-                            SetStatus(string.Format("Скачивание: {0:F1} МБ  ({1:F1} МБ/с)...", mbDone, speed), 500);
+                            foreach (var sub in root.GetSubKeyNames())
+                            {
+                                if (sub.Length != 4) continue;
+                                using (var k = root.OpenSubKey(sub, false))
+                                {
+                                    if (k == null) continue;
+                                    string desc = k.GetValue("DriverDesc") as string;
+                                    if (string.IsNullOrEmpty(desc)) continue;
+                                    var sppt = k.GetValue("PP_PhmSoftPowerPlayTable") as byte[];
+                                    var u64  = k.GetValue("UserModeDriverName") as string[];
+                                    sb.AppendLine(string.Format("  [{0}] {1} | Ver={2} | Inf={3} | Match={4}",
+                                        sub, desc, k.GetValue("DriverVersion"), k.GetValue("InfPath"), k.GetValue("MatchingDeviceId")));
+                                    sb.AppendLine(string.Format("       SPPT={0}B | DCEVM={1} | DisWS={2} | ULPS={3} | Hybrid={4} | MultiAdp={5}",
+                                        sppt != null ? sppt.Length : 0, k.GetValue("KMD_EnableDceVmSupport"), k.GetValue("DisableWorkstation"),
+                                        k.GetValue("EnableUlps"), k.GetValue("KMD_HybridGraphicsSupport"), k.GetValue("KMD_EnableMultiadapter")));
+                                    if (u64 != null && u64.Length >= 4)
+                                        sb.AppendLine("       DX12 UMD=" + u64[3]);
+                                }
+                            }
                         }
                     }
                 }
+                catch { }
 
-                sha.TransformFinalBlock(new byte[0], 0, 0);
-                return BitConverter.ToString(sha.Hash).Replace("-", "");
+                if (includeEvents)
+                {
+                    sb.AppendLine();
+                    sb.AppendLine("[3. RECENT DISPLAY / TDR / APP CRASH EVENTS (7 DAYS)]");
+                    try
+                    {
+                        var psi = new ProcessStartInfo("powershell.exe",
+                            "-NoProfile -Command \"$s=(Get-Date).AddDays(-7); Get-WinEvent -FilterHashtable @{LogName='System';Level=1,2,3;StartTime=$s} -MaxEvents 200 -EA 0 | ?{$_.Id -in 4101,4109,41,1001 -or $_.ProviderName -match 'Display|amduw23g|amdwddmg|DxgKrnl'} | Select -First 20 | %{'{0:yyyy-MM-dd HH:mm:ss} | ID={1} | {2} | {3}' -f $_.TimeCreated,$_.Id,$_.ProviderName,(($_.Message -replace '\\s+',' ').Substring(0,[Math]::Min(180,($_.Message -replace '\\s+',' ').Length)))}\"")
+                        {
+                            CreateNoWindow = true, UseShellExecute = false, RedirectStandardOutput = true, StandardOutputEncoding = Encoding.UTF8
+                        };
+                        using (var p = Process.Start(psi))
+                        {
+                            string evOut = p.StandardOutput.ReadToEnd();
+                            p.WaitForExit(10000);
+                            sb.AppendLine(string.IsNullOrWhiteSpace(evOut) ? "  (None found)" : evOut.TrimEnd());
+                        }
+                    }
+                    catch { }
+                }
+            }
+
+            // Append latest Desktop install log if requested
+            if (includeInstallLog)
+            {
+                try
+                {
+                    string desktop = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
+                    if (Directory.Exists(desktop))
+                    {
+                        var logs = Directory.GetFiles(desktop, "BC160_*Install*.log");
+                        if (logs.Length > 0)
+                        {
+                            Array.Sort(logs, (a, b) => File.GetLastWriteTimeUtc(b).CompareTo(File.GetLastWriteTimeUtc(a)));
+                            string latestLog = logs[0];
+                            sb.AppendLine();
+                            sb.AppendLine("================================================================================");
+                            sb.AppendLine("  LATEST INSTALL LOG: " + Path.GetFileName(latestLog));
+                            sb.AppendLine("================================================================================");
+                            string txt = File.ReadAllText(latestLog, Encoding.UTF8);
+                            if (txt.Length > 25000) txt = txt.Substring(txt.Length - 25000);
+                            sb.AppendLine(txt);
+                        }
+                    }
+                }
+                catch { }
+            }
+
+            return Sanitize(sb.ToString());
+        }
+
+        public static string UploadLogToRelay(List<string> relayUrls, string category, string contact, string description, string filePath)
+        {
+            ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12;
+            var st = CollectLocalStatus();
+            string content = File.ReadAllText(filePath, Encoding.UTF8);
+            if (content.Length > 1400000) content = content.Substring(0, 1400000) + "\r\n...[truncated]";
+
+            var js = new JavaScriptSerializer { MaxJsonLength = 8 * 1024 * 1024 };
+            var bodyObj = new Dictionary<string, object>
+            {
+                { "category",    category ?? "Другое" },
+                { "contact",     contact ?? "" },
+                { "description", description ?? "" },
+                { "version",     st.PackageVersion + " (" + st.Edition + ")" },
+                { "kernel",      st.DriverVer },
+                { "filename",    Path.GetFileName(filePath) },
+                { "content",     content }
+            };
+            byte[] payload = Encoding.UTF8.GetBytes(js.Serialize(bodyObj));
+
+            Exception lastErr = null;
+            foreach (var url in relayUrls)
+            {
+                if (string.IsNullOrWhiteSpace(url)) continue;
+                try
+                {
+                    var req = (HttpWebRequest)WebRequest.Create(url.Trim());
+                    req.Method = "POST";
+                    req.UserAgent = "BC160-Updater/3.0";
+                    req.ContentType = "application/json; charset=utf-8";
+                    req.Timeout = 25000;
+                    req.ContentLength = payload.Length;
+                    using (var rs = req.GetRequestStream())
+                        rs.Write(payload, 0, payload.Length);
+                    using (var resp = (HttpWebResponse)req.GetResponse())
+                    using (var sr = new StreamReader(resp.GetResponseStream(), Encoding.UTF8))
+                        return sr.ReadToEnd();
+                }
+                catch (Exception ex) { lastErr = ex; }
+            }
+            throw (lastErr ?? new Exception("Нет доступных серверов приёма логов."));
+        }
+    }
+
+    // =========================================================================
+    // Main Adrenalin-Styled Window + Background Tray Controller
+    // =========================================================================
+    internal sealed class MainForm : Form
+    {
+        [DllImport("user32.dll")] static extern bool ReleaseCapture();
+        [DllImport("user32.dll")] static extern IntPtr SendMessage(IntPtr hWnd, int msg, int wp, int lp);
+        [DllImport("user32.dll", SetLastError = true)] static extern bool DestroyIcon(IntPtr hIcon);
+        [DllImport("uxtheme.dll", CharSet = CharSet.Unicode)] static extern int SetWindowTheme(IntPtr hWnd, string pszSubAppName, string pszSubIdList);
+
+        private static void ApplyDarkTheme(Control c)
+        {
+            if (c == null) return;
+            c.HandleCreated += (s, e) => { try { SetWindowTheme(c.Handle, "DarkMode_Explorer", null); } catch { } };
+            if (c.IsHandleCreated) { try { SetWindowTheme(c.Handle, "DarkMode_Explorer", null); } catch { } }
+        }
+
+        private const int WM_NCLBUTTONDOWN = 0xA1;
+        private const int HT_CAPTION = 0x2;
+
+        private readonly bool _startInTray;
+        private bool _forceExit;
+        private int _activeTab;
+
+        private NotifyIcon _tray;
+        private Icon _icoIdle;
+        private Icon _icoUpdate;
+        private System.Windows.Forms.Timer _bgTimer;
+
+        // Top nav controls
+        private Panel _header;
+        private Label _tabUpdates, _tabBackups, _tabSystem, _tabSendLog;
+        private Panel _tabUnderline;
+        private Button _btnMin, _btnClose;
+
+        // Pages
+        private Panel _pageUpdates, _pageBackups, _pageSystem, _pageSendLog;
+
+        // Send Log tab controls
+        private ComboBox _cmbCategory;
+        private TextBox _txtContact, _txtProblemDesc, _txtLogPreview;
+        private AdrenalinToggle _togIncInstallLog, _togIncEvents;
+        private FlatButton _btnSendLog, _btnSaveLog, _btnBuildPreview;
+        private Label _lblSendStatus;
+        private string _lastBuiltLogText = "";
+
+        // Updates tab controls
+        private Label _lblUpdBannerTitle, _lblUpdBannerSub, _lblUpdProgress;
+        private SharpPanel _cardUpdate;
+        private TextBox _txtChangelog;
+        private FlatProgressBar _pbDownload;
+        private FlatButton _btnPrimaryAction, _btnCheckNow, _btnOpenGitHub;
+        private Panel _kvConfigPanel;
+        private AdrenalinToggle _togAutostart, _togNotify, _togAutoBackup;
+
+        // Backups tab controls
+        private ListView _lvBackups;
+        private FlatButton _btnCreateBackup, _btnRestoreBackup, _btnDeleteBackup, _btnOpenBackupDir;
+        private TextBox _txtBackupLog;
+
+        // System tab controls
+        private TextBox _txtSysInfo;
+        private FlatButton _btnRefreshSys, _btnOpenCustomDir;
+
+        // State
+        private LocalStatus _local;
+        private RemoteManifest _remote;
+        private CancellationTokenSource _dlCts;
+        private bool _isBusy;
+        private string _lastNotifiedVer = "";
+
+        public MainForm(bool startInTray)
+        {
+            _startInTray = startInTray;
+
+            FormBorderStyle = FormBorderStyle.None;
+            StartPosition   = FormStartPosition.CenterScreen;
+            Size            = new Size(920, 610);
+            BackColor       = Theme.BgWindow;
+            ForeColor       = Theme.TextPrimary;
+            Font            = Theme.FontBody;
+            Text            = "AMD BC-160 — Центр обновлений и резервных копий";
+            DoubleBuffered  = true;
+
+            _icoIdle   = CreateSharpIcon(Theme.BgHeader, Theme.AmdRed, "BC");
+            _icoUpdate = CreateSharpIcon(Theme.AmdRed, Color.White, "UP");
+            Icon       = _icoIdle;
+
+            BuildTray();
+            BuildHeader();
+            BuildUpdatesPage();
+            BuildBackupsPage();
+            BuildSystemPage();
+            BuildSendLogPage();
+
+            SwitchTab(0);
+            RefreshLocalState();
+            RefreshBackupList();
+
+            // Background update checker timer (every 6 hours + initial check after 12s in tray or 1s in GUI)
+            _bgTimer = new System.Windows.Forms.Timer();
+            _bgTimer.Interval = startInTray ? 15000 : 800;
+            _bgTimer.Tick += async (s, e) =>
+            {
+                _bgTimer.Interval = 6 * 60 * 60 * 1000; // 6 hours
+                await CheckForUpdatesAsync(fromBackground: startInTray && !Visible);
+            };
+            _bgTimer.Start();
+
+            if (startInTray)
+            {
+                ShowInTaskbar = false;
+                WindowState = FormWindowState.Minimized;
+                Opacity = 0;
+                Load += (s, e) => { Hide(); Opacity = 1; };
+            }
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            base.OnPaint(e);
+            using (var pen = new Pen(Theme.BorderLight, 1))
+                e.Graphics.DrawRectangle(pen, 0, 0, Width - 1, Height - 1);
+        }
+
+        private static Icon CreateSharpIcon(Color bg, Color accent, string text)
+        {
+            using (var bmp = new Bitmap(32, 32))
+            using (var g = Graphics.FromImage(bmp))
+            {
+                g.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
+                using (var br = new SolidBrush(bg)) g.FillRectangle(br, 0, 0, 32, 32);
+                using (var pen = new Pen(accent, 3)) g.DrawRectangle(pen, 1, 1, 29, 29);
+                using (var f = new Font("Segoe UI", 11f, FontStyle.Bold, GraphicsUnit.Pixel))
+                using (var tb = new SolidBrush(Color.White))
+                {
+                    var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
+                    g.DrawString(text, f, tb, new RectangleF(0, 1, 32, 30), sf);
+                }
+                IntPtr h = bmp.GetHicon();
+                try { return (Icon)Icon.FromHandle(h).Clone(); }
+                finally { DestroyIcon(h); }
+            }
+        }
+
+        private void BuildTray()
+        {
+            var menu = new ContextMenuStrip();
+            menu.BackColor = Theme.BgPanel;
+            menu.ForeColor = Theme.TextPrimary;
+            menu.ShowImageMargin = false;
+
+            var miOpen   = new ToolStripMenuItem("Открыть BC-160 Updater", null, (s, e) => BringToFrontWindow());
+            var miCheck  = new ToolStripMenuItem("Проверить обновления", null, async (s, e) => { BringToFrontWindow(); SwitchTab(0); await CheckForUpdatesAsync(false); });
+            var miBackup = new ToolStripMenuItem("Резервные копии и откат", null, (s, e) => { BringToFrontWindow(); SwitchTab(1); });
+            var miLog    = new ToolStripMenuItem("Отправить лог ошибки", null, (s, e) => { BringToFrontWindow(); SwitchTab(3); });
+            var miExit   = new ToolStripMenuItem("Выход", null, (s, e) => { _forceExit = true; _tray.Visible = false; Application.Exit(); });
+
+            menu.Items.Add(miOpen);
+            menu.Items.Add(miCheck);
+            menu.Items.Add(miBackup);
+            menu.Items.Add(miLog);
+            menu.Items.Add(new ToolStripSeparator());
+            menu.Items.Add(miExit);
+
+            _tray = new NotifyIcon
+            {
+                Icon = _icoIdle,
+                Text = "AMD BC-160 Updater",
+                ContextMenuStrip = menu,
+                Visible = true
+            };
+            _tray.DoubleClick += (s, e) => BringToFrontWindow();
+            _tray.BalloonTipClicked += (s, e) => { BringToFrontWindow(); SwitchTab(0); };
+        }
+
+        public void BringToFrontWindow()
+        {
+            ShowInTaskbar = true;
+            Show();
+            WindowState = FormWindowState.Normal;
+            Activate();
+            BringToFront();
+        }
+
+        protected override void OnFormClosing(FormClosingEventArgs e)
+        {
+            if (!_forceExit && e.CloseReason == CloseReason.UserClosing && Engine.GetBoolPref("AutostartTray", Engine.IsAutostartEnabled()))
+            {
+                e.Cancel = true;
+                Hide();
+                ShowInTaskbar = false;
+                return;
+            }
+            if (_tray != null) { _tray.Visible = false; _tray.Dispose(); }
+            if (_icoIdle != null) _icoIdle.Dispose();
+            if (_icoUpdate != null) _icoUpdate.Dispose();
+            base.OnFormClosing(e);
+        }
+
+        // =====================================================================
+        // Top Adrenalin Header Bar
+        // =====================================================================
+        private void BuildHeader()
+        {
+            _header = new Panel
+            {
+                Location  = new Point(1, 1),
+                Size      = new Size(Width - 2, 48),
+                BackColor = Theme.BgHeader
+            };
+            _header.Paint += (s, e) =>
+            {
+                // Sharp AMD crimson square emblem on far left
+                using (var br = new SolidBrush(Theme.AmdRed))
+                    e.Graphics.FillRectangle(br, 0, 0, 48, 48);
+                // Crisp AMD-style geometric corner arrow inside red square
+                using (var wb = new SolidBrush(Color.White))
+                {
+                    Point[] topRight = { new Point(15, 14), new Point(34, 14), new Point(34, 33), new Point(28, 27), new Point(28, 20), new Point(21, 20) };
+                    Point[] botLeft  = { new Point(14, 23), new Point(21, 23), new Point(21, 28), new Point(26, 28), new Point(26, 34), new Point(14, 34) };
+                    e.Graphics.FillPolygon(wb, topRight);
+                    e.Graphics.FillPolygon(wb, botLeft);
+                }
+                // Bottom 1px divider
+                using (var pen = new Pen(Theme.Border, 1))
+                    e.Graphics.DrawLine(pen, 0, 47, _header.Width, 47);
+            };
+            _header.MouseDown += (s, e) => { if (e.Button == MouseButtons.Left) { ReleaseCapture(); SendMessage(Handle, WM_NCLBUTTONDOWN, HT_CAPTION, 0); } };
+
+            var lblBrand = new Label
+            {
+                Text      = "BC-160 SOFTWARE",
+                Font      = Theme.FontBrand,
+                ForeColor = Theme.TextPrimary,
+                AutoSize  = true,
+                Location  = new Point(62, 15),
+                BackColor = Color.Transparent
+            };
+            lblBrand.MouseDown += (s, e) => { if (e.Button == MouseButtons.Left) { ReleaseCapture(); SendMessage(Handle, WM_NCLBUTTONDOWN, HT_CAPTION, 0); } };
+
+            _tabUpdates = MakeTabLabel("ОБНОВЛЕНИЯ", 220, 0);
+            _tabBackups = MakeTabLabel("РЕЗЕРВНЫЕ КОПИИ", 335, 1);
+            _tabSystem  = MakeTabLabel("СИСТЕМА", 480, 2);
+            _tabSendLog = MakeTabLabel("ОТПРАВИТЬ ЛОГ", 568, 3);
+
+            _tabUnderline = new Panel
+            {
+                Height    = 2,
+                BackColor = Theme.AmdRed,
+                Location  = new Point(220, 46)
+            };
+
+            _btnMin = MakeCaptionBtn("—", Width - 94);
+            _btnMin.Click += (s, e) => { WindowState = FormWindowState.Minimized; };
+
+            _btnClose = MakeCaptionBtn("×", Width - 48);
+            _btnClose.Font = new Font("Segoe UI", 13f, FontStyle.Regular);
+            _btnClose.MouseEnter += (s, e) => _btnClose.BackColor = Theme.AmdRed;
+            _btnClose.MouseLeave += (s, e) => _btnClose.BackColor = Theme.BgHeader;
+            _btnClose.Click += (s, e) => Close();
+
+            _header.Controls.AddRange(new Control[] { lblBrand, _tabUpdates, _tabBackups, _tabSystem, _tabSendLog, _tabUnderline, _btnMin, _btnClose });
+            Controls.Add(_header);
+        }
+
+        private Label MakeTabLabel(string text, int x, int idx)
+        {
+            var lbl = new Label
+            {
+                Text      = text,
+                Font      = Theme.FontTab,
+                ForeColor = Theme.TextSecondary,
+                AutoSize  = true,
+                Location  = new Point(x, 16),
+                Cursor    = Cursors.Hand,
+                BackColor = Color.Transparent
+            };
+            lbl.Click += (s, e) => SwitchTab(idx);
+            lbl.MouseEnter += (s, e) => { if (_activeTab != idx) lbl.ForeColor = Theme.TextPrimary; };
+            lbl.MouseLeave += (s, e) => { if (_activeTab != idx) lbl.ForeColor = Theme.TextSecondary; };
+            return lbl;
+        }
+
+        private Button MakeCaptionBtn(string text, int x)
+        {
+            var b = new Button
+            {
+                Text      = text,
+                Location  = new Point(x, 0),
+                Size      = new Size(46, 47),
+                FlatStyle = FlatStyle.Flat,
+                BackColor = Theme.BgHeader,
+                ForeColor = Theme.TextPrimary,
+                Font      = new Font("Segoe UI", 10f, FontStyle.Regular),
+                TabStop   = false,
+                Cursor    = Cursors.Hand
+            };
+            b.FlatAppearance.BorderSize = 0;
+            b.FlatAppearance.MouseOverBackColor = Theme.BtnSecHover;
+            b.FlatAppearance.MouseDownBackColor = Theme.BtnSecDown;
+            return b;
+        }
+
+        private void SwitchTab(int idx)
+        {
+            _activeTab = idx;
+            _pageUpdates.Visible = (idx == 0);
+            _pageBackups.Visible = (idx == 1);
+            _pageSystem.Visible  = (idx == 2);
+            _pageSendLog.Visible = (idx == 3);
+
+            _tabUpdates.ForeColor = idx == 0 ? Color.White : Theme.TextSecondary;
+            _tabBackups.ForeColor = idx == 1 ? Color.White : Theme.TextSecondary;
+            _tabSystem.ForeColor  = idx == 2 ? Color.White : Theme.TextSecondary;
+            _tabSendLog.ForeColor = idx == 3 ? Color.White : Theme.TextSecondary;
+
+            Label cur = idx == 0 ? _tabUpdates : (idx == 1 ? _tabBackups : (idx == 2 ? _tabSystem : _tabSendLog));
+            _tabUnderline.Location = new Point(cur.Left, 46);
+            _tabUnderline.Width    = cur.Width;
+
+            if (idx == 1) RefreshBackupList();
+            if (idx == 2) RefreshLocalState();
+        }
+
+        // =====================================================================
+        // TAB 1: ОБНОВЛЕНИЯ
+        // =====================================================================
+        private void BuildUpdatesPage()
+        {
+            _pageUpdates = new Panel { Location = new Point(1, 49), Size = new Size(Width - 2, Height - 50), BackColor = Theme.BgWindow };
+
+            // Left column: Current config + Settings
+            var cardCfg = new SharpPanel { Location = new Point(20, 18), Size = new Size(305, 340) };
+            var hdrCfg = new Label { Text = "УСТАНОВЛЕННЫЙ ДРАЙВЕР", Font = Theme.FontSection, ForeColor = Theme.TextSecondary, Location = new Point(14, 12), AutoSize = true };
+            _kvConfigPanel = new Panel { Location = new Point(14, 38), Size = new Size(277, 290), BackColor = Theme.BgPanel };
+            cardCfg.Controls.Add(hdrCfg);
+            cardCfg.Controls.Add(_kvConfigPanel);
+
+            var cardPrefs = new SharpPanel { Location = new Point(20, 372), Size = new Size(305, 168) };
+            var hdrPrefs = new Label { Text = "ПАРАМЕТРЫ АВТОПРОВЕРКИ", Font = Theme.FontSection, ForeColor = Theme.TextSecondary, Location = new Point(14, 12), AutoSize = true };
+            cardPrefs.Controls.Add(hdrPrefs);
+
+            _togAutostart = AddToggleRow(cardPrefs, "Запуск в трее с Windows", 44, Engine.IsAutostartEnabled());
+            _togAutostart.CheckedChanged += (s, e) =>
+            {
+                Engine.SetAutostart(_togAutostart.Checked);
+                Engine.SetBoolPref("AutostartTray", _togAutostart.Checked);
+            };
+
+            _togNotify = AddToggleRow(cardPrefs, "Уведомления Windows", 84, Engine.GetBoolPref("WinNotify", true));
+            _togNotify.CheckedChanged += (s, e) => Engine.SetBoolPref("WinNotify", _togNotify.Checked);
+
+            _togAutoBackup = AddToggleRow(cardPrefs, "Авто-бэкап перед обновлением", 124, Engine.GetBoolPref("AutoBackup", true));
+            _togAutoBackup.CheckedChanged += (s, e) => Engine.SetBoolPref("AutoBackup", _togAutoBackup.Checked);
+
+            // Right column: Update card
+            _cardUpdate = new SharpPanel { Location = new Point(340, 18), Size = new Size(558, 522), LeftAccent = Theme.Border };
+
+            _lblUpdBannerTitle = new Label
+            {
+                Text      = "Проверка обновлений...",
+                Font      = Theme.FontTitle,
+                ForeColor = Theme.TextPrimary,
+                Location  = new Point(20, 18),
+                Size      = new Size(520, 28)
+            };
+            _lblUpdBannerSub = new Label
+            {
+                Text      = "Источник: github.com/" + Engine.RepoSlug,
+                Font      = Theme.FontSmall,
+                ForeColor = Theme.TextSecondary,
+                Location  = new Point(20, 48),
+                Size      = new Size(520, 20)
+            };
+
+            var lblChgHdr = new Label
+            {
+                Text      = "СПИСОК ИЗМЕНЕНИЙ",
+                Font      = Theme.FontSection,
+                ForeColor = Theme.TextSecondary,
+                Location  = new Point(20, 82),
+                AutoSize  = true
+            };
+
+            var chgBox = new SharpPanel { Location = new Point(20, 104), Size = new Size(518, 290), BackColor = Theme.BgInput };
+            _txtChangelog = new TextBox
+            {
+                Location    = new Point(10, 10),
+                Size        = new Size(498, 270),
+                Multiline   = true,
+                ReadOnly    = true,
+                ScrollBars  = ScrollBars.Vertical,
+                BackColor   = Theme.BgInput,
+                ForeColor   = Color.FromArgb(216, 216, 216),
+                BorderStyle = BorderStyle.None,
+                Font        = Theme.FontBody,
+                Text        = "Нажмите «Проверить сейчас» для получения информации о последнем релизе."
+            };
+            ApplyDarkTheme(_txtChangelog);
+            chgBox.Controls.Add(_txtChangelog);
+
+            _pbDownload = new FlatProgressBar { Location = new Point(20, 412), Size = new Size(518, 6), Value = 0 };
+            _lblUpdProgress = new Label
+            {
+                Text      = "Готов к проверке.",
+                Font      = Theme.FontMono,
+                ForeColor = Theme.TextSecondary,
+                Location  = new Point(20, 424),
+                Size      = new Size(518, 22)
+            };
+
+            _btnPrimaryAction = new FlatButton
+            {
+                Text      = "ПРОВЕРИТЬ ОБНОВЛЕНИЯ",
+                IsPrimary = true,
+                Location  = new Point(20, 464),
+                Size      = new Size(245, 36)
+            };
+            _btnPrimaryAction.Click += async (s, e) => await OnPrimaryUpdateClickAsync();
+
+            _btnCheckNow = new FlatButton
+            {
+                Text      = "ПРОВЕРИТЬ СЕЙЧАС",
+                IsPrimary = false,
+                Location  = new Point(277, 464),
+                Size      = new Size(148, 36)
+            };
+            _btnCheckNow.Click += async (s, e) =>
+            {
+                if (_isBusy && _dlCts != null) { _dlCts.Cancel(); return; }
+                await CheckForUpdatesAsync(false);
+            };
+
+            _btnOpenGitHub = new FlatButton
+            {
+                Text      = "GITHUB",
+                IsPrimary = false,
+                Location  = new Point(437, 464),
+                Size      = new Size(101, 36)
+            };
+            _btnOpenGitHub.Click += (s, e) =>
+            {
+                string u = (_remote != null && !string.IsNullOrEmpty(_remote.ReleaseUrl))
+                    ? _remote.ReleaseUrl
+                    : "https://github.com/" + Engine.RepoSlug + "/releases";
+                try { Process.Start(new ProcessStartInfo(u) { UseShellExecute = true }); } catch { }
+            };
+
+            _cardUpdate.Controls.AddRange(new Control[] {
+                _lblUpdBannerTitle, _lblUpdBannerSub, lblChgHdr, chgBox,
+                _pbDownload, _lblUpdProgress, _btnPrimaryAction, _btnCheckNow, _btnOpenGitHub
+            });
+
+            _pageUpdates.Controls.Add(cardCfg);
+            _pageUpdates.Controls.Add(cardPrefs);
+            _pageUpdates.Controls.Add(_cardUpdate);
+            Controls.Add(_pageUpdates);
+        }
+
+        private AdrenalinToggle AddToggleRow(Control parent, string label, int y, bool init)
+        {
+            var lbl = new Label { Text = label, Font = Theme.FontBody, ForeColor = Theme.TextPrimary, Location = new Point(14, y), Size = new Size(230, 22) };
+            var tog = new AdrenalinToggle { Location = new Point(252, y + 1), Checked = init };
+            parent.Controls.Add(lbl);
+            parent.Controls.Add(tog);
+            return tog;
+        }
+
+        private void AddKvRow(Panel host, string k, string v, int rowIdx, Color? valColor = null)
+        {
+            int y = rowIdx * 34;
+            var lk = new Label { Text = k, Font = Theme.FontSmall, ForeColor = Theme.TextSecondary, Location = new Point(0, y + 6), Size = new Size(118, 20) };
+            var lv = new Label { Text = v, Font = Theme.FontBodyBold, ForeColor = valColor ?? Theme.TextPrimary, Location = new Point(120, y + 5), Size = new Size(157, 22), TextAlign = ContentAlignment.TopRight };
+            var sep = new Panel { Location = new Point(0, y + 32), Size = new Size(host.Width, 1), BackColor = Theme.Divider };
+            host.Controls.Add(lk);
+            host.Controls.Add(lv);
+            host.Controls.Add(sep);
+        }
+
+        // =====================================================================
+        // TAB 2: РЕЗЕРВНЫЕ КОПИИ И ОТКАТ
+        // =====================================================================
+        private void BuildBackupsPage()
+        {
+            _pageBackups = new Panel { Location = new Point(1, 49), Size = new Size(Width - 2, Height - 50), BackColor = Theme.BgWindow, Visible = false };
+
+            var bar = new SharpPanel { Location = new Point(20, 18), Size = new Size(878, 56) };
+            _btnCreateBackup = new FlatButton { Text = "СОЗДАТЬ БЭКАП", IsPrimary = true, Location = new Point(12, 11), Size = new Size(165, 34) };
+            _btnCreateBackup.Click += async (s, e) => await RunCreateBackupAsync("Ручная точка восстановления");
+
+            _btnRestoreBackup = new FlatButton { Text = "ОТКАТИТЬ ВЫБРАННЫЙ", IsPrimary = false, Location = new Point(189, 11), Size = new Size(185, 34) };
+            _btnRestoreBackup.Click += async (s, e) => await RunRestoreSelectedAsync();
+
+            _btnDeleteBackup = new FlatButton { Text = "УДАЛИТЬ", IsPrimary = false, Location = new Point(386, 11), Size = new Size(105, 34) };
+            _btnDeleteBackup.Click += (s, e) => DeleteSelectedBackup();
+
+            _btnOpenBackupDir = new FlatButton { Text = "ОТКРЫТЬ ПАПКУ", IsPrimary = false, Location = new Point(724, 11), Size = new Size(142, 34) };
+            _btnOpenBackupDir.Click += (s, e) =>
+            {
+                Directory.CreateDirectory(Engine.BackupsRoot);
+                try { Process.Start("explorer.exe", Engine.BackupsRoot); } catch { }
+            };
+
+            bar.Controls.AddRange(new Control[] { _btnCreateBackup, _btnRestoreBackup, _btnDeleteBackup, _btnOpenBackupDir });
+
+            var listHost = new SharpPanel { Location = new Point(20, 86), Size = new Size(878, 286) };
+            _lvBackups = new ListView
+            {
+                Location      = new Point(1, 1),
+                Size          = new Size(876, 284),
+                View          = View.Details,
+                FullRowSelect = true,
+                MultiSelect   = false,
+                BorderStyle   = BorderStyle.None,
+                BackColor     = Theme.BgPanelAlt,
+                ForeColor     = Theme.TextPrimary,
+                Font          = Theme.FontBody,
+                OwnerDraw     = true,
+                HeaderStyle   = ColumnHeaderStyle.Nonclickable
+            };
+            _lvBackups.Columns.Add("Дата и время", 145);
+            _lvBackups.Columns.Add("Описание / Версия", 230);
+            _lvBackups.Columns.Add("Ядро WHQL", 155);
+            _lvBackups.Columns.Add("UMD / FSR 4", 160);
+            _lvBackups.Columns.Add("SPPT", 90);
+            _lvBackups.Columns.Add("Размер", 96);
+            ApplyDarkTheme(_lvBackups);
+
+            _lvBackups.DrawColumnHeader += (s, e) =>
+            {
+                using (var br = new SolidBrush(Theme.BgHeader)) e.Graphics.FillRectangle(br, e.Bounds);
+                using (var pen = new Pen(Theme.Border, 1)) e.Graphics.DrawLine(pen, e.Bounds.Left, e.Bounds.Bottom - 1, e.Bounds.Right, e.Bounds.Bottom - 1);
+                TextRenderer.DrawText(e.Graphics, e.Header.Text.ToUpperInvariant(), Theme.FontSection,
+                    new Rectangle(e.Bounds.X + 8, e.Bounds.Y, e.Bounds.Width - 10, e.Bounds.Height),
+                    Theme.TextSecondary, TextFormatFlags.VerticalCenter | TextFormatFlags.Left);
+            };
+            _lvBackups.DrawItem += (s, e) => { /* drawn in DrawSubItem */ };
+            _lvBackups.DrawSubItem += (s, e) =>
+            {
+                bool sel = e.Item.Selected;
+                Color bg = sel ? Theme.BgRowSel : ((e.ItemIndex % 2 == 0) ? Theme.BgPanelAlt : Theme.BgPanel);
+                using (var br = new SolidBrush(bg)) e.Graphics.FillRectangle(br, e.Bounds);
+                if (sel && e.ColumnIndex == 0)
+                {
+                    using (var ab = new SolidBrush(Theme.AmdRed)) e.Graphics.FillRectangle(ab, e.Bounds.X, e.Bounds.Y, 3, e.Bounds.Height);
+                }
+                TextRenderer.DrawText(e.Graphics, e.SubItem.Text, Theme.FontBody,
+                    new Rectangle(e.Bounds.X + 8, e.Bounds.Y, e.Bounds.Width - 10, e.Bounds.Height),
+                    sel ? Color.White : Theme.TextPrimary, TextFormatFlags.VerticalCenter | TextFormatFlags.Left | TextFormatFlags.EndEllipsis);
+            };
+            listHost.Controls.Add(_lvBackups);
+
+            var lblLog = new Label { Text = "ЖУРНАЛ ОПЕРАЦИЙ БЭКАПА И ОТКАТА", Font = Theme.FontSection, ForeColor = Theme.TextSecondary, Location = new Point(20, 384), AutoSize = true };
+            var logBox = new SharpPanel { Location = new Point(20, 406), Size = new Size(878, 134), BackColor = Theme.BgInput };
+            _txtBackupLog = new TextBox
+            {
+                Location    = new Point(10, 8),
+                Size        = new Size(858, 118),
+                Multiline   = true,
+                ReadOnly    = true,
+                ScrollBars  = ScrollBars.Vertical,
+                BackColor   = Theme.BgInput,
+                ForeColor   = Color.FromArgb(200, 200, 200),
+                BorderStyle = BorderStyle.None,
+                Font        = Theme.FontMono,
+                Text        = "Точки восстановления хранятся в " + Engine.BackupsRoot + "\r\nСохраняются: ветка реестра BC-160 (SPPT, UMD, DCEVM, Hybrid), UMD 26.11.2, FSR 4, CNext OD8 Bridge, System32 ADL и путь WHQL INF."
+            };
+            ApplyDarkTheme(_txtBackupLog);
+            logBox.Controls.Add(_txtBackupLog);
+
+            _pageBackups.Controls.AddRange(new Control[] { bar, listHost, lblLog, logBox });
+            Controls.Add(_pageBackups);
+        }
+
+        // =====================================================================
+        // TAB 3: СИСТЕМА
+        // =====================================================================
+        private void BuildSystemPage()
+        {
+            _pageSystem = new Panel { Location = new Point(1, 49), Size = new Size(Width - 2, Height - 50), BackColor = Theme.BgWindow, Visible = false };
+
+            var card = new SharpPanel { Location = new Point(20, 18), Size = new Size(878, 466) };
+            var lbl = new Label { Text = "ТЕКУЩЕЕ СОСТОЯНИЕ ДРАЙВЕРА BC-160", Font = Theme.FontSection, ForeColor = Theme.TextSecondary, Location = new Point(16, 14), AutoSize = true };
+            var sysBox = new SharpPanel { Location = new Point(16, 40), Size = new Size(846, 410), BackColor = Theme.BgInput };
+            _txtSysInfo = new TextBox
+            {
+                Location    = new Point(10, 10),
+                Size        = new Size(826, 390),
+                Multiline   = true,
+                ReadOnly    = true,
+                ScrollBars  = ScrollBars.None,
+                BackColor   = Theme.BgInput,
+                ForeColor   = Theme.TextPrimary,
+                BorderStyle = BorderStyle.None,
+                Font        = Theme.FontMono
+            };
+            ApplyDarkTheme(_txtSysInfo);
+            sysBox.Controls.Add(_txtSysInfo);
+            card.Controls.Add(lbl);
+            card.Controls.Add(sysBox);
+
+            _btnRefreshSys = new FlatButton { Text = "ОБНОВИТЬ ДАННЫЕ", IsPrimary = true, Location = new Point(20, 498), Size = new Size(180, 36) };
+            _btnRefreshSys.Click += (s, e) => RefreshLocalState();
+
+            _btnOpenCustomDir = new FlatButton { Text = "ОТКРЫТЬ C:\\AMD_UMD_CUSTOM", IsPrimary = false, Location = new Point(212, 498), Size = new Size(235, 36) };
+            _btnOpenCustomDir.Click += (s, e) =>
+            {
+                Directory.CreateDirectory(Engine.CustomRoot);
+                try { Process.Start("explorer.exe", Engine.CustomRoot); } catch { }
+            };
+
+            _pageSystem.Controls.AddRange(new Control[] { card, _btnRefreshSys, _btnOpenCustomDir });
+            Controls.Add(_pageSystem);
+        }
+
+        // =====================================================================
+        // TAB 4: ОТПРАВИТЬ ЛОГ
+        // =====================================================================
+        private void BuildSendLogPage()
+        {
+            _pageSendLog = new Panel { Location = new Point(1, 49), Size = new Size(Width - 2, Height - 50), BackColor = Theme.BgWindow, Visible = false };
+
+            // Left column: Category, Contact, Privacy toggles
+            var cardLeft = new SharpPanel { Location = new Point(20, 18), Size = new Size(305, 522) };
+
+            var lblCat = new Label { Text = "КАТЕГОРИЯ ПРОБЛЕМЫ", Font = Theme.FontSection, ForeColor = Theme.TextSecondary, Location = new Point(14, 14), AutoSize = true };
+            _cmbCategory = new ComboBox
+            {
+                Location      = new Point(14, 38),
+                Size          = new Size(277, 26),
+                DropDownStyle = ComboBoxStyle.DropDownList,
+                FlatStyle     = FlatStyle.Flat,
+                BackColor     = Theme.BgInput,
+                ForeColor     = Theme.TextPrimary,
+                Font          = Theme.FontBody
+            };
+            _cmbCategory.Items.AddRange(new object[] {
+                "Вылеты / TDR / моргание экрана",
+                "Белый или чёрный экран (Mini-DP)",
+                "Ошибка Код 43 / Код 31 (AM5 / AM4)",
+                "Не работает разгон / SPPT / кулер",
+                "Проблемы с FSR 4 / античитом",
+                "Звук по Mini-DP / HDMI (1002:AB38)",
+                "Зависание / вылет в игре",
+                "Другое"
+            });
+            _cmbCategory.SelectedIndex = 0;
+
+            var lblTg = new Label { Text = "ВАШ TELEGRAM (НЕОБЯЗАТЕЛЬНО)", Font = Theme.FontSection, ForeColor = Theme.TextSecondary, Location = new Point(14, 82), AutoSize = true };
+            var tgBox = new SharpPanel { Location = new Point(14, 104), Size = new Size(277, 30), BackColor = Theme.BgInput };
+            _txtContact = new TextBox
+            {
+                Location    = new Point(8, 6),
+                Size        = new Size(261, 20),
+                BackColor   = Theme.BgInput,
+                ForeColor   = Theme.TextPrimary,
+                BorderStyle = BorderStyle.None,
+                Font        = Theme.FontBody,
+                Text        = ""
+            };
+            tgBox.Controls.Add(_txtContact);
+            var lblTgHint = new Label { Text = "Например: @username — чтобы мы могли ответить", Font = Theme.FontSmall, ForeColor = Theme.TextMuted, Location = new Point(14, 138), Size = new Size(277, 18) };
+
+            var sep1 = new Panel { Location = new Point(14, 168), Size = new Size(277, 1), BackColor = Theme.Divider };
+            var lblInc = new Label { Text = "СОСТАВ ДИАГНОСТИКИ", Font = Theme.FontSection, ForeColor = Theme.TextSecondary, Location = new Point(14, 182), AutoSize = true };
+
+            _togIncInstallLog = AddToggleRow(cardLeft, "Приложить лог установки", 214, true);
+            _togIncEvents     = AddToggleRow(cardLeft, "Ошибки Windows (4101 / 1000)", 254, true);
+
+            var sep2 = new Panel { Location = new Point(14, 296), Size = new Size(277, 1), BackColor = Theme.Divider };
+            var lblPriv = new Label
+            {
+                Text      = "КОНФИДЕНЦИАЛЬНОСТЬ:\r\n\r\nОтправляется только текстовый отчёт (.txt): версия драйвера, железо, ветка реестра BC-160 и ошибки дисплея.\r\n\r\nИмя пользователя Windows автоматически заменяется на <USER>. Личные файлы не собираются.",
+                Font      = Theme.FontSmall,
+                ForeColor = Theme.TextSecondary,
+                Location  = new Point(14, 312),
+                Size      = new Size(277, 190)
+            };
+
+            cardLeft.Controls.AddRange(new Control[] { lblCat, _cmbCategory, lblTg, tgBox, lblTgHint, sep1, lblInc, sep2, lblPriv });
+
+            // Right column: Problem description + Preview + Buttons
+            var cardRight = new SharpPanel { Location = new Point(340, 18), Size = new Size(558, 522) };
+
+            var lblDesc = new Label { Text = "ОПИСАНИЕ ПРОБЛЕМЫ (ПЛАТА / ИГРА / ЧТО СЛУЧИЛОСЬ)", Font = Theme.FontSection, ForeColor = Theme.TextSecondary, Location = new Point(20, 14), AutoSize = true };
+            var descBox = new SharpPanel { Location = new Point(20, 36), Size = new Size(518, 108), BackColor = Theme.BgInput };
+            _txtProblemDesc = new TextBox
+            {
+                Location    = new Point(10, 8),
+                Size        = new Size(498, 92),
+                Multiline   = true,
+                ScrollBars  = ScrollBars.Vertical,
+                BackColor   = Theme.BgInput,
+                ForeColor   = Theme.TextPrimary,
+                BorderStyle = BorderStyle.None,
+                Font        = Theme.FontBody
+            };
+            ApplyDarkTheme(_txtProblemDesc);
+            descBox.Controls.Add(_txtProblemDesc);
+
+            var lblPrev = new Label { Text = "ПРЕДПРОСМОТР ОТЧЁТА (.TXT)", Font = Theme.FontSection, ForeColor = Theme.TextSecondary, Location = new Point(20, 158), AutoSize = true };
+            var prevBox = new SharpPanel { Location = new Point(20, 180), Size = new Size(518, 232), BackColor = Theme.BgInput };
+            _txtLogPreview = new TextBox
+            {
+                Location    = new Point(10, 8),
+                Size        = new Size(498, 216),
+                Multiline   = true,
+                ReadOnly    = true,
+                ScrollBars  = ScrollBars.Vertical,
+                BackColor   = Theme.BgInput,
+                ForeColor   = Color.FromArgb(195, 195, 195),
+                BorderStyle = BorderStyle.None,
+                Font        = Theme.FontMono,
+                Text        = "Нажмите «СОБРАТЬ И ОТПРАВИТЬ ЛОГ» для автоматического сбора и отправки в поддержку,\r\nили «ПРЕДПРОСМОТР», чтобы сначала просмотреть содержимое файла."
+            };
+            ApplyDarkTheme(_txtLogPreview);
+            prevBox.Controls.Add(_txtLogPreview);
+
+            _lblSendStatus = new Label
+            {
+                Text      = "Готов к сбору диагностики.",
+                Font      = Theme.FontMono,
+                ForeColor = Theme.TextSecondary,
+                Location  = new Point(20, 424),
+                Size      = new Size(518, 22)
+            };
+
+            _btnSendLog = new FlatButton { Text = "СОБРАТЬ И ОТПРАВИТЬ ЛОГ", IsPrimary = true, Location = new Point(20, 464), Size = new Size(235, 36) };
+            _btnSendLog.Click += async (s, e) => await RunSendLogAsync(upload: true);
+
+            _btnBuildPreview = new FlatButton { Text = "ПРЕДПРОСМОТР", IsPrimary = false, Location = new Point(267, 464), Size = new Size(130, 36) };
+            _btnBuildPreview.Click += async (s, e) => await RunSendLogAsync(upload: false, saveOnly: false);
+
+            _btnSaveLog = new FlatButton { Text = "СОХРАНИТЬ .TXT", IsPrimary = false, Location = new Point(409, 464), Size = new Size(129, 36) };
+            _btnSaveLog.Click += async (s, e) => await RunSendLogAsync(upload: false, saveOnly: true);
+
+            cardRight.Controls.AddRange(new Control[] { lblDesc, descBox, lblPrev, prevBox, _lblSendStatus, _btnSendLog, _btnBuildPreview, _btnSaveLog });
+
+            _pageSendLog.Controls.Add(cardLeft);
+            _pageSendLog.Controls.Add(cardRight);
+            Controls.Add(_pageSendLog);
+        }
+
+        private async Task RunSendLogAsync(bool upload, bool saveOnly = false)
+        {
+            if (_isBusy) return;
+            _isBusy = true;
+            _btnSendLog.Enabled = false;
+            _btnBuildPreview.Enabled = false;
+            _btnSaveLog.Enabled = false;
+
+            string cat  = _cmbCategory.SelectedItem != null ? _cmbCategory.SelectedItem.ToString() : "Другое";
+            string tg   = _txtContact.Text.Trim();
+            string desc = _txtProblemDesc.Text.Trim();
+            bool incInst = _togIncInstallLog.Checked;
+            bool incEvt  = _togIncEvents.Checked;
+
+            try
+            {
+                _lblSendStatus.ForeColor = Theme.TextSecondary;
+                _lblSendStatus.Text = "Сбор диагностики системы (может занять 10-30 сек)...";
+
+                string report = await Task.Run(() => Engine.BuildDiagnosticReport(cat, tg, desc, incInst, incEvt));
+                _lastBuiltLogText = report;
+                _txtLogPreview.Text = report;
+
+                string logDir = Path.Combine(Engine.CustomRoot, "Logs");
+                Directory.CreateDirectory(logDir);
+                string fileName = "BC160_Report_" + DateTime.Now.ToString("yyyyMMdd_HHmmss") + ".txt";
+                string filePath = Path.Combine(logDir, fileName);
+                File.WriteAllText(filePath, report, new UTF8Encoding(true));
+
+                if (!upload)
+                {
+                    if (saveOnly)
+                    {
+                        string deskPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), fileName);
+                        try { File.Copy(filePath, deskPath, true); filePath = deskPath; } catch { }
+                        _lblSendStatus.ForeColor = Theme.OkGreen;
+                        _lblSendStatus.Text = "[OK] Сохранено: " + filePath;
+                        Process.Start("explorer.exe", "/select,\"" + filePath + "\"");
+                    }
+                    else
+                    {
+                        _lblSendStatus.ForeColor = Theme.OkGreen;
+                        _lblSendStatus.Text = string.Format("[OK] Предпросмотр готов ({0:N1} КБ). Можно нажать «СОБРАТЬ И ОТПРАВИТЬ ЛОГ».", report.Length / 1024.0);
+                    }
+                    return;
+                }
+
+                // Resolve relay URLs from remote manifest (always fresh)
+                if (_remote == null || _remote.LogUploadUrls == null || _remote.LogUploadUrls.Count == 0)
+                    _remote = await Task.Run(() => Engine.FetchManifest(_local ?? Engine.CollectLocalStatus()));
+
+                var relayUrls = (_remote != null && _remote.LogUploadUrls != null) ? _remote.LogUploadUrls : new List<string>();
+                if (relayUrls.Count == 0)
+                {
+                    string deskPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), fileName);
+                    try { File.Copy(filePath, deskPath, true); filePath = deskPath; } catch { }
+                    _lblSendStatus.ForeColor = Theme.WarnAmber;
+                    _lblSendStatus.Text = "Сервер приёма логов ещё не подключён. Отчёт сохранён на Рабочий стол.";
+                    Process.Start("explorer.exe", "/select,\"" + filePath + "\"");
+                    MessageBox.Show(
+                        "Диагностический отчёт собран и сохранён:\n" + filePath + "\n\nОнлайн-приём логов пока не настроен автором — отправьте этот .txt файл в Telegram @Ex1zeQuat.",
+                        "Отчёт сохранён", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    return;
+                }
+
+                _lblSendStatus.Text = "Отправка отчёта в поддержку...";
+                await Task.Run(() => Engine.UploadLogToRelay(relayUrls, cat, tg, desc, filePath));
+
+                _lblSendStatus.ForeColor = Theme.OkGreen;
+                _lblSendStatus.Text = "[OK] Отчёт успешно отправлен! Копия сохранена в " + filePath;
+                _tray.ShowBalloonTip(4000, "Лог BC-160 отправлен", "Диагностический отчёт успешно доставлен в поддержку.", ToolTipIcon.Info);
+                MessageBox.Show(
+                    "Диагностический отчёт успешно отправлен!\n\nЛокальная копия сохранена:\n" + filePath,
+                    "Отправлено", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            }
+            catch (Exception ex)
+            {
+                _lblSendStatus.ForeColor = Theme.AmdRed;
+                _lblSendStatus.Text = "Ошибка отправки: " + ex.Message;
+                MessageBox.Show("Не удалось отправить лог:\n" + ex.Message, "Ошибка отправки", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+            finally
+            {
+                _isBusy = false;
+                _btnSendLog.Enabled = true;
+                _btnBuildPreview.Enabled = true;
+                _btnSaveLog.Enabled = true;
+            }
+        }
+
+        // =====================================================================
+        // State Refresh & Actions
+        // =====================================================================
+        private void RefreshLocalState()
+        {
+            _local = Engine.CollectLocalStatus();
+
+            _kvConfigPanel.Controls.Clear();
+            AddKvRow(_kvConfigPanel, "Версия пакета", "v" + _local.PackageVersion, 0);
+            AddKvRow(_kvConfigPanel, "Редакция", _local.Edition, 1);
+            AddKvRow(_kvConfigPanel, "Ядро WHQL", _local.KernelLabel, 2);
+            AddKvRow(_kvConfigPanel, "Стек UMD", _local.UmdVersion, 3);
+            AddKvRow(_kvConfigPanel, "Режим FSR 4", _local.Fsr4Mode, 4, _local.Fsr4Mode.Contains("FSR 4") ? Theme.OkGreen : Theme.TextPrimary);
+            AddKvRow(_kvConfigPanel, "Ключ адаптера", string.IsNullOrEmpty(_local.BcKeyIndex) ? "Не найден" : ("BC-160 [" + _local.BcKeyIndex + "]"), 5);
+            AddKvRow(_kvConfigPanel, "SPPT профиль", _local.SpptBytes >= 1000 ? ("Активен (" + _local.SpptBytes + " Б)") : "Сток VBIOS", 6);
+            AddKvRow(_kvConfigPanel, "Mini-DP фикс", _local.DceVm == 1 ? "DCE VM = 1 (OK)" : "Выкл", 7, _local.DceVm == 1 ? Theme.OkGreen : Theme.WarnAmber);
+
+            var sb = new StringBuilder();
+            sb.AppendLine("  Видеокарта       : " + _local.DriverDesc);
+            sb.AppendLine("  Ключ реестра     : HKLM\\" + _local.BcKeyPath);
+            sb.AppendLine("  Версия WHQL KMD  : " + _local.DriverVer + " (" + _local.KernelLabel + ")");
+            sb.AppendLine("  INF пакет        : " + _local.InfPath);
+            sb.AppendLine("  DriverStore      : " + _local.DriverStoreDir);
+            sb.AppendLine("  Версия пакета    : v" + _local.PackageVersion + " (" + _local.Edition + ")");
+            sb.AppendLine("  Стек UMD         : " + _local.UmdVersion);
+            sb.AppendLine("  Режим FSR 4      : " + _local.Fsr4Mode);
+            sb.AppendLine("  OD8 Tuning Bridge: " + (_local.HasOd8Bridge ? "Активен (CNext\\atiadlxx_od8.dll)" : "Отключён"));
+            sb.AppendLine("  SPPT таблица     : " + (_local.SpptBytes >= 1000 ? (_local.SpptBytes + " байт (активна)") : "Отсутствует (сток VBIOS)"));
+            sb.AppendLine("  DCE VM Mini-DP   : KMD_EnableDceVmSupport = " + (_local.DceVm >= 0 ? _local.DceVm.ToString() : "(не задан)"));
+            sb.AppendLine("  DisableWorkst.   : " + (_local.DisableWs >= 0 ? _local.DisableWs.ToString() : "(не задан)"));
+            sb.AppendLine("  Звук Mini-DP     : " + _local.DpAudioStatus);
+            sb.AppendLine("  Автозапуск трея  : " + (Engine.IsAutostartEnabled() ? "Включён (Task Scheduler, без UAC)" : "Отключён"));
+            sb.AppendLine("  7-Zip            : " + (Engine.Find7zExe() ?? "Не найден (для .7z архивов рекомендуется 7-Zip)"));
+            _txtSysInfo.Text = sb.ToString();
+        }
+
+        private void RefreshBackupList()
+        {
+            _lvBackups.BeginUpdate();
+            _lvBackups.Items.Clear();
+            foreach (var b in Engine.ListBackups())
+            {
+                var it = new ListViewItem(b.CreatedAt);
+                it.SubItems.Add(b.Label);
+                it.SubItems.Add(b.DriverVer);
+                it.SubItems.Add(b.UmdVersion + " / " + b.Fsr4Mode);
+                it.SubItems.Add(b.SpptBytes >= 1000 ? (b.SpptBytes + " Б") : "Нет");
+                it.SubItems.Add(string.Format("{0:N1} МБ", b.TotalBytes / (1024.0 * 1024.0)));
+                it.Tag = b;
+                _lvBackups.Items.Add(it);
+            }
+            _lvBackups.EndUpdate();
+        }
+
+        private void AppendBackupLog(string line)
+        {
+            if (InvokeRequired) { Invoke(new Action<string>(AppendBackupLog), line); return; }
+            _txtBackupLog.AppendText("\r\n[" + DateTime.Now.ToString("HH:mm:ss") + "] " + line);
+        }
+
+        private async Task CheckForUpdatesAsync(bool fromBackground)
+        {
+            if (_isBusy) return;
+            _local = Engine.CollectLocalStatus();
+            if (!fromBackground)
+            {
+                _lblUpdBannerTitle.Text = "Проверка обновлений...";
+                _lblUpdProgress.Text = "Запрос update_manifest.json с GitHub...";
+            }
+
+            var manifest = await Task.Run(() => Engine.FetchManifest(_local));
+            _remote = manifest;
+
+            if (!string.IsNullOrEmpty(manifest.ErrorMessage))
+            {
+                if (!fromBackground)
+                {
+                    _cardUpdate.LeftAccent = Theme.WarnAmber;
+                    _cardUpdate.Invalidate();
+                    _lblUpdBannerTitle.Text = "Не удалось проверить обновления";
+                    _lblUpdBannerSub.Text = manifest.ErrorMessage;
+                    _lblUpdProgress.Text = "Проверьте подключение к интернету.";
+                }
+                return;
+            }
+
+            bool hasNew = Engine.CompareVersions(manifest.LatestVersion, _local.PackageVersion) > 0;
+            string sizeStr = manifest.ExpectedSize > 0
+                ? (manifest.ExpectedSize >= 1048576 ? string.Format("{0:N1} МБ", manifest.ExpectedSize / 1048576.0) : string.Format("{0:N0} КБ", manifest.ExpectedSize / 1024.0))
+                : "неизвестно";
+            string kindStr = manifest.IsDelta ? "Быстрый патч (.zip)" : "Полный пакет (.7z)";
+
+            _txtChangelog.Text = (manifest.ChangelogRu ?? "").Replace("\\r\\n", "\n").Replace("\\n", "\n").Replace("\r\n", "\n").Replace("\n", "\r\n");
+
+            if (hasNew)
+            {
+                _cardUpdate.LeftAccent = Theme.AmdRed;
+                _cardUpdate.Invalidate();
+                _lblUpdBannerTitle.Text = "Доступно обновление v" + manifest.LatestVersion;
+                _lblUpdBannerSub.Text = string.Format("Текущая: v{0}  ->  Новая: v{1}  |  {2} ({3})  |  {4}",
+                    _local.PackageVersion, manifest.LatestVersion, kindStr, sizeStr, manifest.KmdVersions);
+                _btnPrimaryAction.Text = "СКАЧАТЬ И УСТАНОВИТЬ v" + manifest.LatestVersion;
+                _lblUpdProgress.Text = "Готово к загрузке (установка только по вашему нажатию).";
+                _tray.Icon = _icoUpdate;
+                _tray.Text = "BC-160: доступно обновление v" + manifest.LatestVersion;
+
+                if (Engine.GetBoolPref("WinNotify", true) && _lastNotifiedVer != manifest.LatestVersion)
+                {
+                    _lastNotifiedVer = manifest.LatestVersion;
+                    _tray.ShowBalloonTip(7000,
+                        "Доступно обновление AMD BC-160 v" + manifest.LatestVersion,
+                        kindStr + " (" + sizeStr + "). Нажмите на уведомление, чтобы посмотреть изменения и обновить.",
+                        ToolTipIcon.Info);
+                }
+            }
+            else
+            {
+                _cardUpdate.LeftAccent = Theme.OkGreen;
+                _cardUpdate.Invalidate();
+                _lblUpdBannerTitle.Text = "Установлена актуальная версия (v" + _local.PackageVersion + ")";
+                _lblUpdBannerSub.Text = string.Format("Последний релиз на GitHub: v{0}  |  UMD {1}  |  {2}",
+                    manifest.LatestVersion, manifest.UmdVersion, manifest.KmdVersions);
+                _btnPrimaryAction.Text = "ПЕРЕУСТАНОВИТЬ / СКАЧАТЬ v" + manifest.LatestVersion;
+                _lblUpdProgress.Text = "Обновлений не требуется.";
+                _tray.Icon = _icoIdle;
+                _tray.Text = "AMD BC-160 Updater (v" + _local.PackageVersion + ")";
+            }
+        }
+
+        private async Task OnPrimaryUpdateClickAsync()
+        {
+            if (_isBusy) return;
+            if (_remote == null || string.IsNullOrEmpty(_remote.DownloadUrl))
+            {
+                await CheckForUpdatesAsync(false);
+                return;
+            }
+
+            if (_remote.RequiresOffline)
+            {
+                var ask = MessageBox.Show(
+                    "Будет скачан архив обновления v" + _remote.LatestVersion + " (" +
+                    (_remote.ExpectedSize > 0 ? string.Format("{0:N1} МБ", _remote.ExpectedSize / 1048576.0) : "") +
+                    ").\n\nПеред запуском установщика создастся автоматическая точка восстановления (бэкап), после чего установщик откроется — перед нажатием [1] отключите интернет, чтобы Windows Update не перебил драйвер.\n\nНачать загрузку?",
+                    "AMD BC-160 — Подтверждение обновления",
+                    MessageBoxButtons.YesNo, MessageBoxIcon.Question);
+                if (ask != DialogResult.Yes) return;
+            }
+
+            _isBusy = true;
+            _dlCts = new CancellationTokenSource();
+            _btnPrimaryAction.Enabled = false;
+            _btnCheckNow.Text = "ОТМЕНИТЬ";
+            _pbDownload.Value = 0;
+
+            string dlDir = Path.Combine(Engine.CustomRoot, "Updates", "v" + _remote.LatestVersion);
+            Directory.CreateDirectory(dlDir);
+            string fileName = Path.GetFileName(new Uri(_remote.DownloadUrl).LocalPath);
+            string dstFile = Path.Combine(dlDir, fileName);
+
+            try
+            {
+                // Step 1: Auto-Backup if enabled
+                if (_togAutoBackup.Checked)
+                {
+                    _lblUpdProgress.Text = "Создание автоматической точки восстановления...";
+                    await Task.Run(() => Engine.CreateBackup("Авто-бэкап перед v" + _remote.LatestVersion, AppendBackupLog));
+                    RefreshBackupList();
+                }
+
+                // Step 2: Stream download with live MB/s & ETA
+                await Task.Run(() => DownloadFileWithProgress(_remote.DownloadUrl, dstFile, _dlCts.Token));
+
+                // Step 3: SHA-256 verification
+                if (!string.IsNullOrEmpty(_remote.ExpectedSha256))
+                {
+                    _lblUpdProgress.Text = "Проверка контрольной суммы SHA-256...";
+                    string actual = await Task.Run(() => Engine.ComputeSha256(dstFile));
+                    if (!string.Equals(actual, _remote.ExpectedSha256.Trim(), StringComparison.OrdinalIgnoreCase))
+                        throw new Exception("Контрольная сумма SHA-256 не совпала! Файл повреждён.\nОжидалось: " + _remote.ExpectedSha256 + "\nПолучено: " + actual);
+                }
+
+                // Step 4: Extract & launch installer
+                string extractDir = Path.Combine(dlDir, "Extracted");
+                if (Directory.Exists(extractDir)) try { Directory.Delete(extractDir, true); } catch { }
+                Directory.CreateDirectory(extractDir);
+
+                if (dstFile.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
+                {
+                    _lblUpdProgress.Text = "Распаковка ZIP-патча...";
+                    await Task.Run(() => ZipFile.ExtractToDirectory(dstFile, extractDir));
+                    ApplyOrLaunchExtracted(extractDir, isDelta: _remote.IsDelta);
+                }
+                else
+                {
+                    string sz = Engine.Find7zExe();
+                    if (sz != null)
+                    {
+                        _lblUpdProgress.Text = "Распаковка 7z архива (может занять ~1 мин)...";
+                        int rc = await Task.Run(() => Engine.RunHidden(sz, "x \"" + dstFile + "\" -o\"" + extractDir + "\" -y", 300000));
+                        if (rc != 0) throw new Exception("7-Zip вернул ошибку (код " + rc + "). Архив сохранён в: " + dstFile);
+                        ApplyOrLaunchExtracted(extractDir, isDelta: false);
+                    }
+                    else
+                    {
+                        _lblUpdProgress.Text = "Архив скачан (7-Zip не найден). Открываю папку...";
+                        Process.Start("explorer.exe", "/select,\"" + dstFile + "\"");
+                    }
+                }
+                _pbDownload.Value = 100;
+            }
+            catch (OperationCanceledException)
+            {
+                _lblUpdProgress.Text = "Загрузка отменена пользователем.";
+                try { if (File.Exists(dstFile)) File.Delete(dstFile); } catch { }
+            }
+            catch (Exception ex)
+            {
+                _lblUpdProgress.Text = "Ошибка: " + ex.Message;
+                MessageBox.Show(ex.Message, "Ошибка обновления BC-160", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+            finally
+            {
+                _isBusy = false;
+                _btnPrimaryAction.Enabled = true;
+                _btnCheckNow.Text = "ПРОВЕРИТЬ СЕЙЧАС";
+                if (_dlCts != null) { _dlCts.Dispose(); _dlCts = null; }
+            }
+        }
+
+        private void DownloadFileWithProgress(string url, string dstFile, CancellationToken ct)
+        {
+            ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12;
+            var req = (HttpWebRequest)WebRequest.Create(url);
+            req.UserAgent = "BC160-Updater/3.0";
+            req.AllowAutoRedirect = true;
+
+            using (var resp = (HttpWebResponse)req.GetResponse())
+            using (var rs = resp.GetResponseStream())
+            using (var fs = File.Create(dstFile))
+            {
+                long total = resp.ContentLength > 0 ? resp.ContentLength : (_remote != null ? _remote.ExpectedSize : 0);
+                var buf = new byte[256 * 1024];
+                long got = 0;
+                var sw = Stopwatch.StartNew();
+                long lastUiMs = 0;
+                int read;
+                while ((read = rs.Read(buf, 0, buf.Length)) > 0)
+                {
+                    ct.ThrowIfCancellationRequested();
+                    fs.Write(buf, 0, read);
+                    got += read;
+                    if (sw.ElapsedMilliseconds - lastUiMs >= 250 || (total > 0 && got >= total))
+                    {
+                        lastUiMs = sw.ElapsedMilliseconds;
+                        double sec = Math.Max(sw.Elapsed.TotalSeconds, 0.05);
+                        double mbps = (got / 1048576.0) / sec;
+                        int pct = total > 0 ? (int)Math.Min(100, (got * 100) / total) : 0;
+                        string eta = (total > 0 && mbps > 0.01) ? string.Format("~{0:N0} сек", ((total - got) / 1048576.0) / mbps) : "...";
+                        string status = string.Format("Загрузка: {0:N1} / {1:N1} МБ  |  {2:N2} МБ/с ({3:N0} Мбит/с)  |  Осталось {4}",
+                            got / 1048576.0, total / 1048576.0, mbps, mbps * 8.0, eta);
+                        Invoke(new Action(() => { _pbDownload.Value = pct; _lblUpdProgress.Text = status; }));
+                    }
+                }
+            }
+        }
+
+        private void ApplyOrLaunchExtracted(string extractDir, bool isDelta)
+        {
+            var bats = Directory.GetFiles(extractDir, "Install_BC160*.bat", SearchOption.AllDirectories);
+            if (bats.Length > 0)
+            {
+                _lblUpdProgress.Text = "Готово! Запускаю установщик " + Path.GetFileName(bats[0]) + "...";
+                Process.Start(new ProcessStartInfo(bats[0])
+                {
+                    WorkingDirectory = Path.GetDirectoryName(bats[0]),
+                    UseShellExecute = true,
+                    Verb = "runas"
+                });
+                return;
+            }
+            // Delta patch without root .bat -> open extracted folder or copy over known install_dir
+            if (isDelta && !string.IsNullOrEmpty(_local.InstallDir) && Directory.Exists(_local.InstallDir))
+            {
+                foreach (var f in Directory.GetFiles(extractDir, "*", SearchOption.AllDirectories))
+                {
+                    string rel = f.Substring(extractDir.Length).TrimStart('\\');
+                    string dst = Path.Combine(_local.InstallDir, rel);
+                    Directory.CreateDirectory(Path.GetDirectoryName(dst));
+                    File.Copy(f, dst, true);
+                }
+                _lblUpdProgress.Text = "Патч применён в " + _local.InstallDir;
+                var b2 = Directory.GetFiles(_local.InstallDir, "Install_BC160*.bat", SearchOption.TopDirectoryOnly);
+                if (b2.Length > 0)
+                    Process.Start(new ProcessStartInfo(b2[0]) { WorkingDirectory = _local.InstallDir, UseShellExecute = true, Verb = "runas" });
+                return;
+            }
+            _lblUpdProgress.Text = "Распаковано в " + extractDir;
+            Process.Start("explorer.exe", extractDir);
+        }
+
+        private async Task RunCreateBackupAsync(string label)
+        {
+            if (_isBusy) return;
+            _isBusy = true;
+            _btnCreateBackup.Enabled = false;
+            _btnRestoreBackup.Enabled = false;
+            try
+            {
+                await Task.Run(() => Engine.CreateBackup(label, AppendBackupLog));
+                RefreshBackupList();
+                _tray.ShowBalloonTip(3500, "Точка восстановления создана", "Резервная копия BC-160 сохранена в C:\\AMD_UMD_Custom\\Backups", ToolTipIcon.Info);
+            }
+            catch (Exception ex)
+            {
+                AppendBackupLog("[ОШИБКА] " + ex.Message);
+                MessageBox.Show(ex.Message, "Ошибка создания бэкапа", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+            finally
+            {
+                _isBusy = false;
+                _btnCreateBackup.Enabled = true;
+                _btnRestoreBackup.Enabled = true;
+            }
+        }
+
+        private async Task RunRestoreSelectedAsync()
+        {
+            if (_isBusy) return;
+            if (_lvBackups.SelectedItems.Count == 0)
+            {
+                MessageBox.Show("Выберите точку восстановления в списке.", "Откат BC-160", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+            var meta = _lvBackups.SelectedItems[0].Tag as BackupMeta;
+            if (meta == null) return;
+
+            var ask = MessageBox.Show(
+                "Откатить драйвер BC-160 к точке:\n\n" +
+                meta.CreatedAt + " — " + meta.Label + "\n" +
+                "Ядро: " + meta.DriverVer + " | UMD: " + meta.UmdVersion + " | FSR 4: " + meta.Fsr4Mode + "\n\n" +
+                "Будут восстановлены реестр BC-160 (SPPT, UMD, DCEVM), файлы UMD, OD8 Bridge и системные ADL. После отката потребуется перезагрузка ПК.",
+                "Подтверждение отката", MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
+            if (ask != DialogResult.Yes) return;
+
+            _isBusy = true;
+            _btnCreateBackup.Enabled = false;
+            _btnRestoreBackup.Enabled = false;
+            try
+            {
+                await Task.Run(() => Engine.RestoreBackup(meta, AppendBackupLog));
+                RefreshLocalState();
+                var reb = MessageBox.Show("Откат успешно выполнен! Перезагрузить ПК сейчас?", "Откат завершён", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
+                if (reb == DialogResult.Yes)
+                    Process.Start("shutdown.exe", "/r /t 3");
+            }
+            catch (Exception ex)
+            {
+                AppendBackupLog("[ОШИБКА] " + ex.Message);
+                MessageBox.Show(ex.Message, "Ошибка отката", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+            finally
+            {
+                _isBusy = false;
+                _btnCreateBackup.Enabled = true;
+                _btnRestoreBackup.Enabled = true;
+            }
+        }
+
+        private void DeleteSelectedBackup()
+        {
+            if (_lvBackups.SelectedItems.Count == 0) return;
+            var meta = _lvBackups.SelectedItems[0].Tag as BackupMeta;
+            if (meta == null) return;
+            if (MessageBox.Show("Удалить точку восстановления '" + meta.Label + "' (" + meta.CreatedAt + ")?", "Удаление бэкапа", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
+                return;
+            try
+            {
+                Directory.Delete(meta.FolderPath, true);
+                AppendBackupLog("Удалён бэкап: " + meta.Id);
+                RefreshBackupList();
+            }
+            catch (Exception ex) { MessageBox.Show(ex.Message, "Ошибка", MessageBoxButtons.OK, MessageBoxIcon.Error); }
+        }
+    }
+
+    internal static class Program
+    {
+        private const string MutexName = "Global\\BC160_Adrenalin_Updater_SingleInstance_v3";
+
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+        static extern IntPtr FindWindow(string cls, string title);
+        [DllImport("user32.dll")]
+        static extern bool ShowWindow(IntPtr hWnd, int cmd);
+        [DllImport("user32.dll")]
+        static extern bool SetForegroundWindow(IntPtr hWnd);
+
+        [STAThread]
+        static void Main(string[] args)
+        {
+            bool trayMode = false;
+            foreach (var a in args)
+                if (string.Equals(a, "--tray", StringComparison.OrdinalIgnoreCase)) trayMode = true;
+
+            if (!Engine.IsAdministrator())
+            {
+                try
+                {
+                    var psi = new ProcessStartInfo(Process.GetCurrentProcess().MainModule.FileName)
+                    {
+                        Arguments = trayMode ? "--tray" : "",
+                        UseShellExecute = true,
+                        Verb = "runas"
+                    };
+                    Process.Start(psi);
+                }
+                catch { }
+                return;
+            }
+
+            bool createdNew;
+            using (var mutex = new Mutex(true, MutexName, out createdNew))
+            {
+                if (!createdNew)
+                {
+                    if (!trayMode)
+                    {
+                        IntPtr existing = FindWindow(null, "AMD BC-160 — Центр обновлений и резервных копий");
+                        if (existing != IntPtr.Zero)
+                        {
+                            ShowWindow(existing, 9);
+                            SetForegroundWindow(existing);
+                        }
+                    }
+                    return;
+                }
+
+                Application.EnableVisualStyles();
+                Application.SetCompatibleTextRenderingDefault(false);
+                Application.Run(new MainForm(trayMode));
             }
         }
     }
