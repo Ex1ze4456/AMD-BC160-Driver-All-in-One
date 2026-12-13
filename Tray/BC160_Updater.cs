@@ -2397,7 +2397,7 @@ namespace BC160Updater
 
         private void ApplyOrLaunchExtracted(string extractDir, bool isDelta)
         {
-            // 1) Delta / Hotfix patch: merge ONLY changed files over existing _local.InstallDir + C:\AMD_UMD_Custom!
+            // 1) Delta / Hotfix patch: apply 100% silently inside BC160_Updater (ZERO cmd.exe windows!)
             if (isDelta && !string.IsNullOrEmpty(_local.InstallDir) && Directory.Exists(_local.InstallDir))
             {
                 foreach (var f in Directory.GetFiles(extractDir, "*", SearchOption.AllDirectories))
@@ -2414,17 +2414,41 @@ namespace BC160Updater
                         try { SafeFileOverwrite(f, Path.Combine(Engine.CustomRoot, fn)); } catch { }
                 }
 
-                // Launch the freshly patched GUI installer directly from _local.InstallDir (where full KMD/Adrenalin binaries live!)
-                _lblUpdProgress.Text = "Хотфикс применён в " + _local.InstallDir + " — запускаю установщик...";
-                string guiExe = Path.Combine(_local.InstallDir, "BC160_Installer.exe");
-                if (File.Exists(guiExe))
+                // Run silent PowerShell ApplyHotfix (no window!) to apply registry/OpenCL/name/tray updates & bump installed_version.json
+                string ps1 = Path.Combine(_local.InstallDir, @"Data\Install_BC160_WHQL_v3.0.ps1");
+                if (File.Exists(ps1))
                 {
-                    Process.Start(new ProcessStartInfo(guiExe) { WorkingDirectory = _local.InstallDir, UseShellExecute = true, Verb = "runas" });
-                    return;
+                    _lblUpdProgress.Text = "Применение хотфикса v" + _remote.LatestVersion + " (без консольных окон)...";
+                    Application.DoEvents();
+                    var psi = new ProcessStartInfo("powershell.exe", "-NoProfile -ExecutionPolicy Bypass -File \"" + ps1 + "\" -Lang ru -GuiAction ApplyHotfix")
+                    {
+                        WorkingDirectory = _local.InstallDir,
+                        UseShellExecute  = false,
+                        CreateNoWindow   = true,
+                        WindowStyle      = ProcessWindowStyle.Hidden
+                    };
+                    using (var p = Process.Start(psi))
+                    {
+                        if (p != null) p.WaitForExit(120000);
+                    }
                 }
-                var b2 = Directory.GetFiles(_local.InstallDir, "Install_BC160*.bat", SearchOption.TopDirectoryOnly);
-                if (b2.Length > 0)
-                    Process.Start(new ProcessStartInfo(b2[0]) { WorkingDirectory = _local.InstallDir, UseShellExecute = true, Verb = "runas" });
+
+                RefreshLocalState();
+                _pbDownload.Value = 100;
+                _lblUpdProgress.Text = "Хотфикс v" + _remote.LatestVersion + " успешно применён!";
+                if (_remote != null && Engine.CompareVersions(_remote.LatestVersion, _local.PackageVersion) <= 0)
+                {
+                    _cardUpdate.LeftAccent = Theme.OkGreen;
+                    _lblUpdBannerTitle.Text = "Установлена актуальная версия (v" + _local.PackageVersion + ")";
+                    _lblUpdBannerSub.Text = string.Format("Последний релиз на GitHub: v{0}  |  UMD {1}  |  {2}",
+                        _remote.LatestVersion, _remote.UmdVersion, _remote.KmdVersions);
+                    _btnPrimaryAction.Text = "ПЕРЕУСТАНОВИТЬ / СКАЧАТЬ v" + _remote.LatestVersion;
+                    _tray.Icon = _icoIdle;
+                    _tray.Text = "AMD BC-160 Updater (v" + _local.PackageVersion + ")";
+                    _cardUpdate.Invalidate();
+                }
+                _tray.ShowBalloonTip(3500, "Хотфикс v" + _remote.LatestVersion + " установлен",
+                    "Изменённые файлы и настройки обновлены без перекачки полного архива.", ToolTipIcon.Info);
                 return;
             }
 
