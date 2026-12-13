@@ -5,17 +5,17 @@
     "umd_version":  "26.11.2",
     "kmd_versions":  "WHQL 24.5.1 + 22.10.3 (WDDM 3.1)",
     "release_url":  "https://github.com/Ex1ze4456/AMD-BC160-Driver-and-UMD-Swapper/releases/tag/v3.1",
-    "changelog_ru":  "• Быстрый хотфикс v3.1.1 (качает только изменённые файлы ~130 КБ для всех версий v3.0+ без перекачки 1.3 ГБ!)\\n• Исправлен временный белый экран на Mini-DP BC-160 при установке вместе со встройкой AMD\\n• Добавлена автоперезагрузка ПК после установки (включена по умолчанию, 10с отсчёт с кнопкой отмены) и подсказка про белый экран\\n• Включает новый BC160_Installer.exe (RU/EN, Clean Install, опция «Не ставить FSR 4»), новый трей FSR 4 с хоткеем, RX 400/500 Polaris, имя AMD Radeon BC-160 и фикс OpenCL",
-    "changelog_en":  "• Fast hotfix v3.1.1 (downloads only changed files ~130 KB for all v3.0+ installs without redownloading 1.3 GB!)\\n• Fixed temporary white screen on Mini-DP BC-160 when installing alongside an AMD iGPU\\n• Added default-ON auto-reboot after install (10s countdown with Cancel) and white-screen tip\\n• Includes BC160_Installer.exe (RU/EN, Clean Install, Skip FSR 4), redesigned FSR 4 tray with custom hotkey, RX 400/500 Polaris, AMD Radeon BC-160 naming, and OpenCL fix",
+    "changelog_ru":  "• Хотфикс v3.1.1: исправлен временный белый экран на Mini-DP BC-160 при установке вместе со встройкой AMD\\n• Добавлена автоперезагрузка после установки (10с отсчёт с кнопкой отмены) и выбор папки установки в апдейтере\\n• Включает единый BC160_Installer.exe (RU/EN, Clean Install, опция «Не ставить FSR 4»), новый переключатель FSR 4 с горячей клавишей, поддержку RX 400/500 Polaris, имя AMD Radeon BC-160 и фикс OpenCL",
+    "changelog_en":  "• Hotfix v3.1.1: fixed temporary white screen on Mini-DP BC-160 when installing alongside an AMD iGPU\\n• Added default-ON auto-reboot after install (10s countdown with Cancel) and custom install folder picker in Updater\\n• Includes unified BC160_Installer.exe (RU/EN, Clean Install, Skip FSR 4), redesigned FSR 4 switcher with global hotkey, RX 400/500 Polaris support, AMD Radeon BC-160 naming, and OpenCL fix",
     "delta":  {
                   "min_from_version":  "3.0",
                   "requires_offline":  false,
                   "fsr4_url":  "https://github.com/Ex1ze4456/AMD-BC160-Driver-and-UMD-Swapper/releases/download/v3.1/BC160-v3.1.1-Hotfix-Patch.zip",
-                  "fsr4_sha256":  "0CE1C9C710975949C14C0726014CB14B3D17ABF0C70E842AEFCCD6181111AFB7",
-                  "fsr4_size":  133988,
+                  "fsr4_sha256":  "554F0DF8253802A9A401955B83D4513444E830FE6CB4C62D6C65B5BD46D5A96D",
+                  "fsr4_size":  134694,
                   "clean_url":  "https://github.com/Ex1ze4456/AMD-BC160-Driver-and-UMD-Swapper/releases/download/v3.1/BC160-v3.1.1-Hotfix-Patch.zip",
-                  "clean_sha256":  "0CE1C9C710975949C14C0726014CB14B3D17ABF0C70E842AEFCCD6181111AFB7",
-                  "clean_size":  133988
+                  "clean_sha256":  "554F0DF8253802A9A401955B83D4513444E830FE6CB4C62D6C65B5BD46D5A96D",
+                  "clean_size":  134694
               },
     "full":  {
                  "requires_offline":  true,
