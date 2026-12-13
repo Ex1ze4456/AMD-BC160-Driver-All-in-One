@@ -1,19 +1,19 @@
 {
-    "latest_version":  "3.1",
+    "latest_version":  "3.1.1",
     "umd_version":  "26.11.2",
     "kmd_versions":  "WHQL 24.5.1 + 22.10.3 (WDDM 3.1)",
     "release_url":  "https://github.com/Ex1ze4456/AMD-BC160-Driver-and-UMD-Swapper/releases/tag/v3.1",
-    "changelog_ru":  "• Единая сборка v3.1: выбор FSR 4.1.2 Lite / Full или «Не ставить FSR 4 (Чистый)» прямо в установщике\\n• Графический установщик BC160_Installer.exe (RU / EN): встроенная чистая очистка старых дров AMD (Clean Install), динамические тумблеры режимов и понятный аудит античитов\\n• Обновлён переключатель FSR 4 (BC160_FSR4_Tray.exe): дизайн Adrenalin и настраиваемая глобальная горячая клавиша (Ctrl+Alt+F4)\\n• Поддержка RX 400/500 Polaris (WHQL 22.10.3), имя карты AMD Radeon BC-160, фикс OpenCL.dll, AM5 2D-полос и меню правой кнопки Adrenalin",
-    "changelog_en":  "• Unified v3.1 package: choose FSR 4.1.2 Lite / Full or Skip FSR 4 (Clean / EAC) directly in the installer\\n• New BC160_Installer.exe GUI (RU / EN): built-in AMD driver Clean Install wipe, live mode toggles, and plain-language anti-cheat audit\\n• Redesigned BC160_FSR4_Tray.exe with Adrenalin UI and custom global hotkey (Ctrl+Alt+F4)\\n• Added RX 400/500 Polaris auto-detect (WHQL 22.10.3), AMD Radeon BC-160 naming, OpenCL.dll / OpenCL fix, AM5 2D fix, and Adrenalin context menu fix",
+    "changelog_ru":  "• Хотфикс v3.1.1: исправлен временный белый экран на Mini-DP BC-160 при установке вместе со встройкой AMD (KMD_EnableDceVmSupport=1 ставится на ключ BC-160 всегда и временно на время привязки)\\n• Добавлена автоперезагрузка ПК после установки (включена по умолчанию, 10-секундный отсчёт с кнопкой отмены) и подсказка на случай белого экрана\\n• Включает все изменения v3.1 (единый установщик с опцией «Не ставить FSR 4», новый трей FSR 4 с хоткеем, RX 400/500 Polaris, имя AMD Radeon BC-160, OpenCL)",
+    "changelog_en":  "• Hotfix v3.1.1: fixed temporary white screen on Mini-DP BC-160 when installing alongside an AMD iGPU (KMD_EnableDceVmSupport=1 is always written to BC-160 and staged during bind)\\n• Added default-ON auto-reboot after installation (10-second countdown with Cancel button) and clear white-screen tip\\n• Includes all v3.1 features (unified installer with Skip FSR 4, redesigned FSR 4 tray with custom hotkey, RX 400/500 Polaris, AMD Radeon BC-160 naming, OpenCL)",
     "delta":  {
-                  "min_from_version":  "",
+                  "min_from_version":  "3.1",
                   "requires_offline":  false,
-                  "fsr4_url":  "",
-                  "fsr4_sha256":  "",
-                  "fsr4_size":  0,
-                  "clean_url":  "",
-                  "clean_sha256":  "",
-                  "clean_size":  0
+                  "fsr4_url":  "https://github.com/Ex1ze4456/AMD-BC160-Driver-and-UMD-Swapper/releases/download/v3.1/BC160-v3.1.1-Hotfix-Patch.zip",
+                  "fsr4_sha256":  "79C4F0F5B4F2C33BAA0DA3805A23D41E10C6B414FA47571E5077126F7D5247C8",
+                  "fsr4_size":  70462,
+                  "clean_url":  "https://github.com/Ex1ze4456/AMD-BC160-Driver-and-UMD-Swapper/releases/download/v3.1/BC160-v3.1.1-Hotfix-Patch.zip",
+                  "clean_sha256":  "79C4F0F5B4F2C33BAA0DA3805A23D41E10C6B414FA47571E5077126F7D5247C8",
+                  "clean_size":  70462
               },
     "full":  {
                  "requires_offline":  true,
