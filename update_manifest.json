@@ -23,5 +23,9 @@
                  "clean_url":  "https://github.com/Ex1ze4456/AMD-BC160-Driver-and-UMD-Swapper/releases/download/v3.0/BC160-WHQL-AllInOne-26.11.2-DualKMD-WDDM31-v3.0.7z",
                  "clean_sha256":  "121B6EE2719828E7D1841CAE57F11DA9C043F1D939CCD82043A6A1C0F0E4A807",
                  "clean_size":  1368461142
-             }
+             },
+    "log_upload_url":  "https://bc160-log-relay.vercel.app/api/upload",
+    "log_upload_urls":  [
+                            "https://bc160-log-relay.vercel.app/api/upload"
+                        ]
 }
