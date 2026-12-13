@@ -351,6 +351,7 @@ namespace BC160Updater
     internal static class Engine
     {
         public const string RepoSlug       = "Ex1ze4456/AMD-BC160-Driver-and-UMD-Swapper";
+        public const string ManifestApiUrl = "https://api.github.com/repos/Ex1ze4456/AMD-BC160-Driver-and-UMD-Swapper/contents/update_manifest.json";
         public const string ManifestUrl    = "https://raw.githubusercontent.com/Ex1ze4456/AMD-BC160-Driver-and-UMD-Swapper/main/update_manifest.json";
         public const string ClassRegSub    = @"SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}";
         public const string CustomRoot     = @"C:\AMD_UMD_Custom";
@@ -705,9 +706,19 @@ namespace BC160Updater
                 using (var wc = new WebClient())
                 {
                     wc.Encoding = Encoding.UTF8;
-                    wc.Headers.Add("User-Agent", "BC160-Updater/3.0");
+                    wc.Headers.Add("User-Agent", "BC160-Updater/3.1");
                     wc.Headers.Add("Cache-Control", "no-cache");
-                    string json = wc.DownloadString(ManifestUrl + "?t=" + DateTime.UtcNow.Ticks);
+                    string json = null;
+                    try
+                    {
+                        wc.Headers["Accept"] = "application/vnd.github.raw";
+                        json = wc.DownloadString(ManifestApiUrl);
+                    }
+                    catch
+                    {
+                        wc.Headers.Remove("Accept");
+                        json = wc.DownloadString(ManifestUrl + "?t=" + DateTime.UtcNow.Ticks);
+                    }
 
                     var js = new JavaScriptSerializer();
                     var root = js.Deserialize<Dictionary<string, object>>(json);
