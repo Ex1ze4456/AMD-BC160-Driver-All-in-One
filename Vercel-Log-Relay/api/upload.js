@@ -1,0 +1,78 @@
+// Vercel Serverless Function (Node.js 20+, ZERO dependencies)
+// Endpoint: POST https://<your-project>.vercel.app/api/upload
+// Env vars in Vercel Project Settings -> Environment Variables:
+//   TG_BOT_TOKEN = bot token from @BotFather
+//   TG_CHAT_ID   = your Telegram user ID or private group/channel ID
+
+const MAX_CONTENT_LEN = 1_500_000; // ~1.5 MB text cap
+const ipHits = new Map();
+
+export default async function handler(req, res) {
+  if (req.method === 'GET') {
+    return res.status(200).json({ ok: true, service: 'BC-160 Log Relay (Vercel)' });
+  }
+  if (req.method !== 'POST') {
+    return res.status(405).json({ error: 'Method Not Allowed' });
+  }
+
+  // Basic per-IP rate limit (5 uploads / 10 min per warm instance)
+  const ip = (req.headers['x-forwarded-for'] || 'unknown').toString().split(',')[0].trim();
+  const now = Date.now();
+  const rec = ipHits.get(ip) || { count: 0, resetAt: now + 600_000 };
+  if (now > rec.resetAt) { rec.count = 0; rec.resetAt = now + 600_000; }
+  rec.count += 1;
+  ipHits.set(ip, rec);
+  if (rec.count > 5) {
+    return res.status(429).json({ error: 'Too many reports. Try again in 10 minutes.' });
+  }
+
+  const botToken = process.env.TG_BOT_TOKEN;
+  const chatId   = process.env.TG_CHAT_ID;
+  if (!botToken || !chatId) {
+    return res.status(500).json({ error: 'TG_BOT_TOKEN or TG_CHAT_ID is not set in Vercel Env Vars.' });
+  }
+
+  let body = req.body;
+  if (typeof body === 'string') {
+    try { body = JSON.parse(body); } catch { return res.status(400).json({ error: 'Invalid JSON' }); }
+  }
+  if (!body || typeof body !== 'object' || typeof body.content !== 'string' || !body.content.trim()) {
+    return res.status(400).json({ error: 'Missing log content' });
+  }
+  if (body.content.length > MAX_CONTENT_LEN) {
+    return res.status(413).json({ error: 'Log file too large' });
+  }
+
+  const category    = String(body.category    || 'Другое').slice(0, 80);
+  const contact     = String(body.contact     || '(не указан)').slice(0, 64);
+  const version     = String(body.version     || 'N/A').slice(0, 64);
+  const kernel      = String(body.kernel      || 'N/A').slice(0, 64);
+  const description = String(body.description || '(без описания)').slice(0, 600);
+  const rawName     = String(body.filename    || 'BC160_Report.txt').replace(/[^A-Za-z0-9._-]/g, '_');
+  const fileName    = rawName.endsWith('.txt') ? rawName : (rawName + '.txt');
+
+  const caption = [
+    'BC-160 Bug Report',
+    `Категория: ${category}`,
+    `Пакет: ${version} | KMD: ${kernel}`,
+    `Контакт: ${contact}`,
+    `Описание: ${description}`
+  ].join('\n').slice(0, 1020);
+
+  const form = new FormData();
+  form.append('chat_id', chatId);
+  form.append('caption', caption);
+  form.append('document', new Blob([body.content], { type: 'text/plain; charset=utf-8' }), fileName);
+
+  const tgResp = await fetch(`https://api.telegram.org/bot${botToken}/sendDocument`, {
+    method: 'POST',
+    body: form
+  });
+
+  if (!tgResp.ok) {
+    const errText = await tgResp.text();
+    return res.status(502).json({ error: 'Telegram API error', details: errText.slice(0, 300) });
+  }
+
+  return res.status(200).json({ ok: true });
+}
