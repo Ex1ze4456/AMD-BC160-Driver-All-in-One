@@ -2372,6 +2372,13 @@ namespace BC160Updater
 
         private void ApplyOrLaunchExtracted(string extractDir, bool isDelta)
         {
+            var guis = Directory.GetFiles(extractDir, "BC160_Installer.exe", SearchOption.AllDirectories);
+            if (guis.Length > 0)
+            {
+                _lblUpdProgress.Text = "Запуск установщика " + Path.GetFileName(guis[0]) + "...";
+                Process.Start(new ProcessStartInfo(guis[0]) { WorkingDirectory = Path.GetDirectoryName(guis[0]), UseShellExecute = true, Verb = "runas" });
+                return;
+            }
             var bats = Directory.GetFiles(extractDir, "Install_BC160*.bat", SearchOption.AllDirectories);
             if (bats.Length > 0)
             {
