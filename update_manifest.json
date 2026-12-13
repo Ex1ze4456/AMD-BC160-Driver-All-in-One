@@ -11,11 +11,11 @@
                   "min_from_version":  "3.0",
                   "requires_offline":  false,
                   "fsr4_url":  "https://github.com/Ex1ze4456/AMD-BC160-Driver-and-UMD-Swapper/releases/download/v3.1/BC160-v3.1.1-Hotfix-Patch.zip",
-                  "fsr4_sha256":  "B92A21C89D56DC0D6E5B8CBDF9FA88BB418F6375BB7192AA2CB62F5A42AA820A",
-                  "fsr4_size":  133294,
+                  "fsr4_sha256":  "0CE1C9C710975949C14C0726014CB14B3D17ABF0C70E842AEFCCD6181111AFB7",
+                  "fsr4_size":  133988,
                   "clean_url":  "https://github.com/Ex1ze4456/AMD-BC160-Driver-and-UMD-Swapper/releases/download/v3.1/BC160-v3.1.1-Hotfix-Patch.zip",
-                  "clean_sha256":  "B92A21C89D56DC0D6E5B8CBDF9FA88BB418F6375BB7192AA2CB62F5A42AA820A",
-                  "clean_size":  133294
+                  "clean_sha256":  "0CE1C9C710975949C14C0726014CB14B3D17ABF0C70E842AEFCCD6181111AFB7",
+                  "clean_size":  133988
               },
     "full":  {
                  "requires_offline":  true,
