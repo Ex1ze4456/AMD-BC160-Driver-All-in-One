@@ -28,7 +28,8 @@
      - `AC` (красная) — стоковые подписанные DLL AMD (для игр с античитами: PUBG, Fortnite, CS2, Valorant, EAC, BattlEye, Vanguard).
    - Центр обновлений **`BC160_Updater.exe`**: проверка обновлений с GitHub, резервное копирование и откат в 1 клик, отправка диагностического лога (работает без VPN).
 
-2. **Отдельные утилиты (в релизе `v1.4.0`):**
+2. **Отдельные утилиты:**
+   - [MorePowerTool_BC160.zip](https://github.com/Ex1ze4456/AMD-BC160-Driver-and-UMD-Swapper/releases/download/v3.1/MorePowerTool_BC160.zip) — пропатченный **MorePowerTool (MPT)** с поддержкой BC-160 (Navi 12 `DEV_7360`) для ручной настройки SPPT.
    - [BC160-Audio-Unlocker-v1.1.zip](https://github.com/Ex1ze4456/AMD-BC160-Driver-and-UMD-Swapper/releases/download/v1.4.0/BC160-Audio-Unlocker-v1.1.zip) — отдельный UEFI-анлокер звука *(уже встроен в установщик)*.
    - [AMD-UMD-Swapper-v1.2.zip](https://github.com/Ex1ze4456/AMD-BC160-Driver-and-UMD-Swapper/releases/download/v1.4.0/AMD-UMD-Swapper-v1.2.zip) — отдельный скрипт для ручной замены UMD.
    - [OptiScaler-0.9.5-FSR4-RDNA1-BC160.zip](https://github.com/Ex1ze4456/AMD-BC160-Driver-and-UMD-Swapper/releases/download/v1.4.0/OptiScaler-0.9.5-FSR4-RDNA1-BC160.zip) — OptiScaler для игр без нативного FSR 3.1/4.
@@ -92,7 +93,8 @@ sudo reboot
    - Optional native **FSR 4.1.2 INT8** (no OptiScaler) + redesigned **`BC160_FSR4_Tray.exe`** with Adrenalin UI, custom global hotkey (default `Ctrl + Alt + F4`), and zero-reboot switching (`4L` Lite / `4F` Full / `AC` Stock AMD for anti-cheat games).
    - **`BC160_Updater.exe`**: GitHub update notifier, 1-click backup/rollback, and diagnostic log uploader.
 
-2. **Additional tools (`v1.4.0`):**
+2. **Additional tools:**
+   - [MorePowerTool_BC160.zip](https://github.com/Ex1ze4456/AMD-BC160-Driver-and-UMD-Swapper/releases/download/v3.1/MorePowerTool_BC160.zip) — patched **MorePowerTool (MPT)** with BC-160 (Navi 12 `DEV_7360`) support for custom SPPT tuning.
    - [BC160-Audio-Unlocker-v1.1.zip](https://github.com/Ex1ze4456/AMD-BC160-Driver-and-UMD-Swapper/releases/download/v1.4.0/BC160-Audio-Unlocker-v1.1.zip) — standalone UEFI audio unlocker *(already included in the installer)*.
    - [AMD-UMD-Swapper-v1.2.zip](https://github.com/Ex1ze4456/AMD-BC160-Driver-and-UMD-Swapper/releases/download/v1.4.0/AMD-UMD-Swapper-v1.2.zip) — standalone UMD swapper script.
    - [OptiScaler-0.9.5-FSR4-RDNA1-BC160.zip](https://github.com/Ex1ze4456/AMD-BC160-Driver-and-UMD-Swapper/releases/download/v1.4.0/OptiScaler-0.9.5-FSR4-RDNA1-BC160.zip) — OptiScaler for games without native FSR 3.1/4.
