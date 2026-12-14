@@ -556,7 +556,7 @@ namespace BC160Installer
             try { using (var k = Registry.CurrentUser.CreateSubKey(@"Software\BC160_FSR4_Tray")) if (k != null) k.SetValue("UiLang", lang, RegistryValueKind.String); } catch { }
             if (_lblLangRu != null) _lblLangRu.ForeColor = IsRu ? Theme.AmdRed : Theme.TextSecondary;
             if (_lblLangEn != null) _lblLangEn.ForeColor = !IsRu ? Theme.AmdRed : Theme.TextSecondary;
-            Text = T("AMD BC-160 — Установщик драйвера WHQL v3.1.1", "AMD BC-160 — WHQL Driver Installer v3.1.1");
+            Text = T("AMD BC-160 — Установщик драйвера WHQL v3.1.2", "AMD BC-160 — WHQL Driver Installer v3.1.2");
             foreach (var a in _i18n) a();
             UpdateNetWarnText();
             PopulateHwCard();
@@ -605,7 +605,7 @@ namespace BC160Installer
             BackColor       = Theme.BgWindow;
             ForeColor       = Theme.TextPrimary;
             Font            = Theme.FontBody;
-            Text            = T("AMD BC-160 — Установщик драйвера WHQL v3.1.1", "AMD BC-160 — WHQL Driver Installer v3.1.1");
+            Text            = T("AMD BC-160 — Установщик драйвера WHQL v3.1.2", "AMD BC-160 — WHQL Driver Installer v3.1.2");
             DoubleBuffered  = true;
 
             BuildHeader();
@@ -650,7 +650,7 @@ namespace BC160Installer
 
             var lblBrand = new Label
             {
-                Text = "BC-160 INSTALLER  |  v3.1.1",
+                Text = "BC-160 INSTALLER  |  v3.1.2",
                 Font = Theme.FontBrand, ForeColor = Theme.TextPrimary, AutoSize = true, Location = new Point(62, 15), BackColor = Color.Transparent
             };
             lblBrand.MouseDown += (s, e) => { if (e.Button == MouseButtons.Left) { ReleaseCapture(); SendMessage(Handle, WM_NCLBUTTONDOWN, HT_CAPTION, 0); } };
@@ -1072,7 +1072,7 @@ namespace BC160Installer
             bCli.Click += (s, e) =>
             {
                 string bat = Path.Combine(_hw.PackRoot, "Install_BC160_WHQL_v3.0.bat");
-                if (File.Exists(bat)) Process.Start(new ProcessStartInfo(bat) { WorkingDirectory = _hw.PackRoot, UseShellExecute = true });
+                if (File.Exists(bat)) Process.Start(new ProcessStartInfo(bat, "--cli") { WorkingDirectory = _hw.PackRoot, UseShellExecute = true });
             };
             bar.Controls.AddRange(new Control[] { bVer, bDiag, bSend, bCli });
 
