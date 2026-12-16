@@ -1,21 +1,21 @@
 {
-    "latest_version":  "3.1.2",
+    "latest_version":  "3.1.3",
     "update_type":  "hotfix",
     "base_version":  "3.0",
     "umd_version":  "26.11.2",
     "kmd_versions":  "WHQL 24.5.1 + 22.10.3 (WDDM 3.1)",
     "release_url":  "https://github.com/Ex1ze4456/AMD-BC160-Driver-and-UMD-Swapper/releases/tag/v3.1",
-    "changelog_ru":  "• Хотфикс v3.1.2: устранён белый экран на Mini-DP BC-160 до перезагрузки — адаптер BC-160 перезапускается сразу после записи KMD_EnableDceVmSupport=1 и SPPT (встройка AMD не затрагивается)\\n• Включает все изменения v3.1 / v3.1.1: единый BC160_Installer.exe (RU/EN, Clean Install, опция «Не ставить FSR 4», автоперезагрузка 10с), выбор папки установки в апдейтере, новый трей FSR 4 с горячей клавишей, поддержку RX 400/500 Polaris, имя AMD Radeon BC-160 и фикс OpenCL",
-    "changelog_en":  "• Hotfix v3.1.2: eliminated pre-reboot Mini-DP white screen on BC-160 by restarting only the BC-160 adapter immediately after writing KMD_EnableDceVmSupport=1 \u0026 SPPT (AMD iGPU untouched)\\n• Includes all v3.1 / v3.1.1 features: unified BC160_Installer.exe (RU/EN, Clean Install, Skip FSR 4, 10s auto-reboot), Updater install folder picker, redesigned FSR 4 switcher with global hotkey, RX 400/500 Polaris support, AMD Radeon BC-160 naming, and OpenCL fix",
+    "changelog_ru":  "• Хотфикс v3.1.3: в BC160_Updater добавлены вкладки «ИНСТРУМЕНТЫ» (анлокер звука Mini-DP, переключатели UMD / OD8 / Hybrid / MPO / BootWake, FSR 4, починка Adrenalin) и «ПРОВЕРКА» (аудит WHQL-подписей и античитов)\\n• Выбор папки хранения бэкапов и лимит максимального количества копий (старые удаляются автоматически)\\n• Пункт «AMD BC-160 Software» в меню ПКМ на Рабочем столе (с тумблером в настройках)\\n• Увеличен таймаут Windows TDR (TdrDelay=10s) против ложных вылетов 0x887A0006 (DXGI_ERROR_DEVICE_HUNG)\\n• Включает все предыдущие исправления v3.1–v3.1.2 (белый экран Mini-DP, OpenCL, RX 400/500 Polaris, имя AMD Radeon BC-160)",
+    "changelog_en":  "• Hotfix v3.1.3: added Tools tab (Mini-DP Audio Unlocker, UMD / OD8 / Hybrid / MPO / BootWake live toggles, FSR 4 switcher, Repair Adrenalin) and Verify tab (WHQL \u0026 anti-cheat audit) to BC160_Updater\\n• Added custom backup folder picker and max backup count limit (oldest backups auto-pruned)\\n• Added \u0027AMD BC-160 Software\u0027 to Desktop right-click context menu (with toggle in Settings)\\n• Raised Windows TDR timeout (TdrDelay=10s) to prevent false 0x887A0006 (DXGI_ERROR_DEVICE_HUNG) crashes\\n• Includes all v3.1–v3.1.2 fixes (Mini-DP white screen fix, OpenCL, RX 400/500 Polaris, AMD Radeon BC-160 name)",
     "delta":  {
                   "min_from_version":  "3.0",
                   "requires_offline":  false,
-                  "fsr4_url":  "https://github.com/Ex1ze4456/AMD-BC160-Driver-and-UMD-Swapper/releases/download/v3.1/BC160-v3.1.2-Hotfix-Patch.zip",
-                  "fsr4_sha256":  "C284FE3596F960BD5AFA5801BB6FF8122FE2FC36F6AABD4482341B10CFD8D27E",
-                  "fsr4_size":  134853,
-                  "clean_url":  "https://github.com/Ex1ze4456/AMD-BC160-Driver-and-UMD-Swapper/releases/download/v3.1/BC160-v3.1.2-Hotfix-Patch.zip",
-                  "clean_sha256":  "C284FE3596F960BD5AFA5801BB6FF8122FE2FC36F6AABD4482341B10CFD8D27E",
-                  "clean_size":  134853
+                  "fsr4_url":  "https://github.com/Ex1ze4456/AMD-BC160-Driver-and-UMD-Swapper/releases/download/v3.1/BC160-v3.1.3-Hotfix-Patch.zip",
+                  "fsr4_sha256":  "F8AF70D6FAE6EB1825494458904CA86F22D39979C52D482CA8132943FC6620B4",
+                  "fsr4_size":  200829,
+                  "clean_url":  "https://github.com/Ex1ze4456/AMD-BC160-Driver-and-UMD-Swapper/releases/download/v3.1/BC160-v3.1.3-Hotfix-Patch.zip",
+                  "clean_sha256":  "F8AF70D6FAE6EB1825494458904CA86F22D39979C52D482CA8132943FC6620B4",
+                  "clean_size":  200829
               },
     "full":  {
                  "requires_offline":  true,
