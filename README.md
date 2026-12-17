@@ -1,124 +1,119 @@
 # AMD BC-160 Driver Suite
 
-Установщик драйверов для **AMD BC-160** (и Radeon Pro 5600M, Navi 12 `DEV_7360`) под Windows 10/11 и Linux.
-Нативный WHQL-драйвер **Adrenalin `26.11.2`** (`32.0.21045.29003`, `amdkmdag.sys` без изменений, сервис `amduw23g-206089-9b4af6e9`), автодокачка официального WHQL-драйвера из Microsoft Update Catalog для второй карты AMD, встроенный пропатченный **MorePowerTool**, анлокер звука по Mini-DP (Secure Boot ON), графический установщик + центр управления/обновлений с бэкапами и опциональный нативный FSR 4.1.2.
+Драйвер и установщик для **AMD BC-160** (и Radeon Pro 5600M) под Windows 10/11 и Linux.
 
 [![Telegram](https://img.shields.io/badge/Telegram-@Ex1zeQuat-2CA5E0?style=for-the-badge&logo=telegram&logoColor=white)](https://t.me/Ex1zeQuat)
 [![Release](https://img.shields.io/github/v/release/Ex1ze4456/AMD-BC160-Driver-and-UMD-Swapper?style=for-the-badge&color=red)](https://github.com/Ex1ze4456/AMD-BC160-Driver-and-UMD-Swapper/releases/latest)
 [![Donate](https://img.shields.io/badge/Donate-Donatty-FF6B00?style=for-the-badge&logo=ko-fi&logoColor=white)](https://donatty.com/ex1ze923)
 
-[Русский](#русский) | [English](#english) | [Linux](#linux-видеовыход-dcn-кодеки-vcn-и-звук-mini-dp-1002ab38) | [Telegram (@Ex1zeQuat)](https://t.me/Ex1zeQuat) | [Поддержать проект (Donatty)](https://donatty.com/ex1ze923)
+[Русский](#русский) | [English](#english) | [Linux](#linux) | [Технические подробности](#технические-подробности--technical-details) | [Telegram](https://t.me/Ex1zeQuat) | [Donatty](https://donatty.com/ex1ze923)
 
 ---
 
 ## Русский
 
-### Скачать (`v4.0` — Нативный WHQL `26.11.2`)
+### Скачать (`v4.0`)
 
-1. **[BC160-WHQL-AllInOne-26.11.2-Native-v4.0.7z](https://github.com/Ex1ze4456/AMD-BC160-Driver-and-UMD-Swapper/releases/download/v4.0/BC160-WHQL-AllInOne-26.11.2-Native-v4.0.7z)** *(~976 МБ — единый архив)*
-   - **Нативный WHQL `26.11.2` (`32.0.21045.29003`, `u0206089.inf`, `amduw23g-206089-9b4af6e9`)** — и ядро (KMD), и UMD (DX12 SM 6.8, Vulkan 1.4, OpenGL 4.6, OpenCL), и Adrenalin, и нативный ADL/Tuning из одной официальной сборки `26.11.2`. Файл `amdkmdag.sys` остаётся нетронутым с оригинальной подписью Microsoft WHQL; поддержка `DEV_7360` добавляется после установки через таблицу `amdgcf.dat` с пересчётом MetroHash64. Без тестового режима, без Radeon.ID, без костыльного `OD8_Bridge` и без дублирования старых ядер.
-   - **Параллельная работа со второй картой/встройкой AMD:** изолированный сервис `amduw23g-206089-9b4af6e9` не конфликтует с другими ветками драйверов AMD.
-     - Встройки **AM5 Ryzen 7000 (`164E`) / 9000 (`13C0`)** поддерживаются нативно прямо в `26.11.2`.
-     - Для **AM4 Vega (`2200G–5700G`), RX Vega, RX 400/500 Polaris, R7/R9/HD 7000, AM5 8000G и RX 7000/9000** установщик сам находит и скачивает подходящий подписанный WHQL `.cab` из **Microsoft Update Catalog** и ставит его параллельно на второй адаптер.
-   - **Графический установщик `BC160_Installer.exe`** (RU / EN): автоопределение железа, чистая очистка старых драйверов AMD (`Clean Install` с защитой драйвера второй карты), выбор режима **FSR 4** (`Lite`, `Full` или `Не ставить FSR 4 (Чистый)`), установка **MorePowerTool** и аудит подписей/античитов.
-   - **Встроенный пропатченный `MorePowerTool_BC160.exe`**: ставится автоматически (с ярлыками на Рабочем столе и в Пуске, есть переключатель в установщике).
-   - **Видеовыход и звук Mini-DP:** `1920x1080 @ 165 Гц`, фикс белого экрана (`KMD_EnableDceVmSupport=1`), `TdrDelay = 10s` и встроенный UEFI-анлокер звука (`PCI 1002:AB38`, Secure Boot ON). Карта отображается в системе как **`AMD Radeon BC-160`**.
-   - **Опциональный нативный FSR 4.1.2 INT8** + **`BC160_FSR4_Tray.exe`** (горячая клавиша `Ctrl + Alt + F4`):
-     - `4L` (зелёная) — FSR 4.1.2 Lite (одиночные игры).
-     - `4F` (синяя) — FSR 4.1.2 Full (одиночные игры).
-     - `AC` (красная) — стоковый подписанный `amdxcffx64.dll` от AMD `26.11.2` (для игр с античитами: PUBG, Fortnite, CS2, Valorant, EAC, BattlEye, Vanguard).
-   - **Центр управления и обновлений `BC160_Updater.exe`**: проверка обновлений с GitHub, бэкапы с выбором папки и лимитом копий, откат в 1 клик, вкладки «Инструменты» и «Проверка», пункт `AMD BC-160 Software` в меню ПКМ на Рабочем столе и отправка логов (работает без VPN).
+**[BC160-WHQL-AllInOne-26.11.2-Native-v4.0.7z](https://github.com/Ex1ze4456/AMD-BC160-Driver-and-UMD-Swapper/releases/download/v4.0/BC160-WHQL-AllInOne-26.11.2-Native-v4.0.7z)** *(~976 МБ — всё в одном архиве)*
 
-2. **Отдельные утилиты:**
-   - [MorePowerTool_BC160.zip](https://github.com/Ex1ze4456/AMD-BC160-Driver-and-UMD-Swapper/releases/download/v4.0/MorePowerTool_BC160.zip) — пропатченный **MorePowerTool (MPT)** под BC-160 (`DEV_7360`) *(уже встроен в установщик v4.0)*.
-   - [BC160-Audio-Unlocker-v1.1.zip](https://github.com/Ex1ze4456/AMD-BC160-Driver-and-UMD-Swapper/releases/download/v1.4.0/BC160-Audio-Unlocker-v1.1.zip) — отдельный UEFI-анлокер звука *(уже встроен в установщик)*.
-   - [OptiScaler-0.9.5-FSR4-RDNA1-BC160.zip](https://github.com/Ex1ze4456/AMD-BC160-Driver-and-UMD-Swapper/releases/download/v1.4.0/OptiScaler-0.9.5-FSR4-RDNA1-BC160.zip) — OptiScaler для игр без нативного FSR 3.1/4.
-   - [BC160-Linux-Unlocker.7z](https://github.com/Ex1ze4456/AMD-BC160-Driver-and-UMD-Swapper/releases/download/v1.4.0/BC160-Linux-Unlocker.7z) — скрипт разблокировки под Linux.
+Что внутри:
+- **Драйвер AMD Adrenalin 26.11.2 (WHQL)** — без тестового режима, без Radeon.ID, с рабочей панелью Adrenalin и разгоном. Карта определяется в системе как **AMD Radeon BC-160**.
+- **Поддержка второй карты или встройки AMD** — встройки AM5 (Ryzen 7000/9000) работают сразу; для остальных карт AMD (AM4 Vega, RX 400/500, R7/R9, AM5 8000G, RX 7000/9000) установщик сам скачает подходящий официальный драйвер из каталога Microsoft и поставит его параллельно.
+- **Установщик `BC160_Installer.exe`** (RU / EN) — сам определяет железо, при необходимости подчистую сносит старые драйверы AMD и предлагает выбор режима FSR 4 (можно вообще не ставить для онлайна).
+- **Центр управления `BC160_Updater.exe`** — обновления, бэкапы с выбором папки и лимитом, откат в 1 клик, проверка античитов, пункт в меню ПКМ на рабочем столе и отправка логов (без VPN).
+- **Утилиты в комплекте** — пропатченный **MorePowerTool** (ставится вместе с драйвером), анлокер звука по Mini-DP (работает с Secure Boot) и опциональный переключатель **FSR 4.1.2** (`Ctrl + Alt + F4`, мгновенный возврат в сток для античитов).
+
+Отдельные утилиты:
+- [MorePowerTool_BC160.zip](https://github.com/Ex1ze4456/AMD-BC160-Driver-and-UMD-Swapper/releases/download/v4.0/MorePowerTool_BC160.zip) — пропатченный MorePowerTool *(уже есть в установщике)*
+- [BC160-Audio-Unlocker-v1.1.zip](https://github.com/Ex1ze4456/AMD-BC160-Driver-and-UMD-Swapper/releases/download/v1.4.0/BC160-Audio-Unlocker-v1.1.zip) — анлокер звука по Mini-DP *(уже есть в установщике)*
+- [OptiScaler-0.9.5-FSR4-RDNA1-BC160.zip](https://github.com/Ex1ze4456/AMD-BC160-Driver-and-UMD-Swapper/releases/download/v1.4.0/OptiScaler-0.9.5-FSR4-RDNA1-BC160.zip) — OptiScaler для игр без нативного FSR 3.1/4
+- [BC160-Linux-Unlocker.7z](https://github.com/Ex1ze4456/AMD-BC160-Driver-and-UMD-Swapper/releases/download/v1.4.0/BC160-Linux-Unlocker.7z) — скрипт разблокировки под Linux
 
 ### Установка
 
 > [!NOTE]
-> - Если BC-160 работает **одна (Mini-DP)**, либо в паре с **Intel / NVIDIA / AM5 Ryzen 7000–9000**, лучше отключить интернет на время установки и до перезагрузки, чтобы Windows Update не перезаписал драйвер в фоне.
-> - Если стоит **вторая карта/встройка AMD (AM4 Vega, Polaris, R7/R9, AM5 8000G, RX 7000/9000)** и нужен автоподбор драйвера из Microsoft Update Catalog — оставьте интернет включённым на время установки.
+> - Если BC-160 стоит одна (Mini-DP) или в паре с Intel / NVIDIA / AM5 Ryzen 7000–9000 — лучше отключить интернет до перезагрузки, чтобы Windows Update не подменил драйвер.
+> - Если стоит вторая карта или встройка AMD (AM4 Vega, RX 400/500, R7/R9, AM5 8000G, RX 7000/9000) — оставьте интернет включённым, чтобы установщик скачал для неё официальный драйвер.
 
-1. Распакуйте архив в папку без русских символов (например, `C:\BC160_v4`).
-2. Запустите **`BC160_Installer.exe`** (консольный `Install_BC160_WHQL_v4.0.bat` также в папке).
-3. Выберите профиль SPPT, режим FSR 4 (или **`Не ставить FSR 4 (Чистый)`**), при необходимости оставьте включённой установку **MorePowerTool** и нажмите **`УСТАНОВИТЬ ДРАЙВЕР`**.
+1. Распакуйте архив в папку без русских букв (например, `C:\BC160_v4`).
+2. Запустите `BC160_Installer.exe`.
+3. Выберите нужные опции (профиль питания, FSR 4, MorePowerTool) и нажмите **УСТАНОВИТЬ ДРАЙВЕР**.
 4. Перезагрузите ПК.
-
-### Изменения в `v4.0`
-- Переход на **нативный WHQL-драйвер `26.11.2` (`32.0.21045.29003`)** для BC-160 — убраны устаревшие ядра `24.5.1` и `22.10.3`, убрано дублирование UMD и неподписанный `OD8_Bridge`. Размер распакованного пакета уменьшился с `3.87 ГБ` до `2.19 ГБ`.
-- `amdkmdag.sys` остаётся полностью нетронутым с подписью Microsoft WHQL; обход ошибки Code 43 (`VerifyAmdGcf`) выполняется добавлением `(0x7360, 0xC7)` и пересчётом `MetroHash64` в `amdgcf.dat`.
-- Добавлена **автоматическая скачка и параллельная установка WHQL-драйвера из Microsoft Update Catalog** для второй карты/встройки AMD (`AM4 Vega`, `RX Vega`, `RX 400/500`, `R7/R9`, `AM5 8000G`, `RX 7000/9000`) без конфликта сервисов.
-- В установщик встроен пропатченный **MorePowerTool (`MorePowerTool_BC160.exe`)** с автоустановкой и созданием ярлыков.
-- В режиме `Stock AMD (Античит)` переключатель FSR 4 теперь восстанавливает оригинальный подписанный `amdxcffx64.dll` из `26.11.2`.
-- Включает все функции `v3.1.3`: вкладки «Инструменты» и «Проверка» в `BC160_Updater.exe`, настраиваемая папка и лимит бэкапов, пункт `AMD BC-160 Software` в меню ПКМ на Рабочем столе, `TdrDelay = 10s`.
 
 ### Совместимость (Windows 10/11)
 
-| Конфигурация / видеовыход | Драйвер в `v4.0` | Примечание |
-|---|---|---|
-| **BC-160 с Mini-DP** | `Native WHQL 26.11.2` | 1920x1080 @ 165 Гц, `KMD_EnableDceVmSupport=1`, звук через анлокер. |
-| **Intel iGPU / NVIDIA (Kepler+)** | `Native WHQL 26.11.2` | Hybrid ON, без конфликтов драйверов. |
-| **AMD AM5 Ryzen 7000 / 9000** | `Native WHQL 26.11.2` | `164E` / `13C0` встроены нативно в `u0206089.inf`. В BIOS: Above 4G=ON, CSM=OFF, ReBAR=OFF. |
-| **AMD AM4 Vega (`2200G–5700G`), RX Vega** | `26.11.2` + MS Catalog WHQL | Автодокачка подписанного WHQL-драйвера для второй карты и параллельная установка. |
-| **AMD RX 400 / RX 500 Polaris** | `26.11.2` + MS Catalog WHQL | Автодокачка `31.0.21910.*` и параллельная работа с BC-160. |
-| **AMD R7 / R9 / HD 7000 (GCN)** | `26.11.2` + MS Catalog WHQL | Автодокачка `27.20.*` / `31.0.*`, сервис не конфликтует с `amduw23g-206089-9b4af6e9`. |
-| **AMD AM5 8000G / RX 7000 / RX 9000** | `26.11.2` + MS Catalog WHQL | Автодокачка актуального WHQL-драйвера и параллельная работа. |
+| Конфигурация | Поддержка |
+|---|---|
+| **BC-160 с Mini-DP** | Работает сразу (до 165 Гц, звук через встроенный анлокер) |
+| **Intel iGPU / NVIDIA (Kepler и новее)** | Работает сразу |
+| **AMD AM5 Ryzen 7000 / 9000** | Работает сразу (в BIOS: Above 4G=ON, CSM=OFF, ReBAR=OFF) |
+| **AMD AM4 Vega, RX Vega, RX 400/500, R7/R9, AM5 8000G, RX 7000/9000** | Автодокачка официального драйвера из Microsoft Catalog и параллельная работа |
 
-### Linux: видеовыход (DCN), кодеки (VCN) и звук Mini-DP (1002:AB38)
-Скрипт **[`Linux/bc160_linux_unlock.py`](Linux/bc160_linux_unlock.py)** разблокирует DCN, VCN и аудиоконтроллер `1002:AB38`, обновляет `initramfs` и загрузчик:
+### Linux
 
+Разблокировка видеовыхода, кодеков и звука Mini-DP:
 ```bash
 curl -LO https://raw.githubusercontent.com/Ex1ze4456/AMD-BC160-Driver-and-UMD-Swapper/main/Linux/bc160_linux_unlock.py
 sudo python3 bc160_linux_unlock.py
 sudo reboot
 ```
-Статус: `--status`. Только звук: `--audio-only`. Откат: `--uninstall`.
+Флаги: `--status` (статус), `--audio-only` (только звук), `--uninstall` (откат).
 
 ---
 
 ## English
 
-### Download (`v4.0` — Native WHQL `26.11.2`)
+### Download (`v4.0`)
 
-1. **[BC160-WHQL-AllInOne-26.11.2-Native-v4.0.7z](https://github.com/Ex1ze4456/AMD-BC160-Driver-and-UMD-Swapper/releases/download/v4.0/BC160-WHQL-AllInOne-26.11.2-Native-v4.0.7z)** *(~976 MB — single unified archive)*
-   - **Native WHQL `26.11.2` (`32.0.21045.29003`, `u0206089.inf`, service `amduw23g-206089-9b4af6e9`)** — matching KMD, UMD (DX12 SM 6.8, Vulkan 1.4, OpenGL 4.6, OpenCL), Adrenalin, and native ADL/Tuning from one official `26.11.2` package. `amdkmdag.sys` stays unmodified Microsoft WHQL signed; `DEV_7360` support is enabled post-install by updating `amdgcf.dat` with a recalculated MetroHash64. No Test Signing, no Radeon.ID, no `OD8_Bridge`.
-   - **Side-by-side secondary AMD GPU support:** isolated service `amduw23g-206089-9b4af6e9` avoids conflicts with other AMD driver branches.
-     - **AM5 Ryzen 7000 (`164E`) / 9000 (`13C0`)** iGPUs are natively supported inside `26.11.2`.
-     - **AM4 Vega, RX Vega, RX 400/500 Polaris, R7/R9/HD 7000, AM5 8000G, and RX 7000/9000** are detected automatically, with the matching official WHQL `.cab` downloaded from **Microsoft Update Catalog** and installed side-by-side.
-   - **Graphical installer `BC160_Installer.exe`** (RU / EN): hardware auto-detection, Clean Install (preserving GPU2 driver when not reinstalling it), FSR 4 mode selector (`Lite` / `Full` / `Skip FSR 4 (Clean / EAC)`), optional **MorePowerTool** install, and signature/anti-cheat audit.
-   - **Bundled patched `MorePowerTool_BC160.exe`** with Desktop and Start Menu shortcuts.
-   - **Mini-DP display & audio:** `1920x1080 @ 165 Hz`, `KMD_EnableDceVmSupport=1`, `TdrDelay = 10s`, built-in UEFI Audio Unlocker (`PCI 1002:AB38`, Secure Boot ON), and **`AMD Radeon BC-160`** device naming via SetupAPI.
-   - **Optional native FSR 4.1.2 INT8** + **`BC160_FSR4_Tray.exe`** (custom global hotkey `Ctrl + Alt + F4`; `AC` Stock mode restores the signed `26.11.2` `amdxcffx64.dll` for anti-cheat games).
-   - **`BC160_Updater.exe`**: GitHub update checker, backups with custom folder & retention limit, 1-click rollback, Tools & Verify tabs, Desktop right-click menu entry, and diagnostic log uploader.
+**[BC160-WHQL-AllInOne-26.11.2-Native-v4.0.7z](https://github.com/Ex1ze4456/AMD-BC160-Driver-and-UMD-Swapper/releases/download/v4.0/BC160-WHQL-AllInOne-26.11.2-Native-v4.0.7z)** *(~976 MB — all-in-one archive)*
 
-2. **Additional tools:**
-   - [MorePowerTool_BC160.zip](https://github.com/Ex1ze4456/AMD-BC160-Driver-and-UMD-Swapper/releases/download/v4.0/MorePowerTool_BC160.zip) — patched **MorePowerTool (MPT)** for BC-160 (`DEV_7360`) *(already bundled in v4.0 installer)*.
-   - [BC160-Audio-Unlocker-v1.1.zip](https://github.com/Ex1ze4456/AMD-BC160-Driver-and-UMD-Swapper/releases/download/v1.4.0/BC160-Audio-Unlocker-v1.1.zip) — standalone UEFI audio unlocker *(already included in the installer)*.
-   - [OptiScaler-0.9.5-FSR4-RDNA1-BC160.zip](https://github.com/Ex1ze4456/AMD-BC160-Driver-and-UMD-Swapper/releases/download/v1.4.0/OptiScaler-0.9.5-FSR4-RDNA1-BC160.zip) — OptiScaler for games without native FSR 3.1/4.
-   - [BC160-Linux-Unlocker.7z](https://github.com/Ex1ze4456/AMD-BC160-Driver-and-UMD-Swapper/releases/download/v1.4.0/BC160-Linux-Unlocker.7z) — Linux DCN/VCN/Audio unlocker.
+Included:
+- **Official AMD Adrenalin 26.11.2 (WHQL)** — no Test Signing, no Radeon.ID, working Adrenalin panel & tuning, displayed as **AMD Radeon BC-160**.
+- **Secondary AMD GPU / iGPU support** — AM5 Ryzen 7000/9000 works out of the box; for AM4 Vega, RX Vega, RX 400/500, R7/R9, AM5 8000G, and RX 7000/9000 the installer automatically downloads a matching official WHQL driver from Microsoft Update Catalog and installs it side-by-side.
+- **GUI Installer (`BC160_Installer.exe`) & Updater (`BC160_Updater.exe`)** (RU / EN) — hardware auto-detect, Clean Install, backups with custom folder & limit, 1-click rollback, anti-cheat check, desktop right-click shortcut, and log upload.
+- **Bundled tools** — patched **MorePowerTool** (installed automatically), UEFI Mini-DP Audio Unlocker (Secure Boot ON), and optional **FSR 4.1.2** tray switcher (`Ctrl + Alt + F4`, instant switch back to signed stock DLLs for anti-cheat games).
+
+Standalone tools:
+- [MorePowerTool_BC160.zip](https://github.com/Ex1ze4456/AMD-BC160-Driver-and-UMD-Swapper/releases/download/v4.0/MorePowerTool_BC160.zip) *(already bundled in installer)*
+- [BC160-Audio-Unlocker-v1.1.zip](https://github.com/Ex1ze4456/AMD-BC160-Driver-and-UMD-Swapper/releases/download/v1.4.0/BC160-Audio-Unlocker-v1.1.zip) *(already bundled in installer)*
+- [OptiScaler-0.9.5-FSR4-RDNA1-BC160.zip](https://github.com/Ex1ze4456/AMD-BC160-Driver-and-UMD-Swapper/releases/download/v1.4.0/OptiScaler-0.9.5-FSR4-RDNA1-BC160.zip)
+- [BC160-Linux-Unlocker.7z](https://github.com/Ex1ze4456/AMD-BC160-Driver-and-UMD-Swapper/releases/download/v1.4.0/BC160-Linux-Unlocker.7z)
 
 ### Installation
 
-> [!NOTE]
-> - For standalone BC-160 (Mini-DP) or Intel / NVIDIA / AM5 Ryzen 7000–9000 setups, disconnect from the internet until after reboot so Windows Update does not overwrite the driver.
-> - If you have a secondary AMD GPU (`AM4 Vega`, `Polaris`, `R7/R9`, `AM5 8000G`, `RX 7000/9000`) and want automatic Microsoft Update Catalog download, keep internet enabled during installation.
-
-1. Extract the archive to an ASCII path (e.g., `C:\BC160_v4`).
-2. Run **`BC160_Installer.exe`** (switch language via `RU | EN`; console `Install_BC160_WHQL_v4.0.bat` is also included).
-3. Select SPPT profile, FSR 4 mode (or **`Skip FSR 4 (Clean / EAC)`**), keep **MorePowerTool** checked if needed, and click **`INSTALL DRIVER`**.
+1. Extract the archive to an ASCII path (e.g. `C:\BC160_v4`).
+2. Run `BC160_Installer.exe` (switch `RU | EN` in the top bar). Disconnect internet for standalone / Intel / NVIDIA / AM5 7000–9000 setups; keep internet ON if you need automatic Microsoft Catalog download for a secondary AMD GPU.
+3. Choose options and click **INSTALL DRIVER**.
 4. Reboot once.
 
-### Linux: Display (DCN), Video (VCN) & Mini-DP Audio (1002:AB38)
-```bash
-curl -LO https://raw.githubusercontent.com/Ex1ze4456/AMD-BC160-Driver-and-UMD-Swapper/main/Linux/bc160_linux_unlock.py
-sudo python3 bc160_linux_unlock.py
-sudo reboot
-```
-Status: `--status`. Audio only: `--audio-only`. Rollback: `--uninstall`.
+---
 
-### Links & Support / Ссылки и поддержка
+## Технические подробности / Technical Details
+
+<details>
+<summary>Развернуть технические детали v4.0 (ядро, WHQL, amdgcf.dat, сервисы, реестр, FSR 4)</summary>
+
+### Архитектура драйвера `v4.0`
+- **Драйвер:** официальный пакет **Adrenalin `26.11.2`** (`32.0.21045.29003`, `u0206089.inf`, `u0206089.cat`), единые KMD + UMD (DX12 SM 6.8, Vulkan 1.4, OpenGL 4.6, OpenCL) + Adrenalin + нативный `atiadlxx.dll` без неподписанного `OD8_Bridge`.
+- **Обход Code 43 (`VerifyAmdGcf`) без патча `.sys`:** бинарник `amdkmdag.sys` остаётся нетронутым с оригинальной подписью Microsoft WHQL (`Status = Valid`). После установки пакета в DriverStore обновляется таблица `B026794\amdgcf.dat` — добавляется запись `(0x7360, 0xC7)` с пересчётом 64-битного `MetroHash64` (big-endian, `seed = 0`, по `body || ReleaseVersion_ASCII`).
+- **Изоляция сервисов (Side-by-Side Dual-AMD):** `26.11.2` использует изолированный сервис `amduw23g-206089-9b4af6e9`, поэтому не конфликтует с `amdkmdag` (`R7/R9 22.6.1`), `amdwddmg` (`22.10.3`), `amduw23g` (`Vega/Polaris`) или другими ветками RDNA 3/4.
+  - В `u0206089.inf` нативно присутствуют AM5 Raphael (`DEV_164E`) и Granite Ridge (`DEV_13C0`).
+  - Для остальных адаптеров AMD (`AM4 Vega`, `RX Vega`, `RX 400/500 Polaris`, `R7/R9/HD 7000`, `AM5 8000G`, `RX 7000/9000`) скрипт `Install_BC160_WHQL_v3.0.ps1` запрашивает подходящий подписанный `.cab` в Microsoft Update Catalog (`catalog.update.microsoft.com`), распаковывает его и привязывает строго по Hardware ID второго адаптера через SetupAPI (`DiInstallDevice`).
+  - В режиме `Clean Install` активный `oemXX.inf` второй карты AMD защищается от удаления, если её переустановка не выбрана.
+- **Ключи реестра и стабильность:**
+  - `KMD_EnableDceVmSupport = 1` (фикс белого экрана на Mini-DP; не применяется к встройке AM5 на слепых сборках).
+  - `KMD_BackingStoreMgrEnabled = 0` (совместимость со стеком `26.11.2` на Navi 12).
+  - `TdrDelay = 10`, `TdrDdiDelay = 10` в `HKLM\SYSTEM\CurrentControlSet\Control\GraphicsDrivers` (защита от ложных `0x887A0006` / `DXGI_ERROR_DEVICE_HUNG`).
+  - Имя адаптера **`AMD Radeon BC-160`** задаётся через SetupAPI (`FriendlyName`) без модификации INF.
+- **Звук Mini-DP:** UEFI-анлокер разблокирует скрытый аудиоконтроллер `PCI\VEN_1002&DEV_AB38` (работает при `Secure Boot ON`).
+- **FSR 4.1.2 INT8:** `BC160_FSR4_Tray.exe` переключает режимы `4L` (Lite) / `4F` (Full) / `AC` (Stock). В режиме `AC` восстанавливается оригинальный подписанный `B026794\amdxcffx64.dll` из `26.11.2` для полной совместимости с античитами (EAC, BattlEye, Vanguard, VAC).
+- **Оптимизация размера:** убраны устаревшие ядра `24.5.1` и `22.10.3` и дублирующиеся UMD — распакованный пакет уменьшился с `3.87 ГБ` до `2.19 ГБ`, архив `.7z` — `976.05 МБ`.
+
+</details>
+
+---
+
+### Поддержка / Links
 - **Telegram:** [@Ex1zeQuat](https://t.me/Ex1zeQuat)
-- **Donate:** [Donatty (https://donatty.com/ex1ze923)](https://donatty.com/ex1ze923)
+- **Поддержать проект / Donate:** [Donatty (https://donatty.com/ex1ze923)](https://donatty.com/ex1ze923)
 - Use at your own risk. All AMD driver binaries belong to Advanced Micro Devices, Inc. [MIT License](LICENSE)
