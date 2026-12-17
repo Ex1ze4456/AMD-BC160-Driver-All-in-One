@@ -86,12 +86,21 @@ Standalone tools:
 3. Choose options and click **INSTALL DRIVER**.
 4. Reboot once.
 
+### Compatibility (Windows 10/11)
+
+| Setup | Support |
+|---|---|
+| **BC-160 with Mini-DP** | Works out of the box (DP 1.4: up to 4K 120/144 Hz, 2K/FHD 240+ Hz; audio via built-in unlocker) |
+| **Intel iGPU / NVIDIA (Kepler and newer)** | Works out of the box |
+| **AMD AM5 Ryzen 7000 / 9000** | Works out of the box (BIOS: Above 4G=ON, CSM=OFF, ReBAR=OFF) |
+| **AMD AM4 Vega, RX Vega, RX 400/500, R7/R9, AM5 8000G, RX 7000/9000** | Automatic official WHQL driver download from Microsoft Catalog, side-by-side install |
+
 ---
 
 ## Технические подробности / Technical Details
 
 <details>
-<summary>Развернуть технические детали v4.0 (ядро, WHQL, amdgcf.dat, сервисы, реестр, FSR 4)</summary>
+<summary>Развернуть технические детали v4.0 (RU)</summary>
 
 ### Архитектура драйвера `v4.0`
 - **Драйвер:** официальный пакет **Adrenalin `26.11.2`** (`32.0.21045.29003`, `u0206089.inf`, `u0206089.cat`), единые KMD + UMD (DX12 SM 6.8, Vulkan 1.4, OpenGL 4.6, OpenCL) + Adrenalin + нативный `atiadlxx.dll` без неподписанного `OD8_Bridge`.
@@ -108,6 +117,27 @@ Standalone tools:
 - **Звук Mini-DP:** UEFI-анлокер разблокирует скрытый аудиоконтроллер `PCI\VEN_1002&DEV_AB38` (работает при `Secure Boot ON`).
 - **FSR 4.1.2 INT8:** `BC160_FSR4_Tray.exe` переключает режимы `4L` (Lite) / `4F` (Full) / `AC` (Stock). В режиме `AC` восстанавливается оригинальный подписанный `B026794\amdxcffx64.dll` из `26.11.2` для полной совместимости с античитами (EAC, BattlEye, Vanguard, VAC).
 - **Оптимизация размера:** убраны устаревшие ядра `24.5.1` и `22.10.3` и дублирующиеся UMD — распакованный пакет уменьшился с `3.87 ГБ` до `2.19 ГБ`, архив `.7z` — `976.05 МБ`.
+
+</details>
+
+<details>
+<summary>Expand Technical Details v4.0 (EN)</summary>
+
+### `v4.0` Driver Architecture
+- **Driver stack:** official **Adrenalin `26.11.2`** (`32.0.21045.29003`, `u0206089.inf`, `u0206089.cat`) — matched KMD, UMD (DX12 SM 6.8, Vulkan 1.4, OpenGL 4.6, OpenCL), Adrenalin, and native `atiadlxx.dll` without unsigned `OD8_Bridge`.
+- **Code 43 (`VerifyAmdGcf`) fix without patching `.sys`:** `amdkmdag.sys` stays 100% unmodified Microsoft WHQL signed (`Status = Valid`). Post-install, `B026794\amdgcf.dat` in DriverStore is updated with `(0x7360, 0xC7)` and a recalculated 64-bit `MetroHash64` (big-endian, `seed = 0`, over `body || ReleaseVersion_ASCII`).
+- **Side-by-side service isolation (Dual-AMD):** `26.11.2` runs under `amduw23g-206089-9b4af6e9`, avoiding conflicts with `amdkmdag` (`R7/R9 22.6.1`), `amdwddmg` (`22.10.3`), `amduw23g` (`Vega/Polaris`), or RDNA 3/4 branches.
+  - AM5 Raphael (`DEV_164E`) and Granite Ridge (`DEV_13C0`) are natively included in `u0206089.inf`.
+  - Other secondary AMD GPUs (`AM4 Vega`, `RX Vega`, `RX 400/500 Polaris`, `R7/R9/HD 7000`, `AM5 8000G`, `RX 7000/9000`) automatically fetch a signed `.cab` from Microsoft Update Catalog and bind strictly by Hardware ID via SetupAPI (`DiInstallDevice`).
+  - `Clean Install` preserves the secondary GPU's active `oemXX.inf` unless reinstalling GPU2 is selected.
+- **Registry & stability:**
+  - `KMD_EnableDceVmSupport = 1` (Mini-DP white screen fix; skipped on AM5 iGPU in headless setups).
+  - `KMD_BackingStoreMgrEnabled = 0` (`26.11.2` Navi 12 compatibility).
+  - `TdrDelay = 10`, `TdrDdiDelay = 10` under `HKLM\SYSTEM\CurrentControlSet\Control\GraphicsDrivers`.
+  - Adapter name **`AMD Radeon BC-160`** is applied via SetupAPI (`FriendlyName`) without editing INF files.
+- **Mini-DP Audio:** UEFI unlocker exposes hidden `PCI\VEN_1002&DEV_AB38` with `Secure Boot ON`.
+- **FSR 4.1.2 INT8:** `BC160_FSR4_Tray.exe` switches `4L` (Lite) / `4F` (Full) / `AC` (Stock). `AC` mode restores the original signed `26.11.2` `B026794\amdxcffx64.dll` for anti-cheat compatibility (EAC, BattlEye, Vanguard, VAC).
+- **Package size:** dropped legacy `24.5.1` / `22.10.3` kernels and duplicate UMD — unpacked size reduced from `3.87 GB` to `2.19 GB` (`976.05 MB` `.7z`).
 
 </details>
 
