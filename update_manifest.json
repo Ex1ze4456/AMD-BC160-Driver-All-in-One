@@ -1,21 +1,21 @@
 {
-    "latest_version":  "4.0.0",
-    "update_type":  "full",
+    "latest_version":  "4.0.1",
+    "update_type":  "hotfix",
     "base_version":  "4.0",
     "umd_version":  "26.11.2",
     "kmd_versions":  "Native WHQL 26.11.2 (32.0.21045.29003)",
     "release_url":  "https://github.com/Ex1ze4456/AMD-BC160-Driver-and-UMD-Swapper/releases/tag/v4.0",
-    "changelog_ru":  "• Нативный WHQL-драйвер 26.11.2 (32.0.21045.29003, amduw23g-206089-9b4af6e9) — единые KMD, UMD, Adrenalin и нативный ADL/Tuning без OD8_Bridge\\n• amdkmdag.sys остаётся нетронутым с подписью Microsoft WHQL (DEV_7360 добавляется в amdgcf.dat с пересчётом MetroHash64)\\n• Автодокачка и параллельная установка подписанного WHQL-драйвера из Microsoft Update Catalog для второй карты/встройки AMD (AM4 Vega, RX Vega, Polaris, R7/R9, AM5 8000G, RX 7000/9000); AM5 7000/9000 нативно в 26.11.2\\n• Встроен пропатченный MorePowerTool_BC160.exe (автоустановка и ярлыки через установщик)\\n• Stock-режим FSR 4 восстанавливает оригинальный подписанный amdxcffx64.dll от 26.11.2\\n• Требует полной загрузки архива v4.0 (замена ядра 24.5.1 на нативное 26.11.2)",
-    "changelog_en":  "• Native WHQL 26.11.2 (32.0.21045.29003, amduw23g-206089-9b4af6e9) — unified KMD, UMD, Adrenalin, and native ADL/Tuning without OD8_Bridge\\n• amdkmdag.sys stays untouched Microsoft WHQL signed (DEV_7360 added post-install to amdgcf.dat with MetroHash64)\\n• Automatic Microsoft Update Catalog WHQL download \u0026 side-by-side install for secondary AMD GPUs (AM4 Vega, RX Vega, Polaris, R7/R9, AM5 8000G, RX 7000/9000); AM5 7000/9000 native in 26.11.2\\n• Bundled patched MorePowerTool_BC160.exe with installer toggle and shortcuts\\n• FSR 4 Stock mode restores original signed 26.11.2 amdxcffx64.dll\\n• Full archive update required (replaces 24.5.1 KMD with native 26.11.2)",
+    "changelog_ru":  "• Хотфикс v4.0.1: исправлена работа нативного FSR 4.1.2 без перезагрузки на драйвере 26.11.2 (подмена amdxc64/amdxcffx64 напрямую в DriverStore, без смены кэшированного пути в реестре)\\n• Исправлено отображение реального статуса FSR 4 в BC160_FSR4_Tray и BC160_Updater\\n• Для уже установленного v4.0 скачивается только патч (~140 КБ); для перехода с v3.x — полный архив v4.0",
+    "changelog_en":  "• Hotfix v4.0.1: fixed zero-reboot native FSR 4.1.2 activation on 26.11.2 (in-place DriverStore amdxc64/amdxcffx64 swap instead of changing cached registry path)\\n• Fixed real FSR 4 status detection in BC160_FSR4_Tray and BC160_Updater\\n• Existing v4.0 users download only the ~140 KB hotfix; v3.x users download the full v4.0 package",
     "delta":  {
-                  "min_from_version":  "",
+                  "min_from_version":  "4.0",
                   "requires_offline":  false,
-                  "fsr4_url":  "",
-                  "fsr4_sha256":  "",
-                  "fsr4_size":  0,
-                  "clean_url":  "",
-                  "clean_sha256":  "",
-                  "clean_size":  0
+                  "fsr4_url":  "https://github.com/Ex1ze4456/AMD-BC160-Driver-and-UMD-Swapper/releases/download/v4.0/BC160-v4.0.1-Hotfix-Patch.zip",
+                  "fsr4_sha256":  "9D492CED9A0F7225F7EE6E5A640881B2AF4F755A06D2DC8F6679D9BB8A3E4223",
+                  "fsr4_size":  229469,
+                  "clean_url":  "https://github.com/Ex1ze4456/AMD-BC160-Driver-and-UMD-Swapper/releases/download/v4.0/BC160-v4.0.1-Hotfix-Patch.zip",
+                  "clean_sha256":  "9D492CED9A0F7225F7EE6E5A640881B2AF4F755A06D2DC8F6679D9BB8A3E4223",
+                  "clean_size":  229469
               },
     "full":  {
                  "requires_offline":  true,
