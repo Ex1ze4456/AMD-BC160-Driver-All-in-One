@@ -809,9 +809,14 @@ namespace BC160Updater
             }
             catch { }
 
-            // FSR 4 mode check
-            string xc = Path.Combine(UmdDir, "amdxc64.dll");
-            string ffx = Path.Combine(UmdDir, "amdxcffx64.dll");
+            // FSR 4 mode check (on Native 26.11.2, D3D12 loads amdxc64/amdxcffx64 directly from DriverStore)
+            bool isNative26 = st.DriverVer.StartsWith("32.0.21045.");
+            string xc  = (isNative26 && !string.IsNullOrEmpty(st.DriverStoreDir) && File.Exists(Path.Combine(st.DriverStoreDir, "amdxc64.dll")))
+                ? Path.Combine(st.DriverStoreDir, "amdxc64.dll")
+                : Path.Combine(UmdDir, "amdxc64.dll");
+            string ffx = (isNative26 && !string.IsNullOrEmpty(st.DriverStoreDir) && File.Exists(Path.Combine(st.DriverStoreDir, "amdxcffx64.dll")))
+                ? Path.Combine(st.DriverStoreDir, "amdxcffx64.dll")
+                : Path.Combine(UmdDir, "amdxcffx64.dll");
             st.HasFsr4Assets = Directory.Exists(Fsr4AssetsDir) || File.Exists(Path.Combine(CustomRoot, "BC160_FSR4_Tray.exe"));
             if (File.Exists(xc))
             {
@@ -823,7 +828,7 @@ namespace BC160Updater
                 }
                 else { st.Fsr4Mode = "Stock AMD (Античит OK)"; st.Fsr4ShortMode = "stock"; }
             }
-            else if (st.DriverVer.StartsWith("32.0.21045."))
+            else if (isNative26)
             {
                 st.Fsr4Mode = "Stock AMD (Античит OK)"; st.Fsr4ShortMode = "stock";
             }
