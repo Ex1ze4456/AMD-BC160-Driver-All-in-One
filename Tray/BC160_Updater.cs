@@ -761,7 +761,12 @@ namespace BC160Updater
                             object dw     = k.GetValue("DisableWorkstation");
                             st.DisableWs  = dw is int ? (int)dw : -1;
                             var umdArr    = k.GetValue("UserModeDriverName") as string[];
-                            if (umdArr != null && umdArr.Length >= 4 && umdArr[3].IndexOf("26.11.2", StringComparison.OrdinalIgnoreCase) >= 0)
+                            if (st.DriverVer.StartsWith("32.0.21045.", StringComparison.OrdinalIgnoreCase))
+                            {
+                                st.UmdVersion = "26.11.2 (Native)";
+                                st.Umd26112Active = true;
+                            }
+                            else if (umdArr != null && umdArr.Length >= 4 && umdArr[3].IndexOf("26.11.2", StringComparison.OrdinalIgnoreCase) >= 0)
                             {
                                 st.UmdVersion = "26.11.2";
                                 st.Umd26112Active = true;
@@ -779,14 +784,16 @@ namespace BC160Updater
                 catch { }
             }
 
-            if (st.DriverVer.StartsWith("31.0.24033.")) st.KernelLabel = "WHQL 24.5.1 (WDDM 3.1)";
+            if (st.DriverVer.StartsWith("32.0.21045.")) st.KernelLabel = "WHQL 26.11.2 (Native WDDM 3.2)";
+            else if (st.DriverVer.StartsWith("31.0.24033.")) st.KernelLabel = "WHQL 24.5.1 (WDDM 3.1)";
             else if (st.DriverVer.StartsWith("31.0.12029.")) st.KernelLabel = "WHQL 22.10.3 (WDDM 3.1)";
             else if (st.DriverVer.StartsWith("30.0.21020.")) st.KernelLabel = "WHQL 22.Q2 (WDDM 3.0)";
             else if (st.DriverVer.StartsWith("32.0.13031.")) st.KernelLabel = "WHQL 25.3.1 (WDDM 3.2)";
             else st.KernelLabel = st.DriverVer;
 
             // Active DriverStore folder
-            string svcName = (st.DriverVer.StartsWith("31.0.24033.") || st.DriverVer.StartsWith("32.0.13031.")) ? "amduw23g" : "amdwddmg";
+            string svcName = st.DriverVer.StartsWith("32.0.21045.") ? "amduw23g-206089-9b4af6e9"
+                : ((st.DriverVer.StartsWith("31.0.24033.") || st.DriverVer.StartsWith("32.0.13031.")) ? "amduw23g" : "amdwddmg");
             try
             {
                 using (var sv = Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Services\" + svcName, false))
@@ -816,11 +823,15 @@ namespace BC160Updater
                 }
                 else { st.Fsr4Mode = "Stock AMD (Античит OK)"; st.Fsr4ShortMode = "stock"; }
             }
+            else if (st.DriverVer.StartsWith("32.0.21045."))
+            {
+                st.Fsr4Mode = "Stock AMD (Античит OK)"; st.Fsr4ShortMode = "stock";
+            }
 
             st.HasOd8Bridge = File.Exists(Path.Combine(CNextDir, "atiadlxx.dll")) || File.Exists(Path.Combine(CNextDir, "atiadlxx_od8.dll"));
             if (!st.HybridModeActive)
             {
-                foreach (var svc in new[] { @"SYSTEM\CurrentControlSet\Services\amduw23g", @"SYSTEM\CurrentControlSet\Services\amdwddmg" })
+                foreach (var svc in new[] { @"SYSTEM\CurrentControlSet\Services\amduw23g-206089-9b4af6e9", @"SYSTEM\CurrentControlSet\Services\amduw23g", @"SYSTEM\CurrentControlSet\Services\amdwddmg" })
                 {
                     try
                     {
@@ -1080,6 +1091,7 @@ namespace BC160Updater
             {
                 RunHidden("reg.exe", "export \"HKLM\\" + ClassRegSub + "\\" + st.BcKeyIndex + "\" \"" + Path.Combine(regDir, "bc160_class.reg") + "\" /y", 10000);
             }
+            RunHidden("reg.exe", "export \"HKLM\\SYSTEM\\CurrentControlSet\\Services\\amduw23g-206089-9b4af6e9\" \"" + Path.Combine(regDir, "svc_amduw23g_26112.reg") + "\" /y", 10000);
             RunHidden("reg.exe", "export \"HKLM\\SYSTEM\\CurrentControlSet\\Services\\amduw23g\" \"" + Path.Combine(regDir, "svc_amduw23g.reg") + "\" /y", 10000);
             RunHidden("reg.exe", "export \"HKLM\\SYSTEM\\CurrentControlSet\\Services\\amdwddmg\" \"" + Path.Combine(regDir, "svc_amdwddmg.reg") + "\" /y", 10000);
             RunHidden("reg.exe", "export \"HKLM\\SOFTWARE\\AMD\\CN\" \"" + Path.Combine(regDir, "amd_cn.reg") + "\" /y", 10000);
@@ -1239,7 +1251,7 @@ namespace BC160Updater
 
             log("[4/5] Восстановление реестра BC-160 (SPPT, UMD, DCEVM, ReLive)...");
             string regDir = Path.Combine(meta.FolderPath, "Registry");
-            foreach (var rf in new[] { "bc160_class.reg", "svc_amduw23g.reg", "svc_amdwddmg.reg", "amd_cn.reg", "amd_dvr.reg" })
+            foreach (var rf in new[] { "bc160_class.reg", "svc_amduw23g_26112.reg", "svc_amduw23g.reg", "svc_amdwddmg.reg", "amd_cn.reg", "amd_dvr.reg" })
             {
                 string rp = Path.Combine(regDir, rf);
                 if (File.Exists(rp))
