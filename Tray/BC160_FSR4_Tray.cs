@@ -505,8 +505,11 @@ namespace BC160Fsr4Tray
                 try { using (var k = Registry.LocalMachine.OpenSubKey(bcKeyPath, false)) drvVer = (k != null ? (k.GetValue("DriverVersion") as string) : "") ?? ""; }
                 catch { }
             }
-            string[] svcOrder = (drvVer.StartsWith("31.0.24033.", StringComparison.OrdinalIgnoreCase) || drvVer.StartsWith("32.0.13031.", StringComparison.OrdinalIgnoreCase))
-                ? new[] { "amduw23g", "amdwddmg" } : new[] { "amdwddmg", "amduw23g" };
+            string[] svcOrder = drvVer.StartsWith("32.0.21045.", StringComparison.OrdinalIgnoreCase)
+                ? new[] { "amduw23g-206089-9b4af6e9", "amduw23g", "amdwddmg" }
+                : ((drvVer.StartsWith("31.0.24033.", StringComparison.OrdinalIgnoreCase) || drvVer.StartsWith("32.0.13031.", StringComparison.OrdinalIgnoreCase))
+                    ? new[] { "amduw23g", "amduw23g-206089-9b4af6e9", "amdwddmg" }
+                    : new[] { "amdwddmg", "amduw23g-206089-9b4af6e9", "amduw23g" });
 
             foreach (var sn in svcOrder)
             {
@@ -562,6 +565,20 @@ namespace BC160Fsr4Tray
         private static bool IsActiveXcPatched()
         {
             string xc = Path.Combine(UmdDir, "amdxc64.dll");
+            try
+            {
+                string kp = FindBc160KeyName();
+                if (!string.IsNullOrEmpty(kp))
+                {
+                    using (var k = Registry.LocalMachine.OpenSubKey(kp, false))
+                    {
+                        var cur = k != null ? (k.GetValue("UserModeDriverName") as string[]) : null;
+                        if (cur != null && cur.Length >= 4 && !string.IsNullOrEmpty(cur[3]) && File.Exists(cur[3]))
+                            xc = cur[3];
+                    }
+                }
+            }
+            catch { }
             if (!File.Exists(xc)) return false;
             if (CheckBytesAt(xc, 0x26B7E2, PatXcPatched)) return true;
             if (CheckBytesAt(xc, 0x26B7E2, PatXcStock)) return false;
@@ -618,14 +635,25 @@ namespace BC160Fsr4Tray
         private static string FindAsset(string fileName)
         {
             string exeDir = AppDomain.CurrentDomain.BaseDirectory;
-            string[] cands = { Path.Combine(AssetsDir, fileName), Path.Combine(BackupDir, fileName), Path.Combine(UmdDir, fileName), Path.Combine(exeDir, fileName), Path.Combine(exeDir, @"Data\UMD_26.11.2", fileName) };
-            foreach (var c in cands) if (File.Exists(c)) return c;
+            string dsFfx = GetDriverStoreFfxPath(FindBc160KeyName());
+            string dsDir = dsFfx != null ? Path.GetDirectoryName(dsFfx) : "";
+            string[] cands = {
+                Path.Combine(AssetsDir, fileName),
+                Path.Combine(BackupDir, fileName),
+                Path.Combine(UmdDir, fileName),
+                string.IsNullOrEmpty(dsDir) ? "" : Path.Combine(dsDir, fileName),
+                Path.Combine(exeDir, fileName),
+                Path.Combine(exeDir, @"Data\KMD_26.11.2\WT6A_INF\B026794", fileName),
+                Path.Combine(exeDir, @"Data\UMD_26.11.2", fileName)
+            };
+            foreach (var c in cands) if (!string.IsNullOrEmpty(c) && File.Exists(c)) return c;
             return null;
         }
 
         private static void EnsureAssetsReady(bool isRu, out string stockXc, out string fsr4Xc, out string stockFfx, out string liteFfx, out string fullFfx)
         {
             Directory.CreateDirectory(AssetsDir);
+            Directory.CreateDirectory(UmdDir);
             stockXc  = Path.Combine(AssetsDir, "amdxc64_stock.dll");
             fsr4Xc   = Path.Combine(AssetsDir, "amdxc64_fsr4.dll");
             stockFfx = Path.Combine(AssetsDir, "amdxcffx64_stock.dll");
@@ -634,7 +662,7 @@ namespace BC160Fsr4Tray
 
             if (!File.Exists(stockXc))
             {
-                string src = FindAsset("amdxc64.dll.orig") ?? Path.Combine(UmdDir, "amdxc64.dll");
+                string src = FindAsset("amdxc64.dll.orig") ?? FindAsset("amdxc64.dll") ?? Path.Combine(UmdDir, "amdxc64.dll");
                 if (File.Exists(src) && CheckBytesAt(src, 0x26B7E2, PatXcStock)) File.Copy(src, stockXc, true);
             }
             if (!File.Exists(stockXc))
@@ -651,7 +679,7 @@ namespace BC160Fsr4Tray
 
             if (!File.Exists(stockFfx))
             {
-                string src = FindAsset("amdxcffx64_amd.dll") ?? Path.Combine(UmdDir, "amdxcffx64.dll");
+                string src = FindAsset("amdxcffx64_amd.dll") ?? FindAsset("amdxcffx64.dll") ?? Path.Combine(UmdDir, "amdxcffx64.dll");
                 if (File.Exists(src) && CheckBytesAt(src, 0x111F14, PatFfxLiteStock) && CheckBytesAt(src, 0x112949, PatFfxFullStock))
                     File.Copy(src, stockFfx, true);
             }
@@ -692,27 +720,51 @@ namespace BC160Fsr4Tray
 
             using (var k = Registry.LocalMachine.OpenSubKey(keyPath, true))
             {
+                string drvVer = (k.GetValue("DriverVersion") as string) ?? "";
+                bool isNative26 = drvVer.StartsWith("32.0.21045.", StringComparison.OrdinalIgnoreCase);
                 var cur = k.GetValue("UserModeDriverName") as string[];
-                if (cur != null && cur.Length >= 4 && !string.Equals(cur[3], activeXc, StringComparison.OrdinalIgnoreCase))
-                {
-                    cur[3] = activeXc;
-                    k.SetValue("UserModeDriverName", cur, RegistryValueKind.MultiString);
-                }
 
                 if (mode == FsrMode.Stock)
                 {
-                    SafeReplace(stockXc, activeXc);
-                    SafeReplace(stockFfx, activeFfx);
-                    if (dsFfx != null && Directory.Exists(dsDir))
+                    if (isNative26 && dsDir != null && File.Exists(Path.Combine(dsDir, "amdxc64.dll")))
                     {
-                        string origDs = Path.Combine(BackupDir, "amdxcffx64.driverstore.orig");
-                        GrantAccess(dsDir);
-                        if (File.Exists(origDs)) { GrantAccess(dsFfx); SafeReplace(origDs, dsFfx); }
-                        else if (File.Exists(dsFfx)) { GrantAccess(dsFfx); try { File.Delete(dsFfx); } catch { } }
+                        if (cur != null && cur.Length >= 4)
+                        {
+                            cur[3] = Path.Combine(dsDir, "amdxc64.dll");
+                            k.SetValue("UserModeDriverName", cur, RegistryValueKind.MultiString);
+                        }
+                        if (dsFfx != null && Directory.Exists(dsDir))
+                        {
+                            GrantAccess(dsDir);
+                            if (File.Exists(dsFfx)) GrantAccess(dsFfx);
+                            SafeReplace(stockFfx, dsFfx);
+                        }
+                    }
+                    else
+                    {
+                        if (cur != null && cur.Length >= 4 && !string.Equals(cur[3], activeXc, StringComparison.OrdinalIgnoreCase))
+                        {
+                            cur[3] = activeXc;
+                            k.SetValue("UserModeDriverName", cur, RegistryValueKind.MultiString);
+                        }
+                        SafeReplace(stockXc, activeXc);
+                        SafeReplace(stockFfx, activeFfx);
+                        if (dsFfx != null && Directory.Exists(dsDir))
+                        {
+                            string origDs = Path.Combine(BackupDir, "amdxcffx64.driverstore.orig");
+                            GrantAccess(dsDir);
+                            if (File.Exists(origDs)) { GrantAccess(dsFfx); SafeReplace(origDs, dsFfx); }
+                            else if (File.Exists(dsFfx)) { GrantAccess(dsFfx); try { File.Delete(dsFfx); } catch { } }
+                        }
                     }
                 }
                 else
                 {
+                    if (cur != null && cur.Length >= 4 && !string.Equals(cur[3], activeXc, StringComparison.OrdinalIgnoreCase))
+                    {
+                        cur[3] = activeXc;
+                        k.SetValue("UserModeDriverName", cur, RegistryValueKind.MultiString);
+                    }
                     string chosenFfx = (mode == FsrMode.Full412) ? fullFfx : liteFfx;
                     SafeReplace(chosenFfx, activeFfx);
                     if (dsFfx != null && Directory.Exists(dsDir))
