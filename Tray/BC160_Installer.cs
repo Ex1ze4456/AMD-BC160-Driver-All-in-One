@@ -251,7 +251,7 @@ namespace BC160Installer
         public bool   HybridModeActive;
         public bool   BootWakeActive;
         public string Fsr4ActiveMode  = "none"; // lite, full, stock, none
-        public string RecommendedKmd  = "24.5.1";
+        public string RecommendedKmd  = "26.11.2";
         public bool   RecommendIgpu;
         public string TopologySummary = "BC-160 Mini-DP";
     }
@@ -259,9 +259,10 @@ namespace BC160Installer
     internal static class HwProbe
     {
         private const string ClassRegSub = @"SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}";
-        private static readonly HashSet<string> Am5Ids     = new HashSet<string>(new[] { "164E","15BF","15C8","1900","1901","13C0","150E","1114","1681","1506" });
-        private static readonly HashSet<string> Am4VegaIds = new HashSet<string>(new[] { "15D8","15DD","15E7","1636","1638","164C","694C","694E","694F","164D" });
-        private static readonly HashSet<string> PolarisIds = new HashSet<string>(new[] { "67DF","67FF","699F","6FDF","67EF" });
+        private static readonly HashSet<string> Native26Am5Ids = new HashSet<string>(new[] { "164E","13C0" });
+        private static readonly HashSet<string> Am5Rdna3Ids    = new HashSet<string>(new[] { "15BF","15C8","1900","1901","150E","1114","1681","1506" });
+        private static readonly HashSet<string> Am4VegaIds     = new HashSet<string>(new[] { "15D8","15DD","15E7","1636","1638","164C","694C","694E","694F","164D" });
+        private static readonly HashSet<string> PolarisIds     = new HashSet<string>(new[] { "67DF","67FF","699F","6FDF","67EF" });
 
         public static bool IsAdministrator()
         {
@@ -300,9 +301,11 @@ namespace BC160Installer
                         }
                         else if (ven == "1002")
                         {
-                            if (Am5Ids.Contains(dev)) { s.SecondAmdKind = "AM5"; s.SecondAmdDev = dev; }
+                            if (Native26Am5Ids.Contains(dev)) { s.SecondAmdKind = "AM5"; s.SecondAmdDev = dev; }
+                            else if (Am5Rdna3Ids.Contains(dev) && s.SecondAmdKind == "None") { s.SecondAmdKind = "AM5_RDNA3"; s.SecondAmdDev = dev; }
                             else if (Am4VegaIds.Contains(dev) && s.SecondAmdKind == "None") { s.SecondAmdKind = "AM4_VEGA"; s.SecondAmdDev = dev; }
                             else if (PolarisIds.Contains(dev) && s.SecondAmdKind == "None") { s.SecondAmdKind = "POLARIS"; s.SecondAmdDev = dev; }
+                            else if (s.SecondAmdKind == "None") { s.SecondAmdKind = "LEGACY_AMD"; s.SecondAmdDev = dev; }
                         }
                         else if (ven == "8086" || ven == "10DE")
                         {
@@ -351,7 +354,8 @@ namespace BC160Installer
                             }
                             else if (!wmiOk && ven == "1002")
                             {
-                                if (Am5Ids.Contains(dev)) { s.SecondAmdKind = "AM5"; s.SecondAmdDev = dev; }
+                                if (Native26Am5Ids.Contains(dev)) { s.SecondAmdKind = "AM5"; s.SecondAmdDev = dev; }
+                                else if (Am5Rdna3Ids.Contains(dev) && s.SecondAmdKind == "None") { s.SecondAmdKind = "AM5_RDNA3"; s.SecondAmdDev = dev; }
                                 else if (Am4VegaIds.Contains(dev) && s.SecondAmdKind == "None") { s.SecondAmdKind = "AM4_VEGA"; s.SecondAmdDev = dev; }
                                 else if (PolarisIds.Contains(dev) && s.SecondAmdKind == "None") { s.SecondAmdKind = "POLARIS"; s.SecondAmdDev = dev; }
                             }
@@ -387,6 +391,8 @@ namespace BC160Installer
                         if (k != null)
                         {
                             s.ActiveDriverVer = (k.GetValue("DriverVersion") as string) ?? "Не установлен";
+                            if (s.ActiveDriverVer.StartsWith("32.0.21045.", StringComparison.OrdinalIgnoreCase))
+                                s.Umd26112Active = true;
                             var umd = k.GetValue("UserModeDriverName") as string[];
                             if (umd != null)
                             {
@@ -404,7 +410,7 @@ namespace BC160Installer
 
             if (!s.HybridModeActive)
             {
-                foreach (var svc in new[] { @"SYSTEM\CurrentControlSet\Services\amduw23g", @"SYSTEM\CurrentControlSet\Services\amdwddmg" })
+                foreach (var svc in new[] { @"SYSTEM\CurrentControlSet\Services\amduw23g-206089-9b4af6e9", @"SYSTEM\CurrentControlSet\Services\amduw23g", @"SYSTEM\CurrentControlSet\Services\amdwddmg" })
                 {
                     try
                     {
@@ -438,34 +444,40 @@ namespace BC160Installer
             }
             catch { }
 
-            // Routing recommendation
+            // Routing recommendation (always Native WHQL 26.11.2 for BC-160; non-native 2nd AMD via MS Catalog)
+            s.RecommendedKmd = "26.11.2";
             if (s.SecondAmdKind == "AM4_VEGA")
             {
-                s.RecommendedKmd  = "22.10.3";
                 s.RecommendIgpu   = true;
                 s.TopologySummary = "AM4 Vega (" + s.SecondAmdDev + ") + BC-160";
             }
             else if (s.SecondAmdKind == "POLARIS")
             {
-                s.RecommendedKmd  = "22.10.3";
                 s.RecommendIgpu   = true;
-                s.TopologySummary = "RX 500 (" + s.SecondAmdDev + ") + BC-160";
+                s.TopologySummary = "RX 400/500 (" + s.SecondAmdDev + ") + BC-160";
+            }
+            else if (s.SecondAmdKind == "AM5_RDNA3")
+            {
+                s.RecommendIgpu   = true;
+                s.TopologySummary = "AM5 8000G (" + s.SecondAmdDev + ") + BC-160";
+            }
+            else if (s.SecondAmdKind == "LEGACY_AMD")
+            {
+                s.RecommendIgpu   = true;
+                s.TopologySummary = "AMD GPU (" + s.SecondAmdDev + ") + BC-160";
             }
             else if (s.SecondAmdKind == "AM5")
             {
-                s.RecommendedKmd  = "24.5.1";
                 s.RecommendIgpu   = true;
                 s.TopologySummary = "AM5 iGPU (" + s.SecondAmdDev + ") + BC-160";
             }
             else if (s.HasIntelOrNv)
             {
-                s.RecommendedKmd  = "24.5.1";
                 s.RecommendIgpu   = false;
                 s.TopologySummary = "Intel / NVIDIA + BC-160";
             }
             else
             {
-                s.RecommendedKmd  = "24.5.1";
                 s.RecommendIgpu   = false;
                 s.TopologySummary = "BC-160 Mini-DP";
             }
@@ -495,7 +507,27 @@ namespace BC160Installer
         {
             string ffx = @"C:\AMD_UMD_Custom\26.11.2\amdxcffx64.dll";
             string xc  = @"C:\AMD_UMD_Custom\26.11.2\amdxc64.dll";
-            if (!File.Exists(xc)) return "none";
+            if (!File.Exists(xc))
+            {
+                try
+                {
+                    using (var cls = Registry.LocalMachine.OpenSubKey(ClassRegSub, false))
+                    {
+                        if (cls != null)
+                            foreach (var sub in cls.GetSubKeyNames())
+                            {
+                                using (var k = cls.OpenSubKey(sub, false))
+                                {
+                                    if (k == null) continue;
+                                    string dv = (k.GetValue("DriverVersion") as string) ?? "";
+                                    if (dv.StartsWith("32.0.21045.", StringComparison.OrdinalIgnoreCase)) return "stock";
+                                }
+                            }
+                    }
+                }
+                catch { }
+                return "none";
+            }
             byte[] litePat = { 0x32,0xC9,0x81,0xFA,0x8F,0x00,0x00,0x00,0x75,0xE0,0xFF,0xC8,0x83,0xF8,0x7E,0x77,0xD9 };
             byte[] fullPat = { 0x81,0x7C,0x24,0x34,0x8F,0x00,0x00,0x00,0x75,0x10,0x8B,0x4C,0x24,0x30,0x83,0xC1,0xD8,0x83,0xF9,0x27,0x90,0x90 };
             if (MatchBytesAt(ffx, 0x111F14, litePat)) return "lite";
@@ -556,7 +588,7 @@ namespace BC160Installer
             try { using (var k = Registry.CurrentUser.CreateSubKey(@"Software\BC160_FSR4_Tray")) if (k != null) k.SetValue("UiLang", lang, RegistryValueKind.String); } catch { }
             if (_lblLangRu != null) _lblLangRu.ForeColor = IsRu ? Theme.AmdRed : Theme.TextSecondary;
             if (_lblLangEn != null) _lblLangEn.ForeColor = !IsRu ? Theme.AmdRed : Theme.TextSecondary;
-            Text = T("AMD BC-160 — Установщик драйвера WHQL v3.1.3", "AMD BC-160 — WHQL Driver Installer v3.1.3");
+            Text = T("AMD BC-160 — Установщик драйвера WHQL v4.0", "AMD BC-160 — WHQL Driver Installer v4.0");
             foreach (var a in _i18n) a();
             UpdateNetWarnText();
             PopulateHwCard();
@@ -586,7 +618,7 @@ namespace BC160Installer
         private Label _lblFsrHeader, _lblToolsStatus;
 
         // Selected options
-        private string _selKmd  = "24.5.1";
+        private string _selKmd  = "26.11.2";
         private string _selSppt = "safe";
         private string _selFsr4 = "lite";
 
@@ -605,7 +637,7 @@ namespace BC160Installer
             BackColor       = Theme.BgWindow;
             ForeColor       = Theme.TextPrimary;
             Font            = Theme.FontBody;
-            Text            = T("AMD BC-160 — Установщик драйвера WHQL v3.1.3", "AMD BC-160 — WHQL Driver Installer v3.1.3");
+            Text            = T("AMD BC-160 — Установщик драйвера WHQL v4.0", "AMD BC-160 — WHQL Driver Installer v4.0");
             DoubleBuffered  = true;
 
             BuildHeader();
@@ -650,7 +682,7 @@ namespace BC160Installer
 
             var lblBrand = new Label
             {
-                Text = "BC-160 INSTALLER  |  v3.1.3",
+                Text = "BC-160 INSTALLER  |  v4.0",
                 Font = Theme.FontBrand, ForeColor = Theme.TextPrimary, AutoSize = true, Location = new Point(62, 15), BackColor = Color.Transparent
             };
             lblBrand.MouseDown += (s, e) => { if (e.Button == MouseButtons.Left) { ReleaseCapture(); SendMessage(Handle, WM_NCLBUTTONDOWN, HT_CAPTION, 0); } };
@@ -740,12 +772,13 @@ namespace BC160Installer
             var cardOpt = new SharpPanel { Location = new Point(344, 16), Size = new Size(594, 376) };
             cardOpt.Controls.Add(L(new Label { Font = Theme.FontSection, ForeColor = Theme.TextSecondary, Location = new Point(18, 12), AutoSize = true }, "ПАРАМЕТРЫ УСТАНОВКИ", "INSTALLATION OPTIONS"));
 
-            // Kernel selector
-            cardOpt.Controls.Add(L(new Label { Font = Theme.FontSmall, ForeColor = Theme.TextSecondary, Location = new Point(18, 38), AutoSize = true }, "Ядро Microsoft WHQL:", "Microsoft WHQL Kernel:"));
-            _btnKmd2451 = new FlatButton { Text = "WHQL 24.5.1 (Mini-DP / AM5 / Intel / NV)", Location = new Point(18, 58), Size = new Size(276, 34), IsSelected = (_selKmd == "24.5.1") };
-            _btnKmd22103 = new FlatButton { Text = "WHQL 22.10.3 (AM4 Vega / RX 500)", Location = new Point(302, 58), Size = new Size(274, 34), IsSelected = (_selKmd == "22.10.3") };
-            _btnKmd2451.Click  += (s, e) => { _selKmd = "24.5.1";  _btnKmd2451.IsSelected = true;  _btnKmd22103.IsSelected = false; _btnKmd2451.Invalidate(); _btnKmd22103.Invalidate(); };
-            _btnKmd22103.Click += (s, e) => { _selKmd = "22.10.3"; _btnKmd2451.IsSelected = false; _btnKmd22103.IsSelected = true;  _btnKmd2451.Invalidate(); _btnKmd22103.Invalidate(); };
+            // Kernel display (single Native WHQL 26.11.2 + parallel MS Catalog for any 2nd AMD GPU)
+            cardOpt.Controls.Add(L(new Label { Font = Theme.FontSmall, ForeColor = Theme.TextSecondary, Location = new Point(18, 38), AutoSize = true }, "Ядро Microsoft WHQL (для BC-160):", "Microsoft WHQL Kernel (for BC-160):"));
+            _btnKmd2451 = L(new FlatButton { Location = new Point(18, 58), Size = new Size(558, 34), IsSelected = true },
+                "WHQL 26.11.2 Native (32.0.21045.29003 — Mini-DP / AM5 / Intel / NV + MS Catalog GPU2)",
+                "WHQL 26.11.2 Native (32.0.21045.29003 — Mini-DP / AM5 / Intel / NV + MS Catalog GPU2)");
+            _btnKmd22103 = new FlatButton { Visible = false, Location = new Point(0, 0), Size = new Size(1, 1) };
+            _btnKmd2451.Click += (s, e) => { _selKmd = "26.11.2"; _btnKmd2451.IsSelected = true; _btnKmd2451.Invalidate(); };
 
             // SPPT selector
             cardOpt.Controls.Add(L(new Label { Font = Theme.FontSmall, ForeColor = Theme.TextSecondary, Location = new Point(18, 102), AutoSize = true }, "Профиль частот / SPPT (Tuning):", "Clock & Voltage Profile / SPPT (Tuning):"));
@@ -765,9 +798,9 @@ namespace BC160Installer
             // Toggles (function FIRST, technical name AFTER — 5 crisp rows at 28px step)
             int ty = 162;
             _togCleanInstall = AddOptToggle(cardOpt, "Удалить старые дрова AMD и кэш перед установкой (Clean Install)", "Wipe old AMD display drivers & shader cache first (Clean Install)", ty, true);
-            _togIgpu         = AddOptToggle(cardOpt, "Драйвер на встройку / вторую видеокарту AMD (WHQL iGPU / RX 500)", "Install WHQL driver on AMD iGPU / secondary AMD GPU (Vega / RX 500)", ty + 28, _hw.RecommendIgpu);
-            _togUmd          = AddOptToggle(cardOpt, "Новые DX12 SM 6.8 / Vulkan 1.4 / OpenGL 4.6 (Стек UMD 26.11.2)", "Modern DX12 SM 6.8 / Vulkan 1.4 / OpenGL 4.6 (UMD 26.11.2 Stack)", ty + 56, true);
-            _togOd8          = AddOptToggle(cardOpt, "Ползунки разгона, вольтажа и кулера в Adrenalin (OD8 Bridge)", "Unlock overclock, voltage & fan sliders in Adrenalin (OD8 Bridge)", ty + 84, true);
+            _togIgpu         = AddOptToggle(cardOpt, "Драйвер на 2-ю AMD / встройку (AM5 встроен / Vega, RX 500, R7-R9 с MS Catalog)", "Install driver for 2nd AMD GPU / iGPU (AM5 built-in / Vega, RX 500, R7-R9 via MS Catalog)", ty + 28, _hw.RecommendIgpu);
+            _togUmd          = AddOptToggle(cardOpt, "Установить MorePowerTool (патченный под BC-160 — частоты / вольтаж / кулер)", "Install MorePowerTool (patched for BC-160 — clocks / voltage / fan curve)", ty + 56, true);
+            _togOd8          = AddOptToggle(cardOpt, "Разблокировка разгона, вольтажа и кулера в Adrenalin (Tuning / SPPT)", "Unlock overclock, voltage & fan sliders in Adrenalin (Tuning / SPPT)", ty + 84, true);
             _togAutoReboot   = AddOptToggle(cardOpt, "Автоперезагрузка ПК после установки (при белом экране — ждите)", "Auto-reboot PC after install (if screen turns white — just wait)", ty + 112, true);
 
             cardOpt.Controls.AddRange(new Control[] { _btnKmd2451, _btnKmd22103, _btnSpptSafe, _btnSpptOc, _btnSpptNone });
@@ -975,12 +1008,12 @@ namespace BC160Installer
                 "СОВЕТЫ ПО НАСТРОЙКЕ:\r\n\r\n" +
                 "• После смены UMD, Hybrid Mode или Windows MPO обязательно перезагрузите ПК.\r\n" +
                 "• Для систем с AM5 iGPU + слепой BC-160: в BIOS включите Above 4G Decoding = ON, CSM = OFF, ReBAR = OFF.\r\n" +
-                "• Для RX 400 / RX 500 Polaris в паре со слепой BC-160 используйте ядро WHQL 22.10.3 (выбирается автоматически).\r\n" +
+                "• Вторая AMD GPU (AM4 Vega, RX Vega, RX 400/500, R7/R9, AM5 8000G) ставится параллельно из Microsoft Update Catalog (нужен интернет).\r\n" +
                 "• Перед запуском онлайн-игр с античитами (PUBG / Fortnite / EAC / BattlEye) выберите Stock AMD (Античит).",
                 "CONFIGURATION TIPS:\r\n\r\n" +
                 "• Always reboot your PC after switching UMD, Hybrid Mode, or Windows MPO.\r\n" +
                 "• For AM5 iGPU + headless BC-160: set Above 4G Decoding = ON, CSM = OFF, ReBAR = OFF in BIOS.\r\n" +
-                "• For RX 400 / RX 500 Polaris with headless BC-160: use WHQL 22.10.3 (auto-selected).\r\n" +
+                "• Secondary AMD GPUs (AM4 Vega, RX Vega, RX 400/500, R7/R9, AM5 8000G) install side-by-side from Microsoft Update Catalog (internet required).\r\n" +
                 "• Before launching online anti-cheat games (PUBG / Fortnite / EAC / BattlEye), switch to Stock AMD (Anti-Cheat)."));
 
             _pageTools.Controls.AddRange(new Control[] { c1, c2, c3, _lblToolsStatus, c4 });
@@ -1071,7 +1104,8 @@ namespace BC160Installer
             var bCli = L(new FlatButton { Location = new Point(774, 12), Size = new Size(130, 34) }, "КОНСОЛЬ (.BAT)", "CONSOLE (.BAT)");
             bCli.Click += (s, e) =>
             {
-                string bat = Path.Combine(_hw.PackRoot, "Install_BC160_WHQL_v3.0.bat");
+                string bat = Path.Combine(_hw.PackRoot, "Install_BC160_WHQL_v4.0.bat");
+                if (!File.Exists(bat)) bat = Path.Combine(_hw.PackRoot, "Install_BC160_WHQL_v3.0.bat");
                 if (File.Exists(bat)) Process.Start(new ProcessStartInfo(bat, "--cli") { WorkingDirectory = _hw.PackRoot, UseShellExecute = true });
             };
             bar.Controls.AddRange(new Control[] { bVer, bDiag, bSend, bCli });
@@ -1119,7 +1153,8 @@ namespace BC160Installer
             sbArgs.Append(" -KernelChoice " + _selKmd);
             sbArgs.Append(" -InstallIgpuChoice " + (_togIgpu.Checked ? "yes" : "no"));
             sbArgs.Append(" -SpptChoice " + _selSppt);
-            sbArgs.Append(" -EnableUmdChoice " + (_togUmd.Checked ? "yes" : "no"));
+            sbArgs.Append(" -EnableUmdChoice yes");
+            sbArgs.Append(" -InstallMptChoice " + (_togUmd.Checked ? "yes" : "no"));
             sbArgs.Append(" -EnableOd8Choice " + (_togOd8.Checked ? "yes" : "no"));
             if (_hw.IsFsr4Edition) sbArgs.Append(" -Fsr4Choice " + _selFsr4);
             if (_togCleanInstall.Checked) sbArgs.Append(" -CleanInstall");
