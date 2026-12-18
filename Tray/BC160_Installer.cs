@@ -243,6 +243,8 @@ namespace BC160Installer
         public string SecondAmdKind   = "None"; // AM5, AM4_VEGA, POLARIS, None
         public string SecondAmdDev    = "";
         public bool   HasIntelOrNv;
+        public string LegacyNvidia    = "";
+        public bool   IsNative26;
         public bool   IsOnline;
         public bool   DpAudioUnlocked;
         public bool   MpoDisabled;
@@ -392,7 +394,10 @@ namespace BC160Installer
                         {
                             s.ActiveDriverVer = (k.GetValue("DriverVersion") as string) ?? "Не установлен";
                             if (s.ActiveDriverVer.StartsWith("32.0.21045.", StringComparison.OrdinalIgnoreCase))
+                            {
+                                s.IsNative26 = true;
                                 s.Umd26112Active = true;
+                            }
                             var umd = k.GetValue("UserModeDriverName") as string[];
                             if (umd != null)
                             {
@@ -421,9 +426,37 @@ namespace BC160Installer
                 }
             }
 
-            s.Od8BridgeActive = File.Exists(@"C:\Program Files\AMD\CNext\CNext\atiadlxx.dll");
+            s.Od8BridgeActive = s.IsNative26 || File.Exists(@"C:\Program Files\AMD\CNext\CNext\atiadlxx.dll");
             s.BootWakeActive  = File.Exists(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), @"System32\Tasks\BC160_AM5_BootWake"));
             s.Fsr4ActiveMode  = DetectFsr4Mode();
+            try
+            {
+                using (var cls = Registry.LocalMachine.OpenSubKey(ClassRegSub, false))
+                {
+                    if (cls != null)
+                        foreach (var sub in cls.GetSubKeyNames())
+                        {
+                            if (sub.Length != 4) continue;
+                            using (var k = cls.OpenSubKey(sub, false))
+                            {
+                                if (k == null) continue;
+                                string mid = (k.GetValue("MatchingDeviceId") as string) ?? "";
+                                string dv  = (k.GetValue("DriverVersion") as string) ?? "";
+                                if (mid.IndexOf("ven_10de", StringComparison.OrdinalIgnoreCase) >= 0 && dv.Length >= 6)
+                                {
+                                    string clean = dv.Replace(".", "");
+                                    int nvNum;
+                                    if (clean.Length >= 5 && int.TryParse(clean.Substring(clean.Length - 5, 5), out nvNum) && nvNum < 47000)
+                                    {
+                                        s.LegacyNvidia = ((k.GetValue("DriverDesc") as string) ?? "NVIDIA") + " (" + dv + ")";
+                                        break;
+                                    }
+                                }
+                            }
+                        }
+                }
+            }
+            catch { }
 
             try
             {
@@ -474,7 +507,9 @@ namespace BC160Installer
             else if (s.HasIntelOrNv)
             {
                 s.RecommendIgpu   = false;
-                s.TopologySummary = "Intel / NVIDIA + BC-160";
+                s.TopologySummary = string.IsNullOrEmpty(s.LegacyNvidia)
+                    ? "Intel / NVIDIA + BC-160"
+                    : ("! " + s.LegacyNvidia);
             }
             else
             {
@@ -507,32 +542,35 @@ namespace BC160Installer
         {
             string ffx = @"C:\AMD_UMD_Custom\26.11.2\amdxcffx64.dll";
             string xc  = @"C:\AMD_UMD_Custom\26.11.2\amdxc64.dll";
-            if (!File.Exists(xc))
+            bool isNative26 = false;
+            try
             {
-                try
+                using (var svc = Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Services\amduw23g-206089-9b4af6e9", false))
                 {
-                    using (var cls = Registry.LocalMachine.OpenSubKey(ClassRegSub, false))
+                    string img = svc != null ? (svc.GetValue("ImagePath") as string) : null;
+                    if (!string.IsNullOrEmpty(img))
                     {
-                        if (cls != null)
-                            foreach (var sub in cls.GetSubKeyNames())
-                            {
-                                using (var k = cls.OpenSubKey(sub, false))
-                                {
-                                    if (k == null) continue;
-                                    string dv = (k.GetValue("DriverVersion") as string) ?? "";
-                                    if (dv.StartsWith("32.0.21045.", StringComparison.OrdinalIgnoreCase)) return "stock";
-                                }
-                            }
+                        if (img.StartsWith(@"\SystemRoot\", StringComparison.OrdinalIgnoreCase))
+                            img = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), img.Substring(12));
+                        string dir = Path.GetDirectoryName(img);
+                        if (!string.IsNullOrEmpty(dir) && File.Exists(Path.Combine(dir, "amdxc64.dll")))
+                        {
+                            isNative26 = true;
+                            xc  = Path.Combine(dir, "amdxc64.dll");
+                            ffx = Path.Combine(dir, "amdxcffx64.dll");
+                        }
                     }
                 }
-                catch { }
-                return "none";
             }
-            byte[] litePat = { 0x32,0xC9,0x81,0xFA,0x8F,0x00,0x00,0x00,0x75,0xE0,0xFF,0xC8,0x83,0xF8,0x7E,0x77,0xD9 };
-            byte[] fullPat = { 0x81,0x7C,0x24,0x34,0x8F,0x00,0x00,0x00,0x75,0x10,0x8B,0x4C,0x24,0x30,0x83,0xC1,0xD8,0x83,0xF9,0x27,0x90,0x90 };
+            catch { }
+            if (!File.Exists(xc)) return isNative26 ? "stock" : "none";
+            byte[] xcPatched = { 0x8D,0x41,0xDC,0x83,0xF8,0x03,0xEB,0x0F };
+            byte[] litePat   = { 0x32,0xC9,0x81,0xFA,0x8F,0x00,0x00,0x00,0x75,0xE0,0xFF,0xC8,0x83,0xF8,0x7E,0x77,0xD9 };
+            byte[] fullPat   = { 0x81,0x7C,0x24,0x34,0x8F,0x00,0x00,0x00,0x75,0x10,0x8B,0x4C,0x24,0x30,0x83,0xC1,0xD8,0x83,0xF9,0x27,0x90,0x90 };
+            if (!MatchBytesAt(xc, 0x26B7E2, xcPatched)) return "stock";
             if (MatchBytesAt(ffx, 0x111F14, litePat)) return "lite";
             if (MatchBytesAt(ffx, 0x112949, fullPat)) return "full";
-            return "stock";
+            return "lite";
         }
     }
 
@@ -902,7 +940,7 @@ namespace BC160Installer
             string curVer = (_hw.ActiveDriverVer == "Не установлен") ? T("Не установлен", "Not installed") : _hw.ActiveDriverVer;
             AddKv(_kvHwPanel, T("Видеокарта", "GPU Adapter"), string.IsNullOrEmpty(_hw.BcKeyIndex) ? T("BC-160 (новая)", "BC-160 (new)") : ("BC-160 [" + _hw.BcKeyIndex + "]"), 0);
             AddKv(_kvHwPanel, T("Текущее ядро", "Active Kernel"), curVer, 1);
-            AddKv(_kvHwPanel, T("Схема вывода", "Display Path"), _hw.TopologySummary, 2);
+            AddKv(_kvHwPanel, T("Схема вывода", "Display Path"), _hw.TopologySummary, 2, string.IsNullOrEmpty(_hw.LegacyNvidia) ? (Color?)null : Theme.WarnAmber);
             AddKv(_kvHwPanel, T("Авто-ядро", "Auto Kernel"), "WHQL " + _hw.RecommendedKmd, 3, Theme.OkGreen);
             AddKv(_kvHwPanel, T("Звук Mini-DP", "Mini-DP Audio"), _hw.DpAudioUnlocked ? T("Разблокирован (AB38)", "Unlocked (AB38)") : T("Скрыт VBIOS", "Hidden by VBIOS"), 4, _hw.DpAudioUnlocked ? Theme.OkGreen : Theme.TextSecondary);
             AddKv(_kvHwPanel, "Windows MPO", _hw.MpoDisabled ? T("Отключён (AM5 OK)", "Disabled (AM5 OK)") : T("Сток Windows", "Stock Windows"), 5);
@@ -1044,8 +1082,20 @@ namespace BC160Installer
 
         private void SyncDynamicStates()
         {
-            SetToggleVisual(_dtUmd,      _stUmd,      _hw.Umd26112Active,   T("ВКЛ", "ON"), T("СТОК", "STOCK"));
-            SetToggleVisual(_dtOd8,      _stOd8,      _hw.Od8BridgeActive,  T("ВКЛ", "ON"), "EAC");
+            if (_hw.IsNative26)
+            {
+                SetToggleVisual(_dtUmd, _stUmd, true, T("ВСТРОЕН", "BUILT-IN"), T("СТОК", "STOCK"));
+                SetToggleVisual(_dtOd8, _stOd8, true, T("НАТИВ", "NATIVE"), "EAC");
+                if (_dtUmd != null) _dtUmd.Enabled = false;
+                if (_dtOd8 != null) _dtOd8.Enabled = false;
+            }
+            else
+            {
+                SetToggleVisual(_dtUmd, _stUmd, _hw.Umd26112Active,  T("ВКЛ", "ON"), T("СТОК", "STOCK"));
+                SetToggleVisual(_dtOd8, _stOd8, _hw.Od8BridgeActive, T("ВКЛ", "ON"), "EAC");
+                if (_dtUmd != null) _dtUmd.Enabled = !_isBusy;
+                if (_dtOd8 != null) _dtOd8.Enabled = !_isBusy;
+            }
             SetToggleVisual(_dtHybrid,   _stHybrid,   _hw.HybridModeActive, T("ВКЛ", "ON"), T("ВЫКЛ", "OFF"));
             SetToggleVisual(_dtMpo,      _stMpo,      _hw.MpoDisabled,      T("ВЫКЛ MPO", "MPO OFF"), T("СТОК", "STOCK"));
             SetToggleVisual(_dtBootWake, _stBootWake, _hw.BootWakeActive,   T("ВКЛ", "ON"), T("ВЫКЛ", "OFF"));
@@ -1078,7 +1128,9 @@ namespace BC160Installer
 
         private void SetToolsEnabled(bool enabled)
         {
-            foreach (var t in new[] { _dtUmd, _dtOd8, _dtHybrid, _dtMpo, _dtBootWake })
+            if (_dtUmd != null) _dtUmd.Enabled = enabled && !_hw.IsNative26;
+            if (_dtOd8 != null) _dtOd8.Enabled = enabled && !_hw.IsNative26;
+            foreach (var t in new[] { _dtHybrid, _dtMpo, _dtBootWake })
                 if (t != null) t.Enabled = enabled;
             foreach (var b in new[] { _btnToolFsrLite, _btnToolFsrFull, _btnToolFsrStock })
                 if (b != null) b.Enabled = enabled;
