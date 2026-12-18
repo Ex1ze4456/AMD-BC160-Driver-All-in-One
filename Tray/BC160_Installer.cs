@@ -639,7 +639,7 @@ namespace BC160Installer
             try { using (var k = Registry.CurrentUser.CreateSubKey(@"Software\BC160_FSR4_Tray")) if (k != null) k.SetValue("UiLang", lang, RegistryValueKind.String); } catch { }
             if (_lblLangRu != null) _lblLangRu.ForeColor = IsRu ? Theme.AmdRed : Theme.TextSecondary;
             if (_lblLangEn != null) _lblLangEn.ForeColor = !IsRu ? Theme.AmdRed : Theme.TextSecondary;
-            Text = T("AMD BC-160 — Установщик драйвера WHQL v4.0.6", "AMD BC-160 — WHQL Driver Installer v4.0.6");
+            Text = T("AMD BC-160 — Установщик драйвера WHQL v4.0.7", "AMD BC-160 — WHQL Driver Installer v4.0.7");
             foreach (var a in _i18n) a();
             LayoutHeaderTabs();
             UpdateNetWarnText();
@@ -707,7 +707,7 @@ namespace BC160Installer
             BackColor       = Theme.BgWindow;
             ForeColor       = Theme.TextPrimary;
             Font            = Theme.FontBody;
-            Text            = T("AMD BC-160 — Установщик драйвера WHQL v4.0.6", "AMD BC-160 — WHQL Driver Installer v4.0.6");
+            Text            = T("AMD BC-160 — Установщик драйвера WHQL v4.0.7", "AMD BC-160 — WHQL Driver Installer v4.0.7");
             DoubleBuffered  = true;
 
             BuildHeader();
@@ -785,7 +785,7 @@ namespace BC160Installer
 
             _lblBrand = new Label
             {
-                Text = "BC-160  |  v4.0.6",
+                Text = "BC-160  |  v4.0.7",
                 Font = Theme.FontBrand, ForeColor = Theme.TextPrimary, AutoSize = true, Location = new Point(62, 15), BackColor = Color.Transparent
             };
             _lblBrand.MouseDown += (s, e) => { if (e.Button == MouseButtons.Left) { ReleaseCapture(); SendMessage(Handle, WM_NCLBUTTONDOWN, HT_CAPTION, 0); } };
