@@ -21,6 +21,7 @@ using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using Microsoft.Win32;
+using BC160Readiness;
 
 namespace BC160Installer
 {
@@ -282,6 +283,7 @@ namespace BC160Installer
             s.IsFsr4Edition = Directory.Exists(Path.Combine(s.PackRoot, @"Data\FSR4_Lite")) || File.Exists(Path.Combine(s.PackRoot, "Toggle_FSR4.bat"));
 
             // 1) Query PRESENT GPUs via Win32_VideoController (never picks up ghost/removed GPUs)
+            var presentNvDevs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             bool wmiOk = false;
             try
             {
@@ -312,6 +314,14 @@ namespace BC160Installer
                         else if (ven == "8086" || ven == "10DE")
                         {
                             s.HasIntelOrNv = true;
+                            if (ven == "10DE")
+                            {
+                                presentNvDevs.Add(dev);
+                                string ndv = (mo["DriverVersion"] as string) ?? "";
+                                int nvNum = ReadinessChecker.ParseNvidiaShortVer(ndv);
+                                if (nvNum > 0 && nvNum < 47000)
+                                    s.LegacyNvidia = "NVIDIA DEV_" + dev + " (" + (nvNum / 100.0).ToString("0.00", CultureInfo.InvariantCulture) + ")";
+                            }
                         }
                     }
                 }
@@ -427,36 +437,39 @@ namespace BC160Installer
             }
 
             s.Od8BridgeActive = s.IsNative26 || File.Exists(@"C:\Program Files\AMD\CNext\CNext\atiadlxx.dll");
-            s.BootWakeActive  = File.Exists(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), @"System32\Tasks\BC160_AM5_BootWake"));
+            s.BootWakeActive  = File.Exists(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), @"System32\Tasks\BC160_AM5_BootWake"))
+                             || File.Exists(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), "BC160_AM5_BootWake.ps1"));
             s.Fsr4ActiveMode  = DetectFsr4Mode();
-            try
+            if (!wmiOk)
             {
-                using (var cls = Registry.LocalMachine.OpenSubKey(ClassRegSub, false))
+                try
                 {
-                    if (cls != null)
-                        foreach (var sub in cls.GetSubKeyNames())
-                        {
-                            if (sub.Length != 4) continue;
-                            using (var k = cls.OpenSubKey(sub, false))
+                    using (var cls = Registry.LocalMachine.OpenSubKey(ClassRegSub, false))
+                    {
+                        if (cls != null)
+                            foreach (var sub in cls.GetSubKeyNames())
                             {
-                                if (k == null) continue;
-                                string mid = (k.GetValue("MatchingDeviceId") as string) ?? "";
-                                string dv  = (k.GetValue("DriverVersion") as string) ?? "";
-                                if (mid.IndexOf("ven_10de", StringComparison.OrdinalIgnoreCase) >= 0 && dv.Length >= 6)
+                                if (sub.Length != 4) continue;
+                                using (var k = cls.OpenSubKey(sub, false))
                                 {
-                                    string clean = dv.Replace(".", "");
-                                    int nvNum;
-                                    if (clean.Length >= 5 && int.TryParse(clean.Substring(clean.Length - 5, 5), out nvNum) && nvNum < 47000)
+                                    if (k == null) continue;
+                                    string mid = (k.GetValue("MatchingDeviceId") as string) ?? "";
+                                    string dv  = (k.GetValue("DriverVersion") as string) ?? "";
+                                    if (mid.IndexOf("ven_10de", StringComparison.OrdinalIgnoreCase) >= 0 && dv.Length >= 6)
                                     {
-                                        s.LegacyNvidia = ((k.GetValue("DriverDesc") as string) ?? "NVIDIA") + " (" + dv + ")";
-                                        break;
+                                        int nvNum = ReadinessChecker.ParseNvidiaShortVer(dv);
+                                        if (nvNum > 0 && nvNum < 47000)
+                                        {
+                                            s.LegacyNvidia = ((k.GetValue("DriverDesc") as string) ?? "NVIDIA") + " (" + dv + ")";
+                                            break;
+                                        }
                                     }
                                 }
                             }
-                        }
+                    }
                 }
+                catch { }
             }
-            catch { }
 
             try
             {
@@ -594,8 +607,8 @@ namespace BC160Installer
         private Process _activeProc;
 
         private Panel _header, _tabUnderline;
-        private Label _tabInstall, _tabTools, _tabVerify, _lblLangRu, _lblLangEn;
-        private Panel _pageInstall, _pageTools, _pageVerify;
+        private Label _lblBrand, _tabInstall, _tabReady, _tabTools, _tabVerify, _lblLangRu, _lblLangEn;
+        private Panel _pageInstall, _pageReady, _pageTools, _pageVerify;
 
         private bool IsRu { get { return _lang == "ru"; } }
         private string T(string ru, string en) { return IsRu ? ru : en; }
@@ -626,11 +639,13 @@ namespace BC160Installer
             try { using (var k = Registry.CurrentUser.CreateSubKey(@"Software\BC160_FSR4_Tray")) if (k != null) k.SetValue("UiLang", lang, RegistryValueKind.String); } catch { }
             if (_lblLangRu != null) _lblLangRu.ForeColor = IsRu ? Theme.AmdRed : Theme.TextSecondary;
             if (_lblLangEn != null) _lblLangEn.ForeColor = !IsRu ? Theme.AmdRed : Theme.TextSecondary;
-            Text = T("AMD BC-160 — Установщик драйвера WHQL v4.0", "AMD BC-160 — WHQL Driver Installer v4.0");
+            Text = T("AMD BC-160 — Установщик драйвера WHQL v4.0.4", "AMD BC-160 — WHQL Driver Installer v4.0.4");
             foreach (var a in _i18n) a();
+            LayoutHeaderTabs();
             UpdateNetWarnText();
             PopulateHwCard();
             SyncDynamicStates();
+            RenderReadinessReport();
             SwitchTab(_activeTab);
         }
 
@@ -663,6 +678,14 @@ namespace BC160Installer
         // Verify tab
         private TextBox _txtVerifyLog;
 
+        // Readiness tab
+        private ReadinessReport _readyReport;
+        private SharpPanel _readyBanner;
+        private Label _lblReadyVerdict, _lblReadyStats;
+        private FlatButton _btnReadyRecheck, _btnReadyFix, _btnReadyCopy;
+        private ListBox _lbReady;
+        private bool _readyLoading;
+
         public InstallerForm()
         {
             _lang = LoadSavedLang();
@@ -675,11 +698,12 @@ namespace BC160Installer
             BackColor       = Theme.BgWindow;
             ForeColor       = Theme.TextPrimary;
             Font            = Theme.FontBody;
-            Text            = T("AMD BC-160 — Установщик драйвера WHQL v4.0", "AMD BC-160 — WHQL Driver Installer v4.0");
+            Text            = T("AMD BC-160 — Установщик драйвера WHQL v4.0.4", "AMD BC-160 — WHQL Driver Installer v4.0.4");
             DoubleBuffered  = true;
 
             BuildHeader();
             BuildInstallPage();
+            BuildReadinessPage();
             BuildToolsPage();
             BuildVerifyPage();
 
@@ -718,18 +742,19 @@ namespace BC160Installer
             };
             _header.MouseDown += (s, e) => { if (e.Button == MouseButtons.Left) { ReleaseCapture(); SendMessage(Handle, WM_NCLBUTTONDOWN, HT_CAPTION, 0); } };
 
-            var lblBrand = new Label
+            _lblBrand = new Label
             {
-                Text = "BC-160 INSTALLER  |  v4.0",
+                Text = "BC-160  |  v4.0.4",
                 Font = Theme.FontBrand, ForeColor = Theme.TextPrimary, AutoSize = true, Location = new Point(62, 15), BackColor = Color.Transparent
             };
-            lblBrand.MouseDown += (s, e) => { if (e.Button == MouseButtons.Left) { ReleaseCapture(); SendMessage(Handle, WM_NCLBUTTONDOWN, HT_CAPTION, 0); } };
+            _lblBrand.MouseDown += (s, e) => { if (e.Button == MouseButtons.Left) { ReleaseCapture(); SendMessage(Handle, WM_NCLBUTTONDOWN, HT_CAPTION, 0); } };
 
-            _tabInstall = L(MakeTab("УСТАНОВКА", 340, 0), "УСТАНОВКА", "INSTALL");
-            _tabTools   = L(MakeTab("ИНСТРУМЕНТЫ", 450, 1), "ИНСТРУМЕНТЫ", "TOOLS");
-            _tabVerify  = L(MakeTab("ПРОВЕРКА И ЛОГИ", 575, 2), "ПРОВЕРКА И ЛОГИ", "VERIFY & LOGS");
+            _tabInstall = L(MakeTab("УСТАНОВКА", 216, 0), "УСТАНОВКА", "INSTALL");
+            _tabReady   = L(MakeTab("СОВМЕСТИМОСТЬ", 320, 1), "СОВМЕСТИМОСТЬ", "READINESS");
+            _tabTools   = L(MakeTab("ИНСТРУМЕНТЫ", 460, 2), "ИНСТРУМЕНТЫ", "TOOLS");
+            _tabVerify  = L(MakeTab("ПРОВЕРКА И ЛОГИ", 585, 3), "ПРОВЕРКА И ЛОГИ", "VERIFY & LOGS");
 
-            _tabUnderline = new Panel { Height = 2, BackColor = Theme.AmdRed, Location = new Point(340, 46) };
+            _tabUnderline = new Panel { Height = 2, BackColor = Theme.AmdRed, Location = new Point(216, 46) };
 
             _lblLangRu = new Label { Text = "RU", Font = Theme.FontSection, Location = new Point(Width - 166, 17), AutoSize = true, Cursor = Cursors.Hand, BackColor = Color.Transparent };
             var lblLangSep = new Label { Text = "|", Font = Theme.FontSection, ForeColor = Theme.TextMuted, Location = new Point(Width - 144, 17), AutoSize = true, BackColor = Color.Transparent };
@@ -745,8 +770,27 @@ namespace BC160Installer
             btnClose.MouseLeave += (s, e) => btnClose.BackColor = Theme.BgHeader;
             btnClose.Click += (s, e) => { if (!_isBusy) Close(); else MessageBox.Show(T("Дождитесь завершения операции.", "Please wait for the current operation to finish."), T("Выполняется", "Busy"), MessageBoxButtons.OK, MessageBoxIcon.Information); };
 
-            _header.Controls.AddRange(new Control[] { lblBrand, _tabInstall, _tabTools, _tabVerify, _tabUnderline, _lblLangRu, lblLangSep, _lblLangEn, btnMin, btnClose });
+            _header.Controls.AddRange(new Control[] { _lblBrand, _tabInstall, _tabReady, _tabTools, _tabVerify, _tabUnderline, _lblLangRu, lblLangSep, _lblLangEn, btnMin, btnClose });
             Controls.Add(_header);
+            LayoutHeaderTabs();
+        }
+
+        private void LayoutHeaderTabs()
+        {
+            if (_tabInstall == null || _lblBrand == null) return;
+            int x = _lblBrand.Left + _lblBrand.PreferredWidth + 24;
+            Label[] tabs = { _tabInstall, _tabReady, _tabTools, _tabVerify };
+            foreach (var tb in tabs)
+            {
+                if (tb == null) continue;
+                tb.Location = new Point(x, 16);
+                x += tb.PreferredWidth + 20;
+            }
+            if (_activeTab >= 0 && _activeTab < tabs.Length && tabs[_activeTab] != null && _tabUnderline != null)
+            {
+                _tabUnderline.Location = new Point(tabs[_activeTab].Left, 46);
+                _tabUnderline.Width = tabs[_activeTab].PreferredWidth;
+            }
         }
 
         private Label MakeTab(string text, int x, int idx)
@@ -770,14 +814,20 @@ namespace BC160Installer
         {
             _activeTab = idx;
             _pageInstall.Visible = (idx == 0);
-            _pageTools.Visible   = (idx == 1);
-            _pageVerify.Visible  = (idx == 2);
+            _pageReady.Visible   = (idx == 1);
+            _pageTools.Visible   = (idx == 2);
+            _pageVerify.Visible  = (idx == 3);
             _tabInstall.ForeColor = idx == 0 ? Color.White : Theme.TextSecondary;
-            _tabTools.ForeColor   = idx == 1 ? Color.White : Theme.TextSecondary;
-            _tabVerify.ForeColor  = idx == 2 ? Color.White : Theme.TextSecondary;
-            Label c = idx == 0 ? _tabInstall : (idx == 1 ? _tabTools : _tabVerify);
+            _tabReady.ForeColor   = idx == 1 ? Color.White : Theme.TextSecondary;
+            _tabTools.ForeColor   = idx == 2 ? Color.White : Theme.TextSecondary;
+            _tabVerify.ForeColor  = idx == 3 ? Color.White : Theme.TextSecondary;
+            Label c = idx == 0 ? _tabInstall : (idx == 1 ? _tabReady : (idx == 2 ? _tabTools : _tabVerify));
             _tabUnderline.Location = new Point(c.Left, 46);
-            _tabUnderline.Width = c.Width;
+            _tabUnderline.Width = c.PreferredWidth;
+            if (idx == 1 && _readyReport == null && !_readyLoading)
+            {
+                var _ = RunReadinessCheckAsync();
+            }
         }
 
         // =====================================================================
@@ -955,7 +1005,189 @@ namespace BC160Installer
         }
 
         // =====================================================================
-        // TAB 2: ИНСТРУМЕНТЫ
+        // TAB 2: СОВМЕСТИМОСТЬ / READINESS
+        // =====================================================================
+        private void BuildReadinessPage()
+        {
+            _pageReady = new Panel { Location = new Point(1, 49), Size = new Size(Width - 2, Height - 50), BackColor = Theme.BgWindow, Visible = false };
+
+            _readyBanner = new SharpPanel { Location = new Point(20, 16), Size = new Size(918, 70), LeftAccent = Theme.BorderLight };
+            _lblReadyVerdict = new Label
+            {
+                Location = new Point(18, 12), Size = new Size(490, 26),
+                Font = Theme.FontTitle, ForeColor = Theme.TextPrimary,
+                Text = T("Проверка совместимости платформы...", "Checking platform readiness..."),
+                UseMnemonic = false
+            };
+            _lblReadyStats = new Label
+            {
+                Location = new Point(18, 41), Size = new Size(490, 18),
+                Font = Theme.FontMono, ForeColor = Theme.TextSecondary,
+                Text = T("Оценка видеокарты вывода, WDDM, PCIe, ОЗУ, файла подкачки, BIOS и драйверов...", "Checking display GPU, WDDM, PCIe, RAM, pagefile, BIOS and drivers..."),
+                UseMnemonic = false
+            };
+
+            _btnReadyFix = L(new FlatButton { IsPrimary = true, Location = new Point(518, 18), Size = new Size(166, 34), Enabled = false }, "ИСПРАВИТЬ НАСТРОЙКИ", "FIX SETTINGS");
+            _btnReadyFix.Click += async (s, e) => await FixReadinessSettingsAsync();
+
+            _btnReadyRecheck = L(new FlatButton { Location = new Point(692, 18), Size = new Size(116, 34) }, "ПРОВЕРИТЬ", "RE-CHECK");
+            _btnReadyRecheck.Click += async (s, e) => await RunReadinessCheckAsync();
+
+            _btnReadyCopy = L(new FlatButton { Location = new Point(816, 18), Size = new Size(88, 34) }, "КОПИЯ", "COPY");
+            _btnReadyCopy.Click += (s, e) =>
+            {
+                if (_readyReport == null) return;
+                try
+                {
+                    Clipboard.SetText(_readyReport.BuildTextReport(IsRu));
+                    _lblReadyStats.Text = T("[OK] Отчёт скопирован в буфер обмена.", "[OK] Report copied to clipboard.");
+                }
+                catch { }
+            };
+
+            _readyBanner.Controls.AddRange(new Control[] { _lblReadyVerdict, _lblReadyStats, _btnReadyFix, _btnReadyRecheck, _btnReadyCopy });
+
+            var listHost = new SharpPanel { Location = new Point(20, 98), Size = new Size(918, 488), BackColor = Theme.BgInput };
+            _lbReady = new ListBox
+            {
+                Location = new Point(2, 2), Size = new Size(914, 484),
+                BackColor = Theme.BgInput, ForeColor = Theme.TextPrimary,
+                BorderStyle = BorderStyle.None,
+                DrawMode = DrawMode.OwnerDrawVariable,
+                IntegralHeight = false,
+                HorizontalScrollbar = false
+            };
+            ApplyDarkTheme(_lbReady);
+            _lbReady.MeasureItem += (s, e) =>
+            {
+                if (e.Index < 0 || e.Index >= _lbReady.Items.Count) { e.ItemHeight = 48; return; }
+                var it = _lbReady.Items[e.Index] as CheckItem;
+                if (it == null) { e.ItemHeight = 48; return; }
+                int availW = Math.Max(260, _lbReady.ClientSize.Width - 96);
+                string det = it.Detail(IsRu) ?? "";
+                Size sz = TextRenderer.MeasureText(e.Graphics, det, Theme.FontSmall, new Size(availW, 500), TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix);
+                e.ItemHeight = Math.Max(50, 32 + sz.Height + 8);
+            };
+            _lbReady.DrawItem += (s, e) =>
+            {
+                if (e.Index < 0 || e.Index >= _lbReady.Items.Count) return;
+                var it = _lbReady.Items[e.Index] as CheckItem;
+                if (it == null) return;
+                var g = e.Graphics;
+                bool alt = (e.Index % 2 == 1);
+                Color rowBg = (e.State & DrawItemState.Selected) != 0 ? Theme.BgSelected : (alt ? Color.FromArgb(24, 24, 24) : Color.FromArgb(19, 19, 19));
+                using (var br = new SolidBrush(rowBg)) g.FillRectangle(br, e.Bounds);
+
+                Color accent = it.Status == CheckStatus.Ok ? Theme.OkGreen
+                    : (it.Status == CheckStatus.Warn ? Theme.WarnAmber
+                    : (it.Status == CheckStatus.Fail ? Theme.AmdRed : Color.FromArgb(74, 158, 255)));
+                string badge = it.Status == CheckStatus.Ok ? "OK"
+                    : (it.Status == CheckStatus.Warn ? "WARN"
+                    : (it.Status == CheckStatus.Fail ? "FAIL" : "INFO"));
+
+                using (var sb = new SolidBrush(accent)) g.FillRectangle(sb, e.Bounds.X, e.Bounds.Y, 3, e.Bounds.Height);
+                var pillRect = new Rectangle(e.Bounds.X + 12, e.Bounds.Y + 10, 48, 18);
+                using (var pb = new SolidBrush(Color.FromArgb(32, accent.R, accent.G, accent.B))) g.FillRectangle(pb, pillRect);
+                using (var pp = new Pen(accent, 1)) g.DrawRectangle(pp, pillRect.X, pillRect.Y, pillRect.Width - 1, pillRect.Height - 1);
+                TextRenderer.DrawText(g, badge, Theme.FontSection, pillRect, accent, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
+
+                int tx = e.Bounds.X + 70;
+                int rightW = 290;
+                int titleMaxW = Math.Max(140, e.Bounds.Width - 78 - rightW - 8);
+                string titleStr = "[" + it.Category + "] " + it.Title(IsRu);
+                TextRenderer.DrawText(g, titleStr, Theme.FontBodyBold, new Rectangle(tx, e.Bounds.Y + 8, titleMaxW, 20), Theme.TextPrimary, TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
+
+                string curStr = it.Current(IsRu) ?? "";
+                if (it.CanAutoFix) curStr = (IsRu ? "[авто] " : "[auto] ") + curStr;
+                var valRect = new Rectangle(e.Bounds.Right - rightW - 14, e.Bounds.Y + 8, rightW, 20);
+                TextRenderer.DrawText(g, curStr, Theme.FontBodyBold, valRect, accent, TextFormatFlags.Right | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
+
+                string det = it.Detail(IsRu) ?? "";
+                var detRect = new Rectangle(tx, e.Bounds.Y + 30, Math.Max(220, e.Bounds.Width - 88), e.Bounds.Height - 34);
+                TextRenderer.DrawText(g, det, Theme.FontSmall, detRect, Color.FromArgb(182, 182, 182), TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix);
+
+                using (var dp = new Pen(Theme.Divider, 1)) g.DrawLine(dp, e.Bounds.X, e.Bounds.Bottom - 1, e.Bounds.Right, e.Bounds.Bottom - 1);
+            };
+            listHost.Controls.Add(_lbReady);
+
+            _pageReady.Controls.AddRange(new Control[] { _readyBanner, listHost });
+            Controls.Add(_pageReady);
+        }
+
+        public void SetReadinessReportForRender(ReadinessReport report)
+        {
+            _readyReport = report;
+            RenderReadinessReport();
+        }
+
+        private async Task RunReadinessCheckAsync()
+        {
+            if (_readyLoading) return;
+            _readyLoading = true;
+            if (_btnReadyRecheck != null) _btnReadyRecheck.Enabled = false;
+            if (_btnReadyFix != null) _btnReadyFix.Enabled = false;
+            if (_lblReadyVerdict != null) { _lblReadyVerdict.ForeColor = Theme.TextPrimary; _lblReadyVerdict.Text = T("Выполняется проверка платформы...", "Scanning platform compatibility..."); }
+            try
+            {
+                _readyReport = await Task.Run(() => ReadinessChecker.RunLiveCheck());
+                RenderReadinessReport();
+            }
+            catch (Exception ex)
+            {
+                if (_lblReadyVerdict != null) { _lblReadyVerdict.ForeColor = Theme.WarnAmber; _lblReadyVerdict.Text = T("Ошибка проверки", "Check failed"); }
+                if (_lblReadyStats != null) _lblReadyStats.Text = ex.Message;
+            }
+            finally
+            {
+                _readyLoading = false;
+                if (_btnReadyRecheck != null) _btnReadyRecheck.Enabled = true;
+            }
+        }
+
+        private void RenderReadinessReport()
+        {
+            if (_readyReport == null || _lbReady == null) return;
+            Color vc = _readyReport.FailCount > 0 ? Theme.AmdRed : (_readyReport.WarnCount > 0 ? Theme.WarnAmber : Theme.OkGreen);
+            _readyBanner.LeftAccent = vc;
+            _readyBanner.Invalidate();
+            _lblReadyVerdict.ForeColor = vc;
+            _lblReadyVerdict.Text = IsRu ? _readyReport.VerdictRu() : _readyReport.VerdictEn();
+            _lblReadyStats.ForeColor = Theme.TextSecondary;
+            _lblReadyStats.Text = string.Format("OK: {0}  |  WARN: {1}  |  FAIL: {2}  |  {3}: {4}",
+                _readyReport.OkCount, _readyReport.WarnCount, _readyReport.FailCount,
+                T("Авто-исправление", "Auto-fixable"), _readyReport.FixableCount);
+            _btnReadyFix.Enabled = !_isBusy && _readyReport.FixableCount > 0 && File.Exists(_hw.ScriptPath);
+
+            // Sort FAIL first, then WARN, then INFO, then OK for instant readability!
+            var sorted = new List<CheckItem>(_readyReport.Items);
+            sorted.Sort((a, b) =>
+            {
+                int oa = a.Status == CheckStatus.Fail ? 0 : (a.Status == CheckStatus.Warn ? 1 : (a.Status == CheckStatus.Info ? 2 : 3));
+                int ob = b.Status == CheckStatus.Fail ? 0 : (b.Status == CheckStatus.Warn ? 1 : (b.Status == CheckStatus.Info ? 2 : 3));
+                return oa.CompareTo(ob);
+            });
+            _lbReady.BeginUpdate();
+            _lbReady.Items.Clear();
+            foreach (var it in sorted) _lbReady.Items.Add(it);
+            _lbReady.EndUpdate();
+        }
+
+        private async Task FixReadinessSettingsAsync()
+        {
+            if (_isBusy || !File.Exists(_hw.ScriptPath)) return;
+            _lblReadyStats.Text = T("Применяются настройки реестра, Fast Startup, ASPM и стабильности...", "Applying registry, Fast Startup, ASPM and stability fixes...");
+            _btnReadyFix.Enabled = false;
+            _btnReadyRecheck.Enabled = false;
+            string args = "-NoProfile -ExecutionPolicy Bypass -File \"" + _hw.ScriptPath + "\" -Lang " + _lang + " -GuiAction ApplyHotfix";
+            await RunPsBackendAsync(args, _txtLog, updateProgress: true);
+            _hw = HwProbe.Collect();
+            PopulateHwCard();
+            SyncDynamicStates();
+            await RunReadinessCheckAsync();
+        }
+
+        // =====================================================================
+        // TAB 3: ИНСТРУМЕНТЫ
         // =====================================================================
         private void BuildToolsPage()
         {
