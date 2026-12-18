@@ -106,6 +106,8 @@ namespace BC160Readiness
         public int    SpptTargetC;
         public bool   HasGcfDat;
         public bool   GcfHas7360;
+        public string BcRevId       = "";
+        public string GcfRevs7360   = "";
         public bool   HasRadeonIdLeftovers;
         public bool   BootWakeActive;
 
@@ -434,6 +436,8 @@ namespace BC160Readiness
                         {
                             s.BcDriverVer = g.DriverVer;
                             s.BcProblemCode = g.ProblemCode;
+                            var mr = Regex.Match(g.InstanceId ?? "", @"REV_([0-9A-Fa-f]{2})", RegexOptions.IgnoreCase);
+                            if (mr.Success) s.BcRevId = mr.Groups[1].Value.ToUpperInvariant();
                             if (g.IsDisplayOut) s.DirectMiniDp = true;
                         }
                         s.Gpus.Add(g);
@@ -534,12 +538,17 @@ namespace BC160Readiness
                     {
                         byte[] gb = File.ReadAllBytes(gcf);
                         uint cnt = gb.Length >= 4 ? BitConverter.ToUInt32(gb, 0) : 0;
+                        var revs = new List<string>();
                         for (int i = 0; i < cnt && 12 + i * 3 + 2 < gb.Length; i++)
                         {
                             ushort raw = BitConverter.ToUInt16(gb, 12 + i * 3);
                             int did = (raw - 3 * i - 12) & 0xFFFF;
-                            if (did == 0x7360) { s.GcfHas7360 = true; break; }
+                            if (did == 0x7360) revs.Add(gb[12 + i * 3 + 2].ToString("X2"));
                         }
+                        s.GcfRevs7360 = string.Join("/", revs.ToArray());
+                        s.GcfHas7360 = string.IsNullOrEmpty(s.BcRevId)
+                            ? revs.Count > 0
+                            : revs.Contains(s.BcRevId.ToUpperInvariant());
                     }
                     catch { }
                 }
@@ -777,15 +786,17 @@ namespace BC160Readiness
 
                 if (isNat26)
                 {
+                    string revTag = string.IsNullOrEmpty(s.BcRevId) ? "7360" : ("7360:" + s.BcRevId);
+                    string revsFound = string.IsNullOrEmpty(s.GcfRevs7360) ? "нет" : s.GcfRevs7360;
                     add(new CheckItem
                     {
                         Category = "DRIVER",
                         Status = (s.HasGcfDat && s.GcfHas7360) ? CheckStatus.Ok : CheckStatus.Fail,
                         TitleRu = "Белый список чипов (amdgcf.dat)", TitleEn = "Chip Whitelist (amdgcf.dat)",
-                        CurrentRu = (s.HasGcfDat && s.GcfHas7360) ? "BC-160 (7360:C7) добавлена" : "Отсутствует запись 7360",
-                        CurrentEn = (s.HasGcfDat && s.GcfHas7360) ? "BC-160 (7360:C7) present" : "Missing 7360 entry",
-                        DetailRu = (s.HasGcfDat && s.GcfHas7360) ? "amdkmdag.sys остаётся нетронутым WHQL без Кода 43." : "Нажмите «Исправить настройки» или переустановите v4.0, иначе будет Код 43.",
-                        DetailEn = (s.HasGcfDat && s.GcfHas7360) ? "amdkmdag.sys stays untouched WHQL without Code 43." : "Click Fix Settings or reinstall v4.0 to avoid Code 43.",
+                        CurrentRu = (s.HasGcfDat && s.GcfHas7360) ? ("BC-160 (" + revTag + ") добавлена") : ("Нет " + revTag + " (в таблице: " + revsFound + ")"),
+                        CurrentEn = (s.HasGcfDat && s.GcfHas7360) ? ("BC-160 (" + revTag + ") present") : ("Missing " + revTag + " (found: " + (string.IsNullOrEmpty(s.GcfRevs7360) ? "none" : s.GcfRevs7360) + ")"),
+                        DetailRu = (s.HasGcfDat && s.GcfHas7360) ? "amdkmdag.sys остаётся нетронутым WHQL без Кода 43." : "Нажмите «Исправить настройки» (добавит ревизии 7360:C0–C7 и вашу REV_" + s.BcRevId + "), иначе будет Код 43!",
+                        DetailEn = (s.HasGcfDat && s.GcfHas7360) ? "amdkmdag.sys stays untouched WHQL without Code 43." : "Click Fix Settings (adds 7360:C0–C7 plus your REV_" + s.BcRevId + ") to prevent Code 43!",
                         CanAutoFix = !(s.HasGcfDat && s.GcfHas7360)
                     });
                 }
