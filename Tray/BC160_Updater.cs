@@ -297,7 +297,7 @@ namespace BC160Updater
     // =========================================================================
     internal sealed class LocalStatus
     {
-        public string PackageVersion = "4.0.6";
+        public string PackageVersion = "4.0.7";
         public string Edition        = "FSR4-Lite"; // "FSR4-Lite" or "Clean"
         public string BcKeyIndex     = "";
         public string BcKeyPath      = "";
