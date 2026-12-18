@@ -1,5 +1,5 @@
 {
-    "latest_version":  "4.0.6",
+    "latest_version":  "4.0.7",
     "update_type":  "hotfix",
     "force_clean_install":  false,
     "wipe_old_package":  false,
@@ -8,26 +8,26 @@
     "umd_version":  "26.11.2",
     "kmd_versions":  "Native WHQL 26.11.2 (32.0.21045.29003)",
     "release_url":  "https://github.com/Ex1ze4456/AMD-BC160-Driver-and-UMD-Swapper/releases/tag/v4.0",
-    "changelog_ru":  "• Хотфикс v4.0.6 (полный аудит и исправление 12 краевых багов):\n• Защита install_dir: запуск ApplyHotfix из C:\\AMD_UMD_Custom больше не записывает \"C:\\\" в installed_version.json; BC160_Updater проверяет валидность папки пакета (иначе безопасно качает полный архив).\n• Режим «Не ставить FSR 4 (Чистый)» и переключение в Stock (AC) теперь гарантированно откатывают DLL в DriverStore на подписанный сток AMD и удаляют FsrOverride из реестра.\n• Fast Startup (HiberbootEnabled=0) теперь выключается при любой чистой установке (не только AM5), защищая SMC от турбины 100%.\n• Улучшен фильтр Microsoft Update Catalog (не отбрасывает драйверы с \"PCI Express\" в названии), очищаются старые .old_* файлы при самообновлении, добавлено напоминание перезапустить апдейтер после самообновления.\n• Включает все правки v4.0.1–v4.0.5 (вкладка «СОВМЕСТИМОСТЬ», флаги major/full/hotfix, бэкап amdgcf.dat).",
-    "changelog_en":  "• Hotfix v4.0.6 (full end-to-end audit — 12 edge-case fixes):\n• Protected install_dir: running ApplyHotfix from C:\\AMD_UMD_Custom no longer writes \"C:\\\" into installed_version.json; Updater validates package dirs before applying hotfixes.\n• Skip FSR 4 (Clean) and Stock (AC) toggle now cleanly revert DriverStore DLLs to signed stock AMD and delete UMD\\FsrOverride.\n• Disabled Fast Startup (HiberbootEnabled=0) on all fresh installs (not only AM5) to prevent SMC 100% fan lockups.\n• Improved MS Update Catalog filter (stops skipping titles mentioning \"PCI Express\"), prunes stale .old_* files on self-update, and prompts to restart Updater after self-updating.\n• Includes all v4.0.1–v4.0.5 fixes (READINESS tab, major/full/hotfix flags, amdgcf.dat backup).",
+    "changelog_ru":  "• Хотфикс v4.0.7 (исправление Код 43 на картах BC-160 REV_C3 и других ревизий):\n• Таблица amdgcf.dat теперь включает все ревизии 7360:C0–C7 плюс реальную REV_XX вашей карты из PnP (раньше добавлялась только C7, из-за чего карты REV_C3 падали с ошибкой Код 43 / Status=Error).\n• После применения хотфикса (ApplyHotfix) видеокарта автоматически перезапускается, если её статус был не OK — проблема решается в 1 клик без переустановки драйвера.\n• Вкладка «СОВМЕСТИМОСТЬ» и Collect_BC160_Diagnostics.ps1 теперь проверяют точную пару (7360:REV_XX) внутри amdgcf.dat и явно показывают отсутствующую ревизию.\n• Включает все правки v4.0.1–v4.0.6 (FSR 4.1.2, фикс SMC/турбины 100%, вкладка «СОВМЕСТИМОСТЬ», флаги major/full/hotfix, бэкап amdgcf.dat).",
+    "changelog_en":  "• Hotfix v4.0.7 (fixes Code 43 on BC-160 REV_C3 and other steppings):\n• amdgcf.dat now adds all 7360:C0–C7 revisions plus the live PnP REV_XX (previously only C7 was patched, causing REV_C3 cards to fail with Code 43 / Status=Error).\n• ApplyHotfix now restarts BC-160 once automatically if Status != OK, fixing the card in 1 click without reinstalling the full 1 GB package.\n• READINESS tab and Collect_BC160_Diagnostics.ps1 now validate the exact (7360:REV_XX) entry inside amdgcf.dat and highlight any missing revision.\n• Includes all v4.0.1–v4.0.6 fixes (FSR 4.1.2, SMC 100% fan fix, READINESS tab, major/full/hotfix flags, amdgcf.dat backup).",
     "delta":  {
                   "min_from_version":  "4.0",
                   "requires_offline":  false,
-                  "fsr4_url":  "https://github.com/Ex1ze4456/AMD-BC160-Driver-and-UMD-Swapper/releases/download/v4.0/BC160-v4.0.6-Hotfix-Patch.zip",
-                  "fsr4_sha256":  "CD435E82E3146CA27ACD2475A057CD700948002312C4963C4F6846BF8A4A52D7",
-                  "fsr4_size":  337244,
-                  "clean_url":  "https://github.com/Ex1ze4456/AMD-BC160-Driver-and-UMD-Swapper/releases/download/v4.0/BC160-v4.0.6-Hotfix-Patch.zip",
-                  "clean_sha256":  "CD435E82E3146CA27ACD2475A057CD700948002312C4963C4F6846BF8A4A52D7",
-                  "clean_size":  337244
+                  "fsr4_url":  "https://github.com/Ex1ze4456/AMD-BC160-Driver-and-UMD-Swapper/releases/download/v4.0/BC160-v4.0.7-Hotfix-Patch.zip",
+                  "fsr4_sha256":  "9C87C9C2060F91D37B214411A396784B81CF777A9AEC46013F048C552C8339EB",
+                  "fsr4_size":  338883,
+                  "clean_url":  "https://github.com/Ex1ze4456/AMD-BC160-Driver-and-UMD-Swapper/releases/download/v4.0/BC160-v4.0.7-Hotfix-Patch.zip",
+                  "clean_sha256":  "9C87C9C2060F91D37B214411A396784B81CF777A9AEC46013F048C552C8339EB",
+                  "clean_size":  338883
               },
     "full":  {
                  "requires_offline":  true,
                  "fsr4_url":  "https://github.com/Ex1ze4456/AMD-BC160-Driver-and-UMD-Swapper/releases/download/v4.0/BC160-WHQL-AllInOne-26.11.2-Native-v4.0.7z",
-                 "fsr4_sha256":  "8AB14875D2D6F6EEACD945851A7D4DFC26E7B3B464F33BFB1DFB089EDD32D20C",
-                 "fsr4_size":  1023642820,
+                 "fsr4_sha256":  "5631E1E20E0C18E7DFE35BE3B2AC1939D84DF44B4A4B47889DA9AFF9B6080165",
+                 "fsr4_size":  1023646312,
                  "clean_url":  "https://github.com/Ex1ze4456/AMD-BC160-Driver-and-UMD-Swapper/releases/download/v4.0/BC160-WHQL-AllInOne-26.11.2-Native-v4.0.7z",
-                 "clean_sha256":  "8AB14875D2D6F6EEACD945851A7D4DFC26E7B3B464F33BFB1DFB089EDD32D20C",
-                 "clean_size":  1023642820
+                 "clean_sha256":  "5631E1E20E0C18E7DFE35BE3B2AC1939D84DF44B4A4B47889DA9AFF9B6080165",
+                 "clean_size":  1023646312
              },
     "log_upload_url":  "https://bc160-log-relay.vercel.app/api/upload",
     "log_upload_urls":  [
