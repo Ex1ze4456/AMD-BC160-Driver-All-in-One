@@ -297,7 +297,7 @@ namespace BC160Updater
     // =========================================================================
     internal sealed class LocalStatus
     {
-        public string PackageVersion = "4.0.4";
+        public string PackageVersion = "4.0.5";
         public string Edition        = "FSR4-Lite"; // "FSR4-Lite" or "Clean"
         public string BcKeyIndex     = "";
         public string BcKeyPath      = "";
@@ -338,8 +338,12 @@ namespace BC160Updater
         public string ReleaseUrl      = "https://github.com/Ex1ze4456/AMD-BC160-Driver-and-UMD-Swapper/releases/latest";
         public string ChangelogRu     = "";
         public string ChangelogEn     = "";
-        public bool   IsDelta         = false;
-        public bool   RequiresOffline = true;
+        public string UpdateType        = "hotfix"; // "hotfix" | "full" | "major" | "breaking"
+        public bool   IsDelta           = false;
+        public bool   ForceCleanInstall = false;
+        public bool   WipeOldPackage    = false;
+        public bool   PreserveSppt      = true;
+        public bool   RequiresOffline   = true;
         public string DownloadUrl     = "";
         public string ExpectedSha256  = "";
         public long   ExpectedSize    = 0;
@@ -792,11 +796,11 @@ namespace BC160Updater
                 catch { }
             }
 
-            if (st.DriverVer.StartsWith("32.0.21045.")) st.KernelLabel = "WHQL 26.11.2 (Native WDDM 3.2)";
-            else if (st.DriverVer.StartsWith("31.0.24033.")) st.KernelLabel = "WHQL 24.5.1 (WDDM 3.1)";
-            else if (st.DriverVer.StartsWith("31.0.12029.")) st.KernelLabel = "WHQL 22.10.3 (WDDM 3.1)";
-            else if (st.DriverVer.StartsWith("30.0.21020.")) st.KernelLabel = "WHQL 22.Q2 (WDDM 3.0)";
-            else if (st.DriverVer.StartsWith("32.0.13031.")) st.KernelLabel = "WHQL 25.3.1 (WDDM 3.2)";
+            if (st.DriverVer.StartsWith("32.0.21045.")) st.KernelLabel = "WHQL 26.11.2 Native";
+            else if (st.DriverVer.StartsWith("31.0.24033.")) st.KernelLabel = "WHQL 24.5.1";
+            else if (st.DriverVer.StartsWith("31.0.12029.")) st.KernelLabel = "WHQL 22.10.3";
+            else if (st.DriverVer.StartsWith("30.0.21020.")) st.KernelLabel = "WHQL 22.Q2";
+            else if (st.DriverVer.StartsWith("32.0.13031.")) st.KernelLabel = "WHQL 25.3.1";
             else st.KernelLabel = st.DriverVer;
 
             // Active DriverStore folder
@@ -1008,7 +1012,8 @@ namespace BC160Updater
                     if (root == null) { m.ErrorMessage = "Пустой ответ манифеста."; return m; }
 
                     m.LatestVersion = Str(root, "latest_version");
-                    string updType  = Str(root, "update_type", "hotfix");
+                    string updType  = Str(root, "update_type", "hotfix").Trim().ToLowerInvariant();
+                    m.UpdateType    = updType;
                     string baseVer  = Str(root, "base_version");
                     m.UmdVersion    = Str(root, "umd_version");
                     m.KmdVersions   = Str(root, "kmd_versions");
@@ -1031,10 +1036,14 @@ namespace BC160Updater
                     var delta = root.ContainsKey("delta") ? root["delta"] as Dictionary<string, object> : null;
                     var full  = root.ContainsKey("full")  ? root["full"]  as Dictionary<string, object> : null;
 
-                    bool forceFull  = string.Equals(updType, "major", StringComparison.OrdinalIgnoreCase);
-                    bool hasPackDir = !string.IsNullOrEmpty(local.InstallDir) && Directory.Exists(local.InstallDir);
+                    bool isMajor      = (updType == "major" || updType == "breaking");
+                    bool forceFull    = isMajor || (updType == "full");
+                    m.ForceCleanInstall = Bool(root, "force_clean_install", isMajor);
+                    m.WipeOldPackage    = Bool(root, "wipe_old_package", isMajor);
+                    m.PreserveSppt      = Bool(root, "preserve_sppt", !isMajor);
+                    bool hasPackDir   = !string.IsNullOrEmpty(local.InstallDir) && Directory.Exists(local.InstallDir);
 
-                    if (!forceFull && delta != null)
+                    if (!forceFull && !m.ForceCleanInstall && delta != null)
                     {
                         string minFrom = Str(delta, "min_from_version");
                         if (string.IsNullOrEmpty(minFrom)) minFrom = baseVer;
@@ -3291,7 +3300,9 @@ namespace BC160Updater
             string sizeStr = manifest.ExpectedSize > 0
                 ? (manifest.ExpectedSize >= 1048576 ? string.Format("{0:N1} МБ", manifest.ExpectedSize / 1048576.0) : string.Format("{0:N0} КБ", manifest.ExpectedSize / 1024.0))
                 : "неизвестно";
-            string kindStr = manifest.IsDelta ? "Быстрый патч (.zip)" : "Полный пакет (.7z)";
+            string kindStr = manifest.ForceCleanInstall
+                ? "КРУПНЫЙ РЕЛИЗ — ЧИСТАЯ ПЕРЕУСТАНОВКА (.7z)"
+                : (manifest.IsDelta ? "Хотфикс (.zip)" : "Полный пакет (.7z)");
 
             _txtChangelog.Text = (manifest.ChangelogRu ?? "").Replace("\\r\\n", "\n").Replace("\\n", "\n").Replace("\r\n", "\n").Replace("\n", "\r\n");
 
@@ -3299,11 +3310,17 @@ namespace BC160Updater
             {
                 _cardUpdate.LeftAccent = Theme.AmdRed;
                 _cardUpdate.Invalidate();
-                _lblUpdBannerTitle.Text = "Доступно обновление v" + manifest.LatestVersion;
-                _lblUpdBannerSub.Text = string.Format("Текущая: v{0}  ->  Новая: v{1}  |  {2} ({3})  |  {4}",
+                _lblUpdBannerTitle.Text = (manifest.ForceCleanInstall ? "[КРУПНЫЙ РЕЛИЗ] " : "") + "Доступно обновление v" + manifest.LatestVersion;
+                _lblUpdBannerSub.Text = string.Format("v{0} -> v{1}  |  {2} ({3})  |  {4}",
                     _local.PackageVersion, manifest.LatestVersion, kindStr, sizeStr, manifest.KmdVersions);
-                _btnPrimaryAction.Text = "СКАЧАТЬ И УСТАНОВИТЬ v" + manifest.LatestVersion;
-                _lblUpdProgress.Text = "Готово к загрузке (установка только по вашему нажатию).";
+                _btnPrimaryAction.Text = manifest.ForceCleanInstall
+                    ? ("ЧИСТАЯ ПЕРЕУСТАНОВКА v" + manifest.LatestVersion)
+                    : ("СКАЧАТЬ И УСТАНОВИТЬ v" + manifest.LatestVersion);
+                _lblUpdProgress.Text = manifest.ForceCleanInstall
+                    ? "Крупный релиз: старый драйвер удалится подчистую (бэкап создастся)."
+                    : (manifest.IsDelta
+                        ? "Хотфикс: обновит только изменённые файлы без переустановки драйвера."
+                        : "Готово к загрузке (установка только по вашему нажатию).");
                 _tray.Icon = _icoUpdate;
                 _tray.Text = "BC-160: доступно обновление v" + manifest.LatestVersion;
 
@@ -3311,9 +3328,9 @@ namespace BC160Updater
                 {
                     _lastNotifiedVer = manifest.LatestVersion;
                     _tray.ShowBalloonTip(7000,
-                        "Доступно обновление AMD BC-160 v" + manifest.LatestVersion,
+                        (manifest.ForceCleanInstall ? "Крупное обновление AMD BC-160 v" : "Доступно обновление AMD BC-160 v") + manifest.LatestVersion,
                         kindStr + " (" + sizeStr + "). Нажмите на уведомление, чтобы посмотреть изменения и обновить.",
-                        ToolTipIcon.Info);
+                        manifest.ForceCleanInstall ? ToolTipIcon.Warning : ToolTipIcon.Info);
                 }
             }
             else
@@ -3343,15 +3360,53 @@ namespace BC160Updater
             if (fresh != null && string.IsNullOrEmpty(fresh.ErrorMessage) && !string.IsNullOrEmpty(fresh.DownloadUrl))
                 _remote = fresh;
 
-            if (_remote.RequiresOffline)
+            if (_remote.RequiresOffline || _remote.ForceCleanInstall)
             {
-                var ask = MessageBox.Show(
-                    "Будет скачан архив обновления v" + _remote.LatestVersion + " (" +
-                    (_remote.ExpectedSize > 0 ? string.Format("{0:N1} МБ", _remote.ExpectedSize / 1048576.0) : "") +
-                    ").\n\nПеред запуском установщика создастся автоматическая точка восстановления (бэкап), после чего установщик откроется — перед нажатием [1] отключите интернет, чтобы Windows Update не перебил драйвер.\n\nНачать загрузку?",
-                    "AMD BC-160 — Подтверждение обновления",
-                    MessageBoxButtons.YesNo, MessageBoxIcon.Question);
+                string szTxt = _remote.ExpectedSize > 0 ? string.Format("{0:N1} МБ", _remote.ExpectedSize / 1048576.0) : "";
+                string msg = _remote.ForceCleanInstall
+                    ? ("ВНИМАНИЕ: v" + _remote.LatestVersion + " — КРУПНЫЙ РЕЛИЗ (полное изменение драйвера, " + szTxt + ").\n\n" +
+                       "Что произойдёт:\n" +
+                       "• Создастся автоматический бэкап текущей версии.\n" +
+                       "• Полный пакет (.7z) распакуется в чистую папку (старый пакет " + (_remote.WipeOldPackage ? "будет удалён" : "сохранится") + ").\n" +
+                       "• Откроется новый установщик с ЗАБЛОКИРОВАННОЙ чистой переустановкой (Clean Install): старые драйверы AMD и кэш шейдеров будут удалены подчистую.\n" +
+                       (!_remote.PreserveSppt ? "• Профиль SPPT будет сброшен на Safe Stock 1570 МГц.\n" : "") +
+                       "\nПеред запуском установки рекомендуется отключить интернет. Начать загрузку?")
+                    : ("Будет скачан архив обновления v" + _remote.LatestVersion + " (" + szTxt + ").\n\n" +
+                       "Перед запуском установщика создастся автоматическая точка восстановления (бэкап), после чего откроется установщик — перед нажатием «УСТАНОВИТЬ» отключите интернет, чтобы Windows Update не перебил драйвер.\n\nНачать загрузку?");
+                var ask = MessageBox.Show(msg,
+                    _remote.ForceCleanInstall ? "AMD BC-160 — Крупный релиз (чистая переустановка)" : "AMD BC-160 — Подтверждение обновления",
+                    MessageBoxButtons.YesNo, _remote.ForceCleanInstall ? MessageBoxIcon.Warning : MessageBoxIcon.Question);
                 if (ask != DialogResult.Yes) return;
+            }
+
+            string targetDir = GetTargetInstallDir();
+            // For full/major archives download directly onto targetDir's drive (prevents running out of space on C:!)
+            string dlDir = _remote.IsDelta
+                ? Path.Combine(Engine.CustomRoot, "Updates", "v" + _remote.LatestVersion)
+                : Path.Combine(targetDir, "_bc160_dl_v" + _remote.LatestVersion);
+            try { Directory.CreateDirectory(dlDir); }
+            catch (Exception dex)
+            {
+                MessageBox.Show("Не удалось создать папку загрузки:\n" + dlDir + "\n" + dex.Message, "Ошибка", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                return;
+            }
+
+            if (!_remote.IsDelta && _remote.ExpectedSize > 0)
+            {
+                try
+                {
+                    var di = new DriveInfo(Path.GetPathRoot(Path.GetFullPath(dlDir)));
+                    long needBytes = Math.Max((long)(_remote.ExpectedSize * 3.5), 2500L * 1024 * 1024);
+                    if (di.IsReady && di.AvailableFreeSpace < needBytes)
+                    {
+                        MessageBox.Show(
+                            string.Format("Недостаточно места на диске {0}\nСвободно: {1:N1} ГБ | Нужно: ~{2:N1} ГБ (архив + распаковка).\n\nВыберите другой диск в «ПАПКА УСТАНОВКИ ПАКЕТА».",
+                                di.Name, di.AvailableFreeSpace / 1073741824.0, needBytes / 1073741824.0),
+                            "Недостаточно места", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                        return;
+                    }
+                }
+                catch { }
             }
 
             _isBusy = true;
@@ -3360,15 +3415,13 @@ namespace BC160Updater
             _btnCheckNow.Text = "ОТМЕНИТЬ";
             _pbDownload.Value = 0;
 
-            string dlDir = Path.Combine(Engine.CustomRoot, "Updates", "v" + _remote.LatestVersion);
-            Directory.CreateDirectory(dlDir);
             string fileName = Path.GetFileName(new Uri(_remote.DownloadUrl).LocalPath);
             string dstFile = Path.Combine(dlDir, fileName);
 
             try
             {
-                // Step 1: Auto-Backup if enabled
-                if (_togAutoBackup.Checked)
+                // Step 1: Auto-Backup (always forced ON for major breaking releases!)
+                if (_togAutoBackup.Checked || _remote.ForceCleanInstall)
                 {
                     _lblUpdProgress.Text = "Создание автоматической точки восстановления...";
                     await Task.Run(() => Engine.CreateBackup("Авто-бэкап перед v" + _remote.LatestVersion, AppendBackupLog));
@@ -3387,8 +3440,7 @@ namespace BC160Updater
                         throw new Exception("Контрольная сумма SHA-256 не совпала! Файл повреждён.\nОжидалось: " + _remote.ExpectedSha256 + "\nПолучено: " + actual);
                 }
 
-                // Step 4: Extract & apply or launch installer (using user-selected install folder)
-                string targetDir = GetTargetInstallDir();
+                // Step 4: Extract & apply or launch installer (clean isolated subfolder for full/major releases!)
                 if (dstFile.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
                 {
                     string extractDir = Path.Combine(dlDir, "Extracted");
@@ -3396,7 +3448,7 @@ namespace BC160Updater
                     Directory.CreateDirectory(extractDir);
                     _lblUpdProgress.Text = "Распаковка обновления...";
                     await Task.Run(() => ZipFile.ExtractToDirectory(dstFile, extractDir));
-                    ApplyOrLaunchExtracted(extractDir, isDelta: _remote.IsDelta);
+                    ApplyOrLaunchExtracted(extractDir, isDelta: _remote.IsDelta, remote: _remote);
                     try { File.Delete(dstFile); } catch { }
                     try { Directory.Delete(extractDir, true); } catch { }
                 }
@@ -3405,12 +3457,18 @@ namespace BC160Updater
                     string sz = Engine.Find7zExe();
                     if (sz != null)
                     {
-                        Directory.CreateDirectory(targetDir);
-                        _lblUpdProgress.Text = "Распаковка пакета в " + targetDir + "...";
-                        int rc = await Task.Run(() => Engine.RunHidden(sz, "x \"" + dstFile + "\" -o\"" + targetDir + "\" -y", 300000));
+                        string cleanExtractDir = Path.Combine(targetDir, "BC160_v" + _remote.LatestVersion);
+                        if (Directory.Exists(cleanExtractDir))
+                        {
+                            try { Directory.Delete(cleanExtractDir, true); } catch { }
+                        }
+                        Directory.CreateDirectory(cleanExtractDir);
+                        _lblUpdProgress.Text = "Распаковка пакета в " + cleanExtractDir + "...";
+                        int rc = await Task.Run(() => Engine.RunHidden(sz, "x \"" + dstFile + "\" -o\"" + cleanExtractDir + "\" -y", 300000));
                         if (rc != 0) throw new Exception("7-Zip вернул ошибку (код " + rc + "). Архив сохранён в: " + dstFile);
                         try { File.Delete(dstFile); } catch { }
-                        ApplyOrLaunchExtracted(targetDir, isDelta: false);
+                        try { Directory.Delete(dlDir, true); } catch { }
+                        ApplyOrLaunchExtracted(cleanExtractDir, isDelta: false, remote: _remote);
                     }
                     else
                     {
@@ -3491,7 +3549,25 @@ namespace BC160Updater
             }
         }
 
-        private void ApplyOrLaunchExtracted(string extractDir, bool isDelta)
+        private static bool IsSafeOldPackageDir(string candidate, string newExtractDir)
+        {
+            if (string.IsNullOrWhiteSpace(candidate) || !Directory.Exists(candidate)) return false;
+            try
+            {
+                string fullOld = Path.GetFullPath(candidate).TrimEnd('\\');
+                string fullNew = Path.GetFullPath(newExtractDir).TrimEnd('\\');
+                string root    = Path.GetPathRoot(fullOld).TrimEnd('\\');
+                if (string.Equals(fullOld, root, StringComparison.OrdinalIgnoreCase)) return false;
+                if (string.Equals(fullOld, fullNew, StringComparison.OrdinalIgnoreCase)) return false;
+                if (fullNew.StartsWith(fullOld + "\\", StringComparison.OrdinalIgnoreCase)) return false;
+                if (fullOld.StartsWith(fullNew + "\\", StringComparison.OrdinalIgnoreCase)) return false;
+                return File.Exists(Path.Combine(fullOld, "BC160_Installer.exe"))
+                    && File.Exists(Path.Combine(fullOld, @"Data\Install_BC160_WHQL_v3.0.ps1"));
+            }
+            catch { return false; }
+        }
+
+        private void ApplyOrLaunchExtracted(string extractDir, bool isDelta, RemoteManifest remote)
         {
             // 1) Delta / Hotfix patch: apply cleanly inside BC160_Updater
             string destPackDir = (!string.IsNullOrEmpty(_local.InstallDir) && Directory.Exists(_local.InstallDir))
@@ -3551,12 +3627,29 @@ namespace BC160Updater
                 return;
             }
 
-            // 2) Full package: launch BC160_Installer.exe (preferred) or Install_BC160*.bat from extracted folder
+            // 2) Full / Major package: launch NEW BC160_Installer.exe with explicit flags from manifest
             var guis = Directory.GetFiles(extractDir, "BC160_Installer.exe", SearchOption.AllDirectories);
             if (guis.Length > 0)
             {
-                _lblUpdProgress.Text = "Запуск установщика " + Path.GetFileName(guis[0]) + "...";
-                Process.Start(new ProcessStartInfo(guis[0]) { WorkingDirectory = Path.GetDirectoryName(guis[0]), UseShellExecute = true, Verb = "runas" });
+                string instExe = guis[0];
+                string newPackRoot = Path.GetDirectoryName(instExe);
+                var cliArgs = new List<string> { "--from-updater" };
+                if (remote != null && remote.ForceCleanInstall) cliArgs.Add("--force-clean-install");
+                if (remote != null && !remote.PreserveSppt) cliArgs.Add("--reset-sppt");
+                _lblUpdProgress.Text = "Запуск установщика " + Path.GetFileName(instExe) + (cliArgs.Contains("--force-clean-install") ? " (ЧИСТАЯ ПЕРЕУСТАНОВКА)" : "") + "...";
+                Process.Start(new ProcessStartInfo(instExe)
+                {
+                    Arguments        = string.Join(" ", cliArgs.ToArray()),
+                    WorkingDirectory = newPackRoot,
+                    UseShellExecute  = true,
+                    Verb             = "runas"
+                });
+
+                // Optionally wipe old previous extracted package folder ONLY after new installer started safely
+                if (remote != null && remote.WipeOldPackage && IsSafeOldPackageDir(_local.InstallDir, extractDir))
+                {
+                    try { Directory.Delete(_local.InstallDir, true); } catch { }
+                }
                 return;
             }
             var bats = Directory.GetFiles(extractDir, "Install_BC160*.bat", SearchOption.AllDirectories);
