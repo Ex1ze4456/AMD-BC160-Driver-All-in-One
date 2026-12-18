@@ -1,30 +1,33 @@
 {
-    "latest_version":  "4.0.4",
+    "latest_version":  "4.0.5",
     "update_type":  "hotfix",
+    "force_clean_install":  false,
+    "wipe_old_package":  false,
+    "preserve_sppt":  true,
     "base_version":  "4.0",
     "umd_version":  "26.11.2",
     "kmd_versions":  "Native WHQL 26.11.2 (32.0.21045.29003)",
     "release_url":  "https://github.com/Ex1ze4456/AMD-BC160-Driver-and-UMD-Swapper/releases/tag/v4.0",
-    "changelog_ru":  "• Хотфикс v4.0.4: добавлена вкладка «СОВМЕСТИМОСТЬ» (BC160_Installer RU/EN и BC160_Updater) с полной проверкой платформы для работы BC-160 как второй/основной карты: модель и архитектура второй GPU (NVIDIA Tesla/Fermi/Kepler/Maxwell+, Intel, AMD, ASPEED/Matrox, Basic Display Adapter), версия драйвера, WDDM, VRAM, линия PCIe, версия Windows, ОЗУ, файл подкачки, свободное место на C:, UEFI/Legacy BIOS, Fast Startup, ASPM, флаги стабильности (TDR/ULPS/BACO/BackingStore/DceVm/Hybrid/Multiadapter/GfxOff/GfxCG), SPPT, MPO, HAGS, остатки R.ID, виртуальные дисплеи, Test Signing и реальная проверка подписи WinVerifyTrust.\n• Добавлена кнопка «ИСПРАВИТЬ НАСТРОЙКИ» (авто-фикс реестра, Fast Startup=0, ASPM=0, TDR=10s, ULPS=0, BACO=0, BackingStore=0, Hybrid/Multiadapter без переустановки драйвера и без сброса вашего SPPT / FSR 4).\n• В BC160_Updater добавлен бэкап/восстановление amdgcf.dat, исправлена блокировка отключённых переключателей (ВСТРОЕН / НАТИВ) и добавлен отчёт совместимости прямо в начало отправляемых баг-репортов.\n• В Collect_BC160_Diagnostics.ps1 добавлены файл подкачки, свободное место на C:, Fast Startup, дата драйвера и исправлен ложный детект старых NVIDIA / GCN 1-3.\n• Полный архив v4.0.7z перепакован — включает все фиксы v4.0.1–v4.0.4.",
-    "changelog_en":  "• Hotfix v4.0.4: added READINESS tab (BC160_Installer RU/EN \u0026 BC160_Updater) checking full secondary/headless GPU platform compatibility: display GPU architecture (NVIDIA Tesla/Fermi/Kepler/Maxwell+, Intel, AMD, ASPEED/Matrox, Basic Display Adapter), driver version, WDDM, VRAM, PCIe link, Windows build, RAM, pagefile, C: free space, UEFI/Legacy BIOS, Fast Startup, ASPM, stability flags (TDR/ULPS/BACO/BackingStore/DceVm/Hybrid/Multiadapter/GfxOff/GfxCG), SPPT, MPO, HAGS, R.ID leftovers, virtual displays, Test Signing \u0026 WinVerifyTrust KMD signature verification.\n• Added 1-click FIX SETTINGS button (applies registry tweaks, Fast Startup=0, ASPM=0, TDR=10s, ULPS=0, BACO=0, BackingStore=0, Hybrid/Multiadapter without reinstalling or touching your SPPT / FSR 4).\n• BC160_Updater now backs up \u0026 restores amdgcf.dat, visually dims \u0026 locks disabled toggles (BUILT-IN / NATIVE), and prepends the readiness report to uploaded diagnostic reports.\n• Updated Collect_BC160_Diagnostics.ps1 with pagefile, free C: space, Fast Startup, DriverDate, and accurate NVIDIA/GCN detection.\n• Full v4.0.7z archive repacked — includes all v4.0.1–v4.0.4 fixes.",
+    "changelog_ru":  "• Хотфикс v4.0.5: добавлены явные флаги типа релиза (update_type: hotfix / full / major, force_clean_install, wipe_old_package, preserve_sppt) для корректного перехода на будущие крупные релизы.\n• При крупном релизе (major / force_clean_install: true) апдейтер игнорирует дельта-патч, качает полный .7z на диск выбранной папки (с проверкой свободного места), всегда делает авто-бэкап, распаковывает в отдельную чистую папку, удаляет старый пакет и запускает новый BC160_Installer.exe с заблокированной галкой Clean Install (полное удаление старых драйверов AMD и кэша шейдеров).\n• Включает все правки v4.0.1–v4.0.4 (вкладка «СОВМЕСТИМОСТЬ», кнопка «Исправить настройки», бэкап amdgcf.dat, исправленные тумблеры и диагностика).",
+    "changelog_en":  "• Hotfix v4.0.5: added explicit release-type flags (update_type: hotfix / full / major, force_clean_install, wipe_old_package, preserve_sppt) for clean upgrades across breaking major releases.\n• On a major release (major / force_clean_install: true), Updater skips delta patches, downloads the full .7z onto the target drive (with free-space check), enforces auto-backup, extracts into a clean subfolder, removes the old package, and launches the new BC160_Installer.exe with Clean Install locked ON.\n• Includes all v4.0.1–v4.0.4 fixes (READINESS tab, Fix Settings button, amdgcf.dat backup, fixed Tools toggles \u0026 diagnostics).",
     "delta":  {
                   "min_from_version":  "4.0",
                   "requires_offline":  false,
-                  "fsr4_url":  "https://github.com/Ex1ze4456/AMD-BC160-Driver-and-UMD-Swapper/releases/download/v4.0/BC160-v4.0.4-Hotfix-Patch.zip",
-                  "fsr4_sha256":  "B878EC94EB05BAB00EE3C14AFFA9C586900E47E5573B5A114C04A81FEA8BEFCB",
-                  "fsr4_size":  330532,
-                  "clean_url":  "https://github.com/Ex1ze4456/AMD-BC160-Driver-and-UMD-Swapper/releases/download/v4.0/BC160-v4.0.4-Hotfix-Patch.zip",
-                  "clean_sha256":  "B878EC94EB05BAB00EE3C14AFFA9C586900E47E5573B5A114C04A81FEA8BEFCB",
-                  "clean_size":  330532
+                  "fsr4_url":  "https://github.com/Ex1ze4456/AMD-BC160-Driver-and-UMD-Swapper/releases/download/v4.0/BC160-v4.0.5-Hotfix-Patch.zip",
+                  "fsr4_sha256":  "4F483248EA5114B3363065C131A0168C6E9BA5FF619C218365C15470FC06F1AC",
+                  "fsr4_size":  334294,
+                  "clean_url":  "https://github.com/Ex1ze4456/AMD-BC160-Driver-and-UMD-Swapper/releases/download/v4.0/BC160-v4.0.5-Hotfix-Patch.zip",
+                  "clean_sha256":  "4F483248EA5114B3363065C131A0168C6E9BA5FF619C218365C15470FC06F1AC",
+                  "clean_size":  334294
               },
     "full":  {
                  "requires_offline":  true,
                  "fsr4_url":  "https://github.com/Ex1ze4456/AMD-BC160-Driver-and-UMD-Swapper/releases/download/v4.0/BC160-WHQL-AllInOne-26.11.2-Native-v4.0.7z",
-                 "fsr4_sha256":  "75118DEC247147B667AF5F7DEC6EFE86D2EF11AAF1DDD27E92A4291002F25B1D",
-                 "fsr4_size":  1023623165,
+                 "fsr4_sha256":  "A456624F63ACAB79D93E4D1862B926A0C207A841BB32FB53913DED4DD3B008E5",
+                 "fsr4_size":  1023628532,
                  "clean_url":  "https://github.com/Ex1ze4456/AMD-BC160-Driver-and-UMD-Swapper/releases/download/v4.0/BC160-WHQL-AllInOne-26.11.2-Native-v4.0.7z",
-                 "clean_sha256":  "75118DEC247147B667AF5F7DEC6EFE86D2EF11AAF1DDD27E92A4291002F25B1D",
-                 "clean_size":  1023623165
+                 "clean_sha256":  "A456624F63ACAB79D93E4D1862B926A0C207A841BB32FB53913DED4DD3B008E5",
+                 "clean_size":  1023628532
              },
     "log_upload_url":  "https://bc160-log-relay.vercel.app/api/upload",
     "log_upload_urls":  [
