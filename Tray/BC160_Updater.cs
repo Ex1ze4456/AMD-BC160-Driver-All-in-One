@@ -297,7 +297,7 @@ namespace BC160Updater
     // =========================================================================
     internal sealed class LocalStatus
     {
-        public string PackageVersion = "4.0.5";
+        public string PackageVersion = "4.0.6";
         public string Edition        = "FSR4-Lite"; // "FSR4-Lite" or "Clean"
         public string BcKeyIndex     = "";
         public string BcKeyPath      = "";
@@ -741,7 +741,11 @@ namespace BC160Updater
                     {
                         if (d.ContainsKey("version") && d["version"] != null) st.PackageVersion = d["version"].ToString();
                         if (d.ContainsKey("edition") && d["edition"] != null) st.Edition = d["edition"].ToString();
-                        if (d.ContainsKey("install_dir") && d["install_dir"] != null) st.InstallDir = d["install_dir"].ToString();
+                        if (d.ContainsKey("install_dir") && d["install_dir"] != null)
+                        {
+                            string candDir = d["install_dir"].ToString();
+                            st.InstallDir = IsValidPackDir(candDir) ? candDir : "";
+                        }
                     }
                 }
                 catch { }
@@ -984,6 +988,89 @@ namespace BC160Updater
             return 0;
         }
 
+        public static bool IsValidPackDir(string dir)
+        {
+            if (string.IsNullOrWhiteSpace(dir)) return false;
+            try
+            {
+                string full = Path.GetFullPath(dir).TrimEnd('\\');
+                string root = (Path.GetPathRoot(full) ?? "").TrimEnd('\\');
+                if (string.Equals(full, root, StringComparison.OrdinalIgnoreCase)) return false;
+                return Directory.Exists(full)
+                    && File.Exists(Path.Combine(full, "BC160_Installer.exe"))
+                    && File.Exists(Path.Combine(full, @"Data\Install_BC160_WHQL_v3.0.ps1"));
+            }
+            catch { return false; }
+        }
+
+        public static RemoteManifest ParseManifestJson(string json, LocalStatus local)
+        {
+            var m = new RemoteManifest();
+            try
+            {
+                var js = new JavaScriptSerializer();
+                var root = js.Deserialize<Dictionary<string, object>>(json);
+                if (root == null) { m.ErrorMessage = "Пустой ответ манифеста."; return m; }
+
+                m.LatestVersion = Str(root, "latest_version");
+                string updType  = Str(root, "update_type", "hotfix").Trim().ToLowerInvariant();
+                m.UpdateType    = updType;
+                string baseVer  = Str(root, "base_version");
+                m.UmdVersion    = Str(root, "umd_version");
+                m.KmdVersions   = Str(root, "kmd_versions");
+                m.ReleaseUrl    = Str(root, "release_url", m.ReleaseUrl);
+                m.ChangelogRu   = Str(root, "changelog_ru");
+                m.ChangelogEn   = Str(root, "changelog_en");
+                string singleLogUrl = Str(root, "log_upload_url");
+                if (!string.IsNullOrWhiteSpace(singleLogUrl)) m.LogUploadUrls.Add(singleLogUrl.Trim());
+                if (root.ContainsKey("log_upload_urls") && root["log_upload_urls"] is object[])
+                {
+                    foreach (var o in (object[])root["log_upload_urls"])
+                    {
+                        string u = o != null ? o.ToString().Trim() : "";
+                        if (!string.IsNullOrEmpty(u) && !m.LogUploadUrls.Contains(u)) m.LogUploadUrls.Add(u);
+                    }
+                }
+
+                bool isFsr4 = local.Edition.IndexOf("FSR4", StringComparison.OrdinalIgnoreCase) >= 0;
+                var delta = root.ContainsKey("delta") ? root["delta"] as Dictionary<string, object> : null;
+                var full  = root.ContainsKey("full")  ? root["full"]  as Dictionary<string, object> : null;
+
+                bool isMajor        = (updType == "major" || updType == "breaking");
+                bool forceFull      = isMajor || (updType == "full");
+                m.ForceCleanInstall = Bool(root, "force_clean_install", isMajor);
+                m.WipeOldPackage    = Bool(root, "wipe_old_package", isMajor);
+                m.PreserveSppt      = Bool(root, "preserve_sppt", !isMajor);
+                bool hasPackDir     = IsValidPackDir(local.InstallDir);
+
+                if (!forceFull && !m.ForceCleanInstall && delta != null)
+                {
+                    string minFrom = Str(delta, "min_from_version");
+                    if (string.IsNullOrEmpty(minFrom)) minFrom = baseVer;
+                    string dUrl    = Str(delta, isFsr4 ? "fsr4_url" : "clean_url");
+                    if (!string.IsNullOrEmpty(dUrl) && hasPackDir && (string.IsNullOrEmpty(minFrom) || CompareVersions(local.PackageVersion, minFrom) >= 0))
+                    {
+                        m.IsDelta         = true;
+                        m.RequiresOffline = Bool(delta, "requires_offline", false);
+                        m.DownloadUrl     = dUrl;
+                        m.ExpectedSha256  = Str(delta, isFsr4 ? "fsr4_sha256" : "clean_sha256");
+                        m.ExpectedSize    = Long(delta, isFsr4 ? "fsr4_size" : "clean_size");
+                    }
+                }
+
+                if (string.IsNullOrEmpty(m.DownloadUrl) && full != null)
+                {
+                    m.IsDelta         = false;
+                    m.RequiresOffline = Bool(full, "requires_offline", true);
+                    m.DownloadUrl     = Str(full, isFsr4 ? "fsr4_url" : "clean_url");
+                    m.ExpectedSha256  = Str(full, isFsr4 ? "fsr4_sha256" : "clean_sha256");
+                    m.ExpectedSize    = Long(full, isFsr4 ? "fsr4_size" : "clean_size");
+                }
+            }
+            catch (Exception ex) { m.ErrorMessage = ex.Message; }
+            return m;
+        }
+
         public static RemoteManifest FetchManifest(LocalStatus local)
         {
             var m = new RemoteManifest();
@@ -1006,66 +1093,7 @@ namespace BC160Updater
                         wc.Headers.Remove("Accept");
                         json = wc.DownloadString(ManifestUrl + "?t=" + DateTime.UtcNow.Ticks);
                     }
-
-                    var js = new JavaScriptSerializer();
-                    var root = js.Deserialize<Dictionary<string, object>>(json);
-                    if (root == null) { m.ErrorMessage = "Пустой ответ манифеста."; return m; }
-
-                    m.LatestVersion = Str(root, "latest_version");
-                    string updType  = Str(root, "update_type", "hotfix").Trim().ToLowerInvariant();
-                    m.UpdateType    = updType;
-                    string baseVer  = Str(root, "base_version");
-                    m.UmdVersion    = Str(root, "umd_version");
-                    m.KmdVersions   = Str(root, "kmd_versions");
-                    m.ReleaseUrl    = Str(root, "release_url", m.ReleaseUrl);
-                    m.ChangelogRu   = Str(root, "changelog_ru");
-                    m.ChangelogEn   = Str(root, "changelog_en");
-                    string singleLogUrl = Str(root, "log_upload_url");
-                    if (!string.IsNullOrWhiteSpace(singleLogUrl)) m.LogUploadUrls.Add(singleLogUrl.Trim());
-                    if (root.ContainsKey("log_upload_urls") && root["log_upload_urls"] is object[])
-                    {
-                        foreach (var o in (object[])root["log_upload_urls"])
-                        {
-                            string u = o != null ? o.ToString().Trim() : "";
-                            if (!string.IsNullOrEmpty(u) && !m.LogUploadUrls.Contains(u)) m.LogUploadUrls.Add(u);
-                        }
-                    }
-
-                    bool isFsr4 = local.Edition.IndexOf("FSR4", StringComparison.OrdinalIgnoreCase) >= 0;
-
-                    var delta = root.ContainsKey("delta") ? root["delta"] as Dictionary<string, object> : null;
-                    var full  = root.ContainsKey("full")  ? root["full"]  as Dictionary<string, object> : null;
-
-                    bool isMajor      = (updType == "major" || updType == "breaking");
-                    bool forceFull    = isMajor || (updType == "full");
-                    m.ForceCleanInstall = Bool(root, "force_clean_install", isMajor);
-                    m.WipeOldPackage    = Bool(root, "wipe_old_package", isMajor);
-                    m.PreserveSppt      = Bool(root, "preserve_sppt", !isMajor);
-                    bool hasPackDir   = !string.IsNullOrEmpty(local.InstallDir) && Directory.Exists(local.InstallDir);
-
-                    if (!forceFull && !m.ForceCleanInstall && delta != null)
-                    {
-                        string minFrom = Str(delta, "min_from_version");
-                        if (string.IsNullOrEmpty(minFrom)) minFrom = baseVer;
-                        string dUrl    = Str(delta, isFsr4 ? "fsr4_url" : "clean_url");
-                        if (!string.IsNullOrEmpty(dUrl) && hasPackDir && (string.IsNullOrEmpty(minFrom) || CompareVersions(local.PackageVersion, minFrom) >= 0))
-                        {
-                            m.IsDelta         = true;
-                            m.RequiresOffline = Bool(delta, "requires_offline", false);
-                            m.DownloadUrl     = dUrl;
-                            m.ExpectedSha256  = Str(delta, isFsr4 ? "fsr4_sha256" : "clean_sha256");
-                            m.ExpectedSize    = Long(delta, isFsr4 ? "fsr4_size" : "clean_size");
-                        }
-                    }
-
-                    if (string.IsNullOrEmpty(m.DownloadUrl) && full != null)
-                    {
-                        m.IsDelta         = false;
-                        m.RequiresOffline = Bool(full, "requires_offline", true);
-                        m.DownloadUrl     = Str(full, isFsr4 ? "fsr4_url" : "clean_url");
-                        m.ExpectedSha256  = Str(full, isFsr4 ? "fsr4_sha256" : "clean_sha256");
-                        m.ExpectedSize    = Long(full, isFsr4 ? "fsr4_size" : "clean_size");
-                    }
+                    return ParseManifestJson(json, local);
                 }
             }
             catch (Exception ex)
@@ -3536,7 +3564,10 @@ namespace BC160Updater
 
         private static void SafeFileOverwrite(string src, string dst)
         {
-            Directory.CreateDirectory(Path.GetDirectoryName(dst));
+            string dir = Path.GetDirectoryName(dst);
+            string nm  = Path.GetFileName(dst);
+            Directory.CreateDirectory(dir);
+            try { foreach (var old in Directory.GetFiles(dir, nm + ".old_*")) try { File.Delete(old); } catch { } } catch { }
             try
             {
                 File.Copy(src, dst, true);
@@ -3570,11 +3601,12 @@ namespace BC160Updater
         private void ApplyOrLaunchExtracted(string extractDir, bool isDelta, RemoteManifest remote)
         {
             // 1) Delta / Hotfix patch: apply cleanly inside BC160_Updater
-            string destPackDir = (!string.IsNullOrEmpty(_local.InstallDir) && Directory.Exists(_local.InstallDir))
+            string destPackDir = Engine.IsValidPackDir(_local.InstallDir)
                 ? _local.InstallDir
                 : GetTargetInstallDir();
-            if (isDelta && Directory.Exists(destPackDir))
+            if (isDelta && Engine.IsValidPackDir(destPackDir))
             {
+                bool updaterSelfUpdated = false;
                 foreach (var f in Directory.GetFiles(extractDir, "*", SearchOption.AllDirectories))
                 {
                     string rel = f.Substring(extractDir.Length).TrimStart('\\');
@@ -3585,7 +3617,10 @@ namespace BC160Updater
                     if (fn.Equals("BC160_FSR4_Tray.exe", StringComparison.OrdinalIgnoreCase) && File.Exists(Path.Combine(Engine.CustomRoot, fn)))
                         try { SafeFileOverwrite(f, Path.Combine(Engine.CustomRoot, fn)); } catch { }
                     else if (fn.Equals("BC160_Updater.exe", StringComparison.OrdinalIgnoreCase))
+                    {
+                        updaterSelfUpdated = true;
                         try { SafeFileOverwrite(f, Path.Combine(Engine.CustomRoot, fn)); } catch { }
+                    }
                     else if (fn.Equals("Collect_BC160_Diagnostics.ps1", StringComparison.OrdinalIgnoreCase) || fn.Equals("Install_BC160_WHQL_v3.0.ps1", StringComparison.OrdinalIgnoreCase))
                         try { SafeFileOverwrite(f, Path.Combine(Engine.CustomRoot, fn)); } catch { }
                 }
@@ -3610,7 +3645,9 @@ namespace BC160Updater
 
                 RefreshLocalState();
                 _pbDownload.Value = 100;
-                _lblUpdProgress.Text = "Обновление v" + _remote.LatestVersion + " установлено.";
+                _lblUpdProgress.Text = updaterSelfUpdated
+                    ? ("Обновление v" + _remote.LatestVersion + " установлено. Перезапустите апдейтер для нового интерфейса.")
+                    : ("Обновление v" + _remote.LatestVersion + " установлено.");
                 if (_remote != null && Engine.CompareVersions(_remote.LatestVersion, _local.PackageVersion) <= 0)
                 {
                     _cardUpdate.LeftAccent = Theme.OkGreen;
