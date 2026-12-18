@@ -1,21 +1,21 @@
 {
-    "latest_version":  "4.0.1",
+    "latest_version":  "4.0.2",
     "update_type":  "hotfix",
     "base_version":  "4.0",
     "umd_version":  "26.11.2",
     "kmd_versions":  "Native WHQL 26.11.2 (32.0.21045.29003)",
     "release_url":  "https://github.com/Ex1ze4456/AMD-BC160-Driver-and-UMD-Swapper/releases/tag/v4.0",
-    "changelog_ru":  "• Хотфикс v4.0.1: исправлена работа нативного FSR 4.1.2 без перезагрузки на драйвере 26.11.2 (подмена amdxc64/amdxcffx64 напрямую в DriverStore, без смены кэшированного пути в реестре)\\n• Исправлено отображение реального статуса FSR 4 в BC160_FSR4_Tray и BC160_Updater\\n• Для уже установленного v4.0 скачивается только патч (~140 КБ); для перехода с v3.x — полный архив v4.0",
-    "changelog_en":  "• Hotfix v4.0.1: fixed zero-reboot native FSR 4.1.2 activation on 26.11.2 (in-place DriverStore amdxc64/amdxcffx64 swap instead of changing cached registry path)\\n• Fixed real FSR 4 status detection in BC160_FSR4_Tray and BC160_Updater\\n• Existing v4.0 users download only the ~140 KB hotfix; v3.x users download the full v4.0 package",
+    "changelog_ru":  "• Хотфикс v4.0.2: фикс залипа SMC и 100% турбины при переходе с Radeon.ID / v3.x (патч amdgcf.dat и отключение BACO выполняются ДО привязки устройства, убран лишний горячий ресет до перезагрузки)\\n• Фикс видеовыхода Mini-DP при установке через временную карту NVIDIA/Intel (KMD_EnableDceVmSupport=1 и KMD_BackingStoreMgrEnabled=0 всегда прописываются на сервис 26.11.2)\\n• Убрано ложное предупреждение Adrenalin (pa-300) до перезагрузки\\n• На слепых сборках отключены GFXOFF / Gfx PowerGating и добавлен KMD_TdrDelayInSeconds=10\\n• Включает фикс v4.0.1 (работающий нативный FSR 4.1.2 без перезагрузки)",
+    "changelog_en":  "• Hotfix v4.0.2: fixed Navi 12 SMC / 100% fan lockup when migrating from Radeon.ID / v3.x (amdgcf.dat patch and BACO disable now apply BEFORE device bind; removed redundant hot-reset before reboot)\\n• Fixed Mini-DP output when installing via a temporary NVIDIA/Intel display GPU (KMD_EnableDceVmSupport=1 and KMD_BackingStoreMgrEnabled=0 now always apply on the 26.11.2 service)\\n• Removed pre-reboot Adrenalin pa-300 warning popup\\n• Disabled GFXOFF / Gfx PowerGating and set KMD_TdrDelayInSeconds=10 on headless setups\\n• Includes v4.0.1 zero-reboot FSR 4.1.2 fix",
     "delta":  {
                   "min_from_version":  "4.0",
                   "requires_offline":  false,
-                  "fsr4_url":  "https://github.com/Ex1ze4456/AMD-BC160-Driver-and-UMD-Swapper/releases/download/v4.0/BC160-v4.0.1-Hotfix-Patch.zip",
-                  "fsr4_sha256":  "9D492CED9A0F7225F7EE6E5A640881B2AF4F755A06D2DC8F6679D9BB8A3E4223",
-                  "fsr4_size":  229469,
-                  "clean_url":  "https://github.com/Ex1ze4456/AMD-BC160-Driver-and-UMD-Swapper/releases/download/v4.0/BC160-v4.0.1-Hotfix-Patch.zip",
-                  "clean_sha256":  "9D492CED9A0F7225F7EE6E5A640881B2AF4F755A06D2DC8F6679D9BB8A3E4223",
-                  "clean_size":  229469
+                  "fsr4_url":  "https://github.com/Ex1ze4456/AMD-BC160-Driver-and-UMD-Swapper/releases/download/v4.0/BC160-v4.0.2-Hotfix-Patch.zip",
+                  "fsr4_sha256":  "8F29A4C4DF62C4DF4052B7250356E67814BAFE628AF94C4581883D5D3533DB95",
+                  "fsr4_size":  230294,
+                  "clean_url":  "https://github.com/Ex1ze4456/AMD-BC160-Driver-and-UMD-Swapper/releases/download/v4.0/BC160-v4.0.2-Hotfix-Patch.zip",
+                  "clean_sha256":  "8F29A4C4DF62C4DF4052B7250356E67814BAFE628AF94C4581883D5D3533DB95",
+                  "clean_size":  230294
               },
     "full":  {
                  "requires_offline":  true,
