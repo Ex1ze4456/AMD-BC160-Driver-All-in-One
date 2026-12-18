@@ -247,7 +247,7 @@ namespace BC160Fsr4Tray
             Size = new Size(38, 18);
             Cursor = Cursors.Hand;
         }
-        protected override void OnClick(EventArgs e) { Checked = !Checked; base.OnClick(e); }
+        protected override void OnClick(EventArgs e) { if (!Enabled) return; Checked = !Checked; base.OnClick(e); }
         protected override void OnPaint(PaintEventArgs e)
         {
             var g = e.Graphics;
@@ -522,6 +522,8 @@ namespace BC160Fsr4Tray
                         {
                             if (img.StartsWith(@"\SystemRoot\", StringComparison.OrdinalIgnoreCase))
                                 img = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), img.Substring(12));
+                            else if (img.StartsWith(@"System32\", StringComparison.OrdinalIgnoreCase))
+                                img = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), img);
                             var dir = Path.GetDirectoryName(img);
                             if (!string.IsNullOrEmpty(dir) && Directory.Exists(dir)) return Path.Combine(dir, "amdxcffx64.dll");
                         }
@@ -780,6 +782,8 @@ namespace BC160Fsr4Tray
                         SafeReplace(stockFfx, dsFfx);
                         if (File.Exists(activeXc))  try { SafeReplace(stockXc, activeXc); } catch { }
                         if (File.Exists(activeFfx)) try { SafeReplace(stockFfx, activeFfx); } catch { }
+                        using (var umd = k.OpenSubKey("UMD", true))
+                            if (umd != null) try { umd.DeleteValue("FsrOverride", false); } catch { }
                     }
                     else
                     {
