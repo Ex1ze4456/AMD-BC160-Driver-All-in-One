@@ -318,6 +318,12 @@ namespace BC160Updater
         public bool   MpoDisabled    = false;
         public bool   BootWakeActive = false;
         public bool   HasFsr4Assets  = false;
+        public bool   IsNative26     = false;
+        public int    BacoSupport    = -1;
+        public int    GfxOffControl  = -1;
+        public int    BackingStore   = -1;
+        public int    KmdTdrDelay    = -1;
+        public string LegacyNvidia   = "";
         public string Fsr4ShortMode  = "none";
         public string InstallDir     = "";
     }
@@ -811,6 +817,7 @@ namespace BC160Updater
 
             // FSR 4 mode check (on Native 26.11.2, D3D12 loads amdxc64/amdxcffx64 directly from DriverStore)
             bool isNative26 = st.DriverVer.StartsWith("32.0.21045.");
+            st.IsNative26 = isNative26;
             string xc  = (isNative26 && !string.IsNullOrEmpty(st.DriverStoreDir) && File.Exists(Path.Combine(st.DriverStoreDir, "amdxc64.dll")))
                 ? Path.Combine(st.DriverStoreDir, "amdxc64.dll")
                 : Path.Combine(UmdDir, "amdxc64.dll");
@@ -833,7 +840,60 @@ namespace BC160Updater
                 st.Fsr4Mode = "Stock AMD (Античит OK)"; st.Fsr4ShortMode = "stock";
             }
 
-            st.HasOd8Bridge = File.Exists(Path.Combine(CNextDir, "atiadlxx.dll")) || File.Exists(Path.Combine(CNextDir, "atiadlxx_od8.dll"));
+            st.HasOd8Bridge = isNative26 || File.Exists(Path.Combine(CNextDir, "atiadlxx.dll")) || File.Exists(Path.Combine(CNextDir, "atiadlxx_od8.dll"));
+            if (!string.IsNullOrEmpty(st.BcKeyPath))
+            {
+                try
+                {
+                    using (var bk = Registry.LocalMachine.OpenSubKey(st.BcKeyPath, false))
+                    {
+                        if (bk != null)
+                        {
+                            object b1 = bk.GetValue("PP_EnableBACOSupportFeature");
+                            if (b1 is int) st.BacoSupport = (int)b1;
+                            object g1 = bk.GetValue("PP_GfxOffControl");
+                            if (g1 is int) st.GfxOffControl = (int)g1;
+                            object bs = bk.GetValue("KMD_BackingStoreMgrEnabled");
+                            if (bs is int) st.BackingStore = (int)bs;
+                            object td = bk.GetValue("KMD_TdrDelayInSeconds");
+                            if (td is int) st.KmdTdrDelay = (int)td;
+                        }
+                    }
+                }
+                catch { }
+            }
+            // Detect legacy NVIDIA Tesla/Fermi (driver < 470.00 -> WDDM 1.2/2.3)
+            try
+            {
+                using (var cls = Registry.LocalMachine.OpenSubKey(ClassRegSub, false))
+                {
+                    if (cls != null)
+                    {
+                        foreach (var sub in cls.GetSubKeyNames())
+                        {
+                            if (sub.Length != 4) continue;
+                            using (var k = cls.OpenSubKey(sub, false))
+                            {
+                                if (k == null) continue;
+                                string mid = (k.GetValue("MatchingDeviceId") as string) ?? "";
+                                string dv  = (k.GetValue("DriverVersion") as string) ?? "";
+                                if (mid.IndexOf("ven_10de", StringComparison.OrdinalIgnoreCase) >= 0 && dv.Length >= 6)
+                                {
+                                    string clean = dv.Replace(".", "");
+                                    int nvNum;
+                                    if (clean.Length >= 5 && int.TryParse(clean.Substring(clean.Length - 5, 5), out nvNum) && nvNum < 47000)
+                                    {
+                                        string nd = (k.GetValue("DriverDesc") as string) ?? "NVIDIA GPU";
+                                        st.LegacyNvidia = nd + " (" + dv + ")";
+                                        break;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            catch { }
             if (!st.HybridModeActive)
             {
                 foreach (var svc in new[] { @"SYSTEM\CurrentControlSet\Services\amduw23g-206089-9b4af6e9", @"SYSTEM\CurrentControlSet\Services\amduw23g", @"SYSTEM\CurrentControlSet\Services\amdwddmg" })
@@ -1364,16 +1424,25 @@ namespace BC160Updater
                 string tmpOut = Path.Combine(Path.GetTempPath(), "bc160_diag_" + Guid.NewGuid().ToString("N") + ".txt");
                 try
                 {
-                    RunHidden("powershell.exe", "-NoProfile -ExecutionPolicy Bypass -File \"" + diagScript + "\" -Silent -OutPath \"" + tmpOut + "\"", 45000);
+                    int drc = RunHidden("powershell.exe", "-NoProfile -ExecutionPolicy Bypass -File \"" + diagScript + "\" -Silent -OutPath \"" + tmpOut + "\"", 120000);
                     if (File.Exists(tmpOut))
                     {
                         sb.AppendLine(File.ReadAllText(tmpOut, Encoding.UTF8));
                         try { File.Delete(tmpOut); } catch { }
                     }
+                    else
+                    {
+                        sb.AppendLine("[WARN] Collect_BC160_Diagnostics.ps1 не создал файл отчёта (exit=" + drc + "). Включена краткая сводка:");
+                        diagScript = null;
+                    }
                 }
-                catch { }
+                catch (Exception dex)
+                {
+                    sb.AppendLine("[WARN] Ошибка запуска Collect_BC160_Diagnostics.ps1: " + dex.Message);
+                    diagScript = null;
+                }
             }
-            else
+            if (diagScript == null)
             {
                 // Standalone fallback collector (pure C# + PowerShell one-shot)
                 sb.AppendLine("[1. SYSTEM & BC-160 SUMMARY]");
@@ -2170,11 +2239,29 @@ namespace BC160Updater
         private void SyncToolStates()
         {
             if (_local == null || _dtUmd == null) return;
-            SetDynVisual(_dtUmd,      _stUmd,      _local.Umd26112Active,   "ВКЛ", "СТОК");
-            SetDynVisual(_dtOd8,      _stOd8,      _local.HasOd8Bridge,     "ВКЛ", "EAC");
+            if (_local.IsNative26)
+            {
+                SetDynVisual(_dtUmd, _stUmd, true, "ВСТРОЕН", "СТОК");
+                SetDynVisual(_dtOd8, _stOd8, true, "НАТИВ",   "EAC");
+                _dtUmd.Enabled = !_isBusy && false;
+                _dtOd8.Enabled = !_isBusy && false;
+            }
+            else
+            {
+                SetDynVisual(_dtUmd, _stUmd, _local.Umd26112Active, "ВКЛ", "СТОК");
+                SetDynVisual(_dtOd8, _stOd8, _local.HasOd8Bridge,   "ВКЛ", "EAC");
+                _dtUmd.Enabled = !_isBusy;
+                _dtOd8.Enabled = !_isBusy;
+            }
             SetDynVisual(_dtHybrid,   _stHybrid,   _local.HybridModeActive, "ВКЛ", "ВЫКЛ");
             SetDynVisual(_dtMpo,      _stMpo,      _local.MpoDisabled,      "ВЫКЛ MPO", "СТОК");
             SetDynVisual(_dtBootWake, _stBootWake, _local.BootWakeActive,   "ВКЛ", "ВЫКЛ");
+
+            if (_lblToolsStatus != null && !string.IsNullOrEmpty(_local.LegacyNvidia))
+            {
+                _lblToolsStatus.ForeColor = Theme.WarnAmber;
+                _lblToolsStatus.Text = "[!] Старая NVIDIA (" + _local.LegacyNvidia + "): WDDM < 2.0 не поддерживает выбор BC-160 в Настройках Windows!";
+            }
 
             if (_togDesktopMenu != null)
                 _togDesktopMenu.SetCheckedSilent(Engine.IsDesktopMenuEnabled());
@@ -2199,7 +2286,10 @@ namespace BC160Updater
 
         private void SetToolsUiEnabled(bool en)
         {
-            foreach (var t in new[] { _dtUmd, _dtOd8, _dtHybrid, _dtMpo, _dtBootWake })
+            bool nat26 = (_local != null && _local.IsNative26);
+            if (_dtUmd != null) _dtUmd.Enabled = en && !nat26;
+            if (_dtOd8 != null) _dtOd8.Enabled = en && !nat26;
+            foreach (var t in new[] { _dtHybrid, _dtMpo, _dtBootWake })
                 if (t != null) t.Enabled = en;
             foreach (var b in new[] { _btnToolFsrLite, _btnToolFsrFull, _btnToolFsrStock, _btnVerifyEac, _btnVerifyDiag })
                 if (b != null) b.Enabled = en;
@@ -2860,9 +2950,11 @@ namespace BC160Updater
             sb.AppendLine("  Версия пакета    : v" + _local.PackageVersion + " (" + _local.Edition + ")");
             sb.AppendLine("  Стек UMD         : " + _local.UmdVersion);
             sb.AppendLine("  Режим FSR 4      : " + _local.Fsr4Mode);
-            sb.AppendLine("  OD8 Tuning Bridge: " + (_local.HasOd8Bridge ? "Активен (CNext\\atiadlxx_od8.dll)" : "Отключён"));
+            sb.AppendLine("  OD8 Tuning Bridge: " + (_local.IsNative26 ? "Нативный WHQL ADL 7.25.10.1590 (мост не нужен)" : (_local.HasOd8Bridge ? "Активен (CNext\\atiadlxx_od8.dll)" : "Отключён")));
             sb.AppendLine("  SPPT таблица     : " + (_local.SpptBytes >= 1000 ? (_local.SpptBytes + " байт (активна)") : "Отсутствует (сток VBIOS)"));
-            sb.AppendLine("  DCE VM Mini-DP   : KMD_EnableDceVmSupport = " + (_local.DceVm >= 0 ? _local.DceVm.ToString() : "(не задан)"));
+            sb.AppendLine("  DCE VM / BACO    : KMD_EnableDceVmSupport=" + (_local.DceVm >= 0 ? _local.DceVm.ToString() : "-") + " | BACO=" + (_local.BacoSupport >= 0 ? _local.BacoSupport.ToString() : "-") + " | GfxOff=" + (_local.GfxOffControl >= 0 ? _local.GfxOffControl.ToString() : "-") + " | BackStore=" + (_local.BackingStore >= 0 ? _local.BackingStore.ToString() : "-") + " | KMD_Tdr=" + (_local.KmdTdrDelay >= 0 ? _local.KmdTdrDelay.ToString() : "-"));
+            if (!string.IsNullOrEmpty(_local.LegacyNvidia))
+                sb.AppendLine("  [!] NVIDIA <470  : " + _local.LegacyNvidia + " (WDDM < 2.0 — не подходит для Hybrid Mode!)");
             sb.AppendLine("  DisableWorkst.   : " + (_local.DisableWs >= 0 ? _local.DisableWs.ToString() : "(не задан)"));
             sb.AppendLine("  Звук Mini-DP     : " + _local.DpAudioStatus);
             sb.AppendLine("  Меню ПКМ стола   : " + (Engine.IsDesktopMenuEnabled() ? "Включено (AMD BC-160 Software)" : "Отключено"));
@@ -3145,6 +3237,8 @@ namespace BC160Updater
                     if (fn.Equals("BC160_FSR4_Tray.exe", StringComparison.OrdinalIgnoreCase) && File.Exists(Path.Combine(Engine.CustomRoot, fn)))
                         try { SafeFileOverwrite(f, Path.Combine(Engine.CustomRoot, fn)); } catch { }
                     else if (fn.Equals("BC160_Updater.exe", StringComparison.OrdinalIgnoreCase))
+                        try { SafeFileOverwrite(f, Path.Combine(Engine.CustomRoot, fn)); } catch { }
+                    else if (fn.Equals("Collect_BC160_Diagnostics.ps1", StringComparison.OrdinalIgnoreCase) || fn.Equals("Install_BC160_WHQL_v3.0.ps1", StringComparison.OrdinalIgnoreCase))
                         try { SafeFileOverwrite(f, Path.Combine(Engine.CustomRoot, fn)); } catch { }
                 }
 
