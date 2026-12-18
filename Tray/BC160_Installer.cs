@@ -639,13 +639,14 @@ namespace BC160Installer
             try { using (var k = Registry.CurrentUser.CreateSubKey(@"Software\BC160_FSR4_Tray")) if (k != null) k.SetValue("UiLang", lang, RegistryValueKind.String); } catch { }
             if (_lblLangRu != null) _lblLangRu.ForeColor = IsRu ? Theme.AmdRed : Theme.TextSecondary;
             if (_lblLangEn != null) _lblLangEn.ForeColor = !IsRu ? Theme.AmdRed : Theme.TextSecondary;
-            Text = T("AMD BC-160 — Установщик драйвера WHQL v4.0.4", "AMD BC-160 — WHQL Driver Installer v4.0.4");
+            Text = T("AMD BC-160 — Установщик драйвера WHQL v4.0.5", "AMD BC-160 — WHQL Driver Installer v4.0.5");
             foreach (var a in _i18n) a();
             LayoutHeaderTabs();
             UpdateNetWarnText();
             PopulateHwCard();
             SyncDynamicStates();
             RenderReadinessReport();
+            ApplyForcedMajorBanner();
             SwitchTab(_activeTab);
         }
 
@@ -674,6 +675,9 @@ namespace BC160Installer
         private string _selKmd  = "26.11.2";
         private string _selSppt = "safe";
         private string _selFsr4 = "lite";
+        private readonly bool _forceCleanInstall;
+        private readonly bool _fromUpdater;
+        private readonly bool _resetSppt;
 
         // Verify tab
         private TextBox _txtVerifyLog;
@@ -686,8 +690,13 @@ namespace BC160Installer
         private ListBox _lbReady;
         private bool _readyLoading;
 
-        public InstallerForm()
+        public InstallerForm() : this(false, false, false) { }
+
+        public InstallerForm(bool forceCleanInstall, bool fromUpdater, bool resetSppt)
         {
+            _forceCleanInstall = forceCleanInstall;
+            _fromUpdater       = fromUpdater;
+            _resetSppt         = resetSppt;
             _lang = LoadSavedLang();
             _hw = HwProbe.Collect();
             _selKmd = _hw.RecommendedKmd;
@@ -698,7 +707,7 @@ namespace BC160Installer
             BackColor       = Theme.BgWindow;
             ForeColor       = Theme.TextPrimary;
             Font            = Theme.FontBody;
-            Text            = T("AMD BC-160 — Установщик драйвера WHQL v4.0.4", "AMD BC-160 — WHQL Driver Installer v4.0.4");
+            Text            = T("AMD BC-160 — Установщик драйвера WHQL v4.0.5", "AMD BC-160 — WHQL Driver Installer v4.0.5");
             DoubleBuffered  = true;
 
             BuildHeader();
@@ -707,8 +716,40 @@ namespace BC160Installer
             BuildToolsPage();
             BuildVerifyPage();
 
+            if (_forceCleanInstall && _togCleanInstall != null)
+            {
+                _togCleanInstall.SetCheckedSilent(true);
+                _togCleanInstall.Enabled = false;
+            }
+            if (_resetSppt && _btnSpptSafe != null)
+            {
+                _selSppt = "safe";
+                _btnSpptSafe.IsSelected = true; _btnSpptOc.IsSelected = false; _btnSpptNone.IsSelected = false;
+            }
+
             SetLanguage(_lang);
             SwitchTab(0);
+        }
+
+        private void ApplyForcedMajorBanner()
+        {
+            if (!_forceCleanInstall || _txtLog == null || _isBusy) return;
+            _lblStatus.ForeColor = Theme.WarnAmber;
+            _lblStatus.Text = T("КРУПНЫЙ РЕЛИЗ: принудительная чистая переустановка", "MAJOR RELEASE: forced Clean Install active");
+            if (_txtLog.Text.IndexOf("MAJOR RELEASE", StringComparison.OrdinalIgnoreCase) < 0 &&
+                _txtLog.Text.IndexOf("КРУПНЫЙ РЕЛИЗ", StringComparison.OrdinalIgnoreCase) < 0)
+            {
+                string warn = T(
+                    "[КРУПНЫЙ РЕЛИЗ] Обнаружено кардинальное обновление пакета.\r\nВключена обязательная чистая переустановка (Clean Install): старый видеодрайвер AMD, Adrenalin и кэш шейдеров будут удалены подчистую перед установкой новой версии.\r\n" +
+                    (_resetSppt ? "Профиль SPPT сброшен на Safe Stock 1570 МГц.\r\n" : "") +
+                    (_fromUpdater ? "Резервная копия старой версии уже сохранена в BC160_Updater.\r\n" : "") +
+                    "--------------------------------------------------------------------------------\r\n",
+                    "[MAJOR RELEASE] Breaking/major package update detected.\r\nMandatory Clean Install is locked ON: previous AMD display drivers, Adrenalin and shader cache will be completely wiped before installing the new version.\r\n" +
+                    (_resetSppt ? "SPPT profile reset to Safe Stock 1570 MHz.\r\n" : "") +
+                    (_fromUpdater ? "A backup of your previous version was saved by BC160_Updater.\r\n" : "") +
+                    "--------------------------------------------------------------------------------\r\n");
+                _txtLog.Text = warn + _txtLog.Text;
+            }
         }
 
         private static void ApplyDarkTheme(Control c)
@@ -744,7 +785,7 @@ namespace BC160Installer
 
             _lblBrand = new Label
             {
-                Text = "BC-160  |  v4.0.4",
+                Text = "BC-160  |  v4.0.5",
                 Font = Theme.FontBrand, ForeColor = Theme.TextPrimary, AutoSize = true, Location = new Point(62, 15), BackColor = Color.Transparent
             };
             _lblBrand.MouseDown += (s, e) => { if (e.Button == MouseButtons.Left) { ReleaseCapture(); SendMessage(Handle, WM_NCLBUTTONDOWN, HT_CAPTION, 0); } };
@@ -1441,7 +1482,7 @@ namespace BC160Installer
             sbArgs.Append(" -InstallMptChoice " + (_togUmd.Checked ? "yes" : "no"));
             sbArgs.Append(" -EnableOd8Choice " + (_togOd8.Checked ? "yes" : "no"));
             if (_hw.IsFsr4Edition) sbArgs.Append(" -Fsr4Choice " + _selFsr4);
-            if (_togCleanInstall.Checked) sbArgs.Append(" -CleanInstall");
+            if (_togCleanInstall.Checked || _forceCleanInstall) sbArgs.Append(" -CleanInstall");
 
             _txtLog.Clear();
             _pbInstall.Value = 5;
@@ -1623,20 +1664,42 @@ namespace BC160Installer
     internal static class Program
     {
         [STAThread]
-        static void Main()
+        static void Main(string[] args)
         {
             if (!HwProbe.IsAdministrator())
             {
                 try
                 {
-                    Process.Start(new ProcessStartInfo(Process.GetCurrentProcess().MainModule.FileName) { UseShellExecute = true, Verb = "runas" });
+                    var argList = new List<string>();
+                    if (args != null)
+                        foreach (var a in args)
+                            argList.Add(a.IndexOf(' ') >= 0 ? ("\"" + a.Replace("\"", "\\\"") + "\"") : a);
+                    Process.Start(new ProcessStartInfo(Process.GetCurrentProcess().MainModule.FileName)
+                    {
+                        Arguments       = string.Join(" ", argList.ToArray()),
+                        UseShellExecute = true,
+                        Verb            = "runas"
+                    });
                 }
                 catch { }
                 return;
             }
+            bool forceClean  = false;
+            bool fromUpdater = false;
+            bool resetSppt   = false;
+            if (args != null)
+            {
+                foreach (var raw in args)
+                {
+                    string a = (raw ?? "").Trim().ToLowerInvariant();
+                    if (a == "--force-clean-install" || a == "-forceclean") forceClean = true;
+                    else if (a == "--from-updater") fromUpdater = true;
+                    else if (a == "--reset-sppt") resetSppt = true;
+                }
+            }
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
-            Application.Run(new InstallerForm());
+            Application.Run(new InstallerForm(forceClean, fromUpdater, resetSppt));
         }
     }
 }
