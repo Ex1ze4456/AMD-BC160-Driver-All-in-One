@@ -1,21 +1,21 @@
 {
-    "latest_version":  "4.0.2",
+    "latest_version":  "4.0.3",
     "update_type":  "hotfix",
     "base_version":  "4.0",
     "umd_version":  "26.11.2",
     "kmd_versions":  "Native WHQL 26.11.2 (32.0.21045.29003)",
     "release_url":  "https://github.com/Ex1ze4456/AMD-BC160-Driver-and-UMD-Swapper/releases/tag/v4.0",
-    "changelog_ru":  "• Хотфикс v4.0.2: фикс залипа SMC и 100% турбины при переходе с Radeon.ID / v3.x (патч amdgcf.dat и отключение BACO выполняются ДО привязки устройства, убран лишний горячий ресет до перезагрузки)\\n• Фикс видеовыхода Mini-DP при установке через временную карту NVIDIA/Intel (KMD_EnableDceVmSupport=1 и KMD_BackingStoreMgrEnabled=0 всегда прописываются на сервис 26.11.2)\\n• Убрано ложное предупреждение Adrenalin (pa-300) до перезагрузки\\n• На слепых сборках отключены GFXOFF / Gfx PowerGating и добавлен KMD_TdrDelayInSeconds=10\\n• Включает фикс v4.0.1 (работающий нативный FSR 4.1.2 без перезагрузки)",
-    "changelog_en":  "• Hotfix v4.0.2: fixed Navi 12 SMC / 100% fan lockup when migrating from Radeon.ID / v3.x (amdgcf.dat patch and BACO disable now apply BEFORE device bind; removed redundant hot-reset before reboot)\\n• Fixed Mini-DP output when installing via a temporary NVIDIA/Intel display GPU (KMD_EnableDceVmSupport=1 and KMD_BackingStoreMgrEnabled=0 now always apply on the 26.11.2 service)\\n• Removed pre-reboot Adrenalin pa-300 warning popup\\n• Disabled GFXOFF / Gfx PowerGating and set KMD_TdrDelayInSeconds=10 on headless setups\\n• Includes v4.0.1 zero-reboot FSR 4.1.2 fix",
+    "changelog_ru":  "• Хотфикс v4.0.3: исправлена отправка полной диагностики (таймаут увеличен с 45с до 120с + обновлён Collect_BC160_Diagnostics.ps1 под нативный 26.11.2, добавлен дамп amdgcf.dat, BACO/GfxOff и параметров кулера SPPT)\\n• Починены переключатели на вкладке «Инструменты» в BC160_Updater и BC160_Installer (на 26.11.2 UMD и OD8 теперь честно отображаются как ВСТРОЕН / НАТИВ, без ложного отскока назад)\\n• В BC160_Installer исправлено определение статуса FSR 4 напрямую из DriverStore\\n• Добавлено явное предупреждение при старых NVIDIA (GT 210 / GT 610, WDDM \u003c 2.0) в Hybrid Mode\\n• Включает все фиксы v4.0.1 и v4.0.2",
+    "changelog_en":  "• Hotfix v4.0.3: fixed full diagnostic report upload (raised timeout from 45s to 120s + updated Collect_BC160_Diagnostics.ps1 for Native 26.11.2 with amdgcf.dat, BACO/GfxOff \u0026 SPPT fan dump)\\n• Fixed Tools tab toggles in BC160_Updater and BC160_Installer (UMD \u0026 OD8 now accurately show BUILT-IN / NATIVE on 26.11.2 instead of snapping back)\\n• Fixed FSR 4 status detection in BC160_Installer to read from DriverStore\\n• Added explicit warning for legacy NVIDIA GPUs (GT 210 / GT 610, WDDM \u003c 2.0) in Hybrid Mode\\n• Includes all v4.0.1 and v4.0.2 fixes",
     "delta":  {
                   "min_from_version":  "4.0",
                   "requires_offline":  false,
-                  "fsr4_url":  "https://github.com/Ex1ze4456/AMD-BC160-Driver-and-UMD-Swapper/releases/download/v4.0/BC160-v4.0.2-Hotfix-Patch.zip",
-                  "fsr4_sha256":  "8F29A4C4DF62C4DF4052B7250356E67814BAFE628AF94C4581883D5D3533DB95",
-                  "fsr4_size":  230294,
-                  "clean_url":  "https://github.com/Ex1ze4456/AMD-BC160-Driver-and-UMD-Swapper/releases/download/v4.0/BC160-v4.0.2-Hotfix-Patch.zip",
-                  "clean_sha256":  "8F29A4C4DF62C4DF4052B7250356E67814BAFE628AF94C4581883D5D3533DB95",
-                  "clean_size":  230294
+                  "fsr4_url":  "https://github.com/Ex1ze4456/AMD-BC160-Driver-and-UMD-Swapper/releases/download/v4.0/BC160-v4.0.3-Hotfix-Patch.zip",
+                  "fsr4_sha256":  "081403FE0B252DE5782763C22B9B1A29C4FE6B284A0582A8AA0783212A1ABCD0",
+                  "fsr4_size":  250310,
+                  "clean_url":  "https://github.com/Ex1ze4456/AMD-BC160-Driver-and-UMD-Swapper/releases/download/v4.0/BC160-v4.0.3-Hotfix-Patch.zip",
+                  "clean_sha256":  "081403FE0B252DE5782763C22B9B1A29C4FE6B284A0582A8AA0783212A1ABCD0",
+                  "clean_size":  250310
               },
     "full":  {
                  "requires_offline":  true,
