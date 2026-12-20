@@ -164,8 +164,8 @@ namespace BC160Readiness
     {
         private const string ClassRegSub = @"SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}";
 
-        private static readonly HashSet<string> Am5NativeIds = new HashSet<string>(new[] { "164E", "13C0" });
-        private static readonly HashSet<string> Am5Rdna3Ids  = new HashSet<string>(new[] { "15BF", "15C8", "1900", "1901", "150E", "1114", "1681", "1506" });
+        private static readonly HashSet<string> Am5NativeIds = new HashSet<string>(new[] { "164E", "13C0", "1681", "1506" });
+        private static readonly HashSet<string> Am5Rdna3Ids  = new HashSet<string>(new[] { "15BF", "15C8", "1900", "1901", "150E", "1114" });
         private static readonly HashSet<string> Am4VegaIds   = new HashSet<string>(new[] { "15D8", "15DD", "15E7", "1636", "1638", "164C", "694C", "694E", "694F", "164D" });
         private static readonly HashSet<string> RxVegaIds    = new HashSet<string>(new[] { "6860", "6861", "6862", "6863", "6864", "6867", "6868", "6869", "686A", "686B", "686C", "687F", "66A0", "66A1", "66A3", "66A7", "66AF" });
         private static readonly HashSet<string> PolarisIds   = new HashSet<string>(new[] { "67DF", "67FF", "699F", "6FDF", "67EF", "6981", "6985", "6987", "6995", "6997", "67E0", "67E3" });
