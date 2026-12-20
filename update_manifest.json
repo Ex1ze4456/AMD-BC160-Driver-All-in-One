@@ -1,5 +1,5 @@
 {
-    "latest_version":  "4.0.7",
+    "latest_version":  "4.0.8",
     "update_type":  "hotfix",
     "force_clean_install":  false,
     "wipe_old_package":  false,
@@ -8,26 +8,26 @@
     "umd_version":  "26.11.2",
     "kmd_versions":  "Native WHQL 26.11.2 (32.0.21045.29003)",
     "release_url":  "https://github.com/Ex1ze4456/AMD-BC160-Driver-and-UMD-Swapper/releases/tag/v4.0",
-    "changelog_ru":  "• Хотфикс v4.0.7 (исправление Код 43 на картах BC-160 REV_C3 и других ревизий):\n• Таблица amdgcf.dat теперь включает все ревизии 7360:C0–C7 плюс реальную REV_XX вашей карты из PnP (раньше добавлялась только C7, из-за чего карты REV_C3 падали с ошибкой Код 43 / Status=Error).\n• После применения хотфикса (ApplyHotfix) видеокарта автоматически перезапускается, если её статус был не OK — проблема решается в 1 клик без переустановки драйвера.\n• Вкладка «СОВМЕСТИМОСТЬ» и Collect_BC160_Diagnostics.ps1 теперь проверяют точную пару (7360:REV_XX) внутри amdgcf.dat и явно показывают отсутствующую ревизию.\n• Включает все правки v4.0.1–v4.0.6 (FSR 4.1.2, фикс SMC/турбины 100%, вкладка «СОВМЕСТИМОСТЬ», флаги major/full/hotfix, бэкап amdgcf.dat).",
-    "changelog_en":  "• Hotfix v4.0.7 (fixes Code 43 on BC-160 REV_C3 and other steppings):\n• amdgcf.dat now adds all 7360:C0–C7 revisions plus the live PnP REV_XX (previously only C7 was patched, causing REV_C3 cards to fail with Code 43 / Status=Error).\n• ApplyHotfix now restarts BC-160 once automatically if Status != OK, fixing the card in 1 click without reinstalling the full 1 GB package.\n• READINESS tab and Collect_BC160_Diagnostics.ps1 now validate the exact (7360:REV_XX) entry inside amdgcf.dat and highlight any missing revision.\n• Includes all v4.0.1–v4.0.6 fixes (FSR 4.1.2, SMC 100% fan fix, READINESS tab, major/full/hotfix flags, amdgcf.dat backup).",
+    "changelog_ru":  "• Хотфикс v4.0.8 (DX12 Hang Fix, авто-фикс Resident Evil Requiem, переработанный загрузчик 2-й AMD GPU, очистка UI):\n• Встроен проверенный 6-байтовый фикс зависаний компилятора DX12 (отключение прохода 0x37 в amdxc64.dll 26.11.2 + пересчёт PE CheckSum) — убирает 120-секундные зависания PSOPrecompilePool в Unreal Engine 5 (Phantom Blade Zero, CONTROL Resonant и др.). Режим Stock AMD (Античит) остаётся 100% WHQL-подписанным.\n• Добавлен авто-фикс Resident Evil Requiem (RE9): восстанавливает sl.interposer.dll, настраивает DX12-барьеры в config.ini (бэкап config.ini.bc160_bak) и чистит D3DSCache.\n• Исправлена автодокачка WHQL-драйвера для второй видеокарты/встройки AMD из Microsoft Update Catalog (28/28 проверенных GPU): точная проверка Hardware ID до скачивания, выбор только Class=Display (без ошибки SetupAPI -2 на amdwddme.inf), поддержка RX 9070/RDNA4 и Bristol Ridge, защита ReleaseVersion второй карты от Кода 43 и авто-починка застрявших на MSBDA встроек (5600G и др.).\n• В BC160_Installer и BC160_Updater убраны лишние опции/карточки (классический дизайн Adrenalin, зелёно-красные статусы переключателей, исправлена формулировка для NVIDIA \u003c 470.00, добавлены нативные ID 1681/1506).\n• В Tools\\GameFixes\\ добавлены отдельные утилиты в 1 клик (DX12 Hang Fix, RE9 Fix, 2nd AMD GPU Fix); очистка зависших записей HighPerfAdapter от удалённой NVIDIA и UMD\\FsrOverride в режиме Stock.",
+    "changelog_en":  "• Hotfix v4.0.8 (DX12 Hang Fix, Resident Evil Requiem auto-fix, HWID-verified 2nd AMD GPU downloader, UI cleanup):\n• Built-in verified 6-byte DX12 shader compiler hang fix (skips pass 0x37 in amdxc64.dll 26.11.2 + PE CheckSum) — fixes 120s PSOPrecompilePool freezes in UE5 games (Phantom Blade Zero, CONTROL Resonant). Stock AMD (Anti-Cheat) stays 100% WHQL signed.\n• Added Resident Evil Requiem (RE9) auto-fix: restores sl.interposer.dll if needed, applies RE Engine DX12 stability flags in config.ini (backup saved as config.ini.bc160_bak), and clears D3DSCache.\n• Overhauled Microsoft Update Catalog secondary AMD GPU auto-download (28/28 GPUs verified): verifies exact PnP Hardware ID before downloading, selects strictly Class=Display INF (fixes SetupAPI -2 on amdwddme.inf / 5600G MSBDA), adds RX 9070 (RDNA 4) \u0026 Bristol Ridge, preserves secondary GPU ReleaseVersion, and auto-heals stuck MSBDA iGPUs on update.\n• Streamlined classic Adrenalin UI in Installer \u0026 Updater (green/red active statuses, fixed legacy NVIDIA \u003c 470.00 notice, synced native 1681/1506 IDs).\n• Bundled 1-click scripts in Tools\\GameFixes\\ (DX12 Hang Fix, RE9 Fix, 2nd AMD GPU Fix), plus stale NVIDIA HighPerfAdapter \u0026 Stock UMD\\FsrOverride cleanup.",
     "delta":  {
                   "min_from_version":  "4.0",
                   "requires_offline":  false,
-                  "fsr4_url":  "https://github.com/Ex1ze4456/AMD-BC160-Driver-and-UMD-Swapper/releases/download/v4.0/BC160-v4.0.7-Hotfix-Patch.zip",
-                  "fsr4_sha256":  "9C87C9C2060F91D37B214411A396784B81CF777A9AEC46013F048C552C8339EB",
-                  "fsr4_size":  338883,
-                  "clean_url":  "https://github.com/Ex1ze4456/AMD-BC160-Driver-and-UMD-Swapper/releases/download/v4.0/BC160-v4.0.7-Hotfix-Patch.zip",
-                  "clean_sha256":  "9C87C9C2060F91D37B214411A396784B81CF777A9AEC46013F048C552C8339EB",
-                  "clean_size":  338883
+                  "fsr4_url":  "https://github.com/Ex1ze4456/AMD-BC160-Driver-and-UMD-Swapper/releases/download/v4.0/BC160-v4.0.8-Hotfix-Patch.zip",
+                  "fsr4_sha256":  "7AC205F99C1D316BD88CF3079376D2BBEFBB2B9649E9519558C5EFFAFCD0E68D",
+                  "fsr4_size":  364241,
+                  "clean_url":  "https://github.com/Ex1ze4456/AMD-BC160-Driver-and-UMD-Swapper/releases/download/v4.0/BC160-v4.0.8-Hotfix-Patch.zip",
+                  "clean_sha256":  "7AC205F99C1D316BD88CF3079376D2BBEFBB2B9649E9519558C5EFFAFCD0E68D",
+                  "clean_size":  364241
               },
     "full":  {
                  "requires_offline":  true,
                  "fsr4_url":  "https://github.com/Ex1ze4456/AMD-BC160-Driver-and-UMD-Swapper/releases/download/v4.0/BC160-WHQL-AllInOne-26.11.2-Native-v4.0.7z",
-                 "fsr4_sha256":  "5631E1E20E0C18E7DFE35BE3B2AC1939D84DF44B4A4B47889DA9AFF9B6080165",
-                 "fsr4_size":  1023646312,
+                 "fsr4_sha256":  "6EEFAADEE529505DA5D5BE7D8A07805927119493AEE8B7F02CD9F62E961A771B",
+                 "fsr4_size":  1023667023,
                  "clean_url":  "https://github.com/Ex1ze4456/AMD-BC160-Driver-and-UMD-Swapper/releases/download/v4.0/BC160-WHQL-AllInOne-26.11.2-Native-v4.0.7z",
-                 "clean_sha256":  "5631E1E20E0C18E7DFE35BE3B2AC1939D84DF44B4A4B47889DA9AFF9B6080165",
-                 "clean_size":  1023646312
+                 "clean_sha256":  "6EEFAADEE529505DA5D5BE7D8A07805927119493AEE8B7F02CD9F62E961A771B",
+                 "clean_size":  1023667023
              },
     "log_upload_url":  "https://bc160-log-relay.vercel.app/api/upload",
     "log_upload_urls":  [
