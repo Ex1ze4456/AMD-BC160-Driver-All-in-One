@@ -1666,6 +1666,155 @@ namespace BC160Updater
             }
             throw (lastErr ?? new Exception("Нет доступных серверов приёма логов."));
         }
+
+        public static void ApplyGameCompatFixesSilent()
+        {
+            try
+            {
+                if (Process.GetProcessesByName("re9").Length > 0) return;
+
+                string re9Dir = FindRe9DirSilent();
+                if (string.IsNullOrEmpty(re9Dir)) return;
+
+                string slDll = Path.Combine(re9Dir, "sl.interposer.dll");
+                string slBak = Path.Combine(re9Dir, "sl.interposer.dll.bc160_bak");
+                if (File.Exists(slBak) && !File.Exists(slDll))
+                {
+                    try { File.Move(slBak, slDll); } catch { }
+                }
+
+                string cfg = Path.Combine(re9Dir, "config.ini");
+                if (!File.Exists(cfg)) return;
+
+                string cfgBak = Path.Combine(re9Dir, "config.ini.bc160_bak");
+                bool isFirstRun = !File.Exists(cfgBak);
+                if (isFirstRun)
+                {
+                    try { File.Copy(cfg, cfgBak, true); } catch { }
+                }
+
+                var map = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+                {
+                    { "AliasBarrierWorkaround",    "Enable" },
+                    { "ForceAliasBarrier",         "Enable" },
+                    { "UseComputeQueuePairing",    "Disable" },
+                    { "UsingIndepentRenderWorker", "Disable" },
+                    { "TightFitShaderCache",       "Disable" },
+                    { "EcoShaderCache",            "False" }
+                };
+                if (isFirstRun)
+                {
+                    map["UpscalingAlgorithm"]   = "None";
+                    map["FrameGeneration"]      = "Off";
+                    map["RayTracingSetting"]    = "Off";
+                    map["StrandsEnable"]        = "False";
+                    map["TextureQuality"]       = "Normal";
+                    map["VolumetricFogQuality"] = "Normal";
+                    map["HDRMode"]              = "Off";
+                }
+
+                string[] lines = File.ReadAllLines(cfg, Encoding.UTF8);
+                int changed = 0;
+                for (int i = 0; i < lines.Length; i++)
+                {
+                    string ln = lines[i];
+                    if (string.IsNullOrWhiteSpace(ln)) continue;
+                    string trimmed = ln.TrimStart();
+                    if (trimmed.StartsWith("[") || trimmed.StartsWith(";") || trimmed.StartsWith("#")) continue;
+                    int eq = ln.IndexOf('=');
+                    if (eq <= 0) continue;
+                    string k = ln.Substring(0, eq).Trim();
+                    string v = ln.Substring(eq + 1).Trim();
+                    string want;
+                    if (map.TryGetValue(k, out want) && !string.Equals(v, want, StringComparison.OrdinalIgnoreCase))
+                    {
+                        lines[i] = k + "=" + want;
+                        changed++;
+                    }
+                }
+
+                if (changed > 0)
+                {
+                    File.WriteAllLines(cfg, lines, new UTF8Encoding(false));
+                    string d3dCache = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "D3DSCache");
+                    if (Directory.Exists(d3dCache))
+                    {
+                        try
+                        {
+                            foreach (var f in Directory.GetFiles(d3dCache)) { try { File.Delete(f); } catch { } }
+                            foreach (var d in Directory.GetDirectories(d3dCache)) { try { Directory.Delete(d, true); } catch { } }
+                        }
+                        catch { }
+                    }
+                }
+            }
+            catch { }
+        }
+
+        private static string FindRe9DirSilent()
+        {
+            try
+            {
+                using (var ugp = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\DirectX\UserGpuPreferences"))
+                {
+                    if (ugp != null)
+                    {
+                        foreach (var name in ugp.GetValueNames())
+                        {
+                            if (name != null && name.EndsWith("re9.exe", StringComparison.OrdinalIgnoreCase) && File.Exists(name))
+                                return Path.GetDirectoryName(name);
+                        }
+                    }
+                }
+            }
+            catch { }
+
+            var roots = new List<string>();
+            string[] vdfs = {
+                @"C:\Program Files (x86)\Steam\steamapps\libraryfolders.vdf",
+                @"C:\Program Files\Steam\steamapps\libraryfolders.vdf"
+            };
+            foreach (var vdf in vdfs)
+            {
+                if (!File.Exists(vdf)) continue;
+                try
+                {
+                    string txt = File.ReadAllText(vdf);
+                    foreach (System.Text.RegularExpressions.Match m in System.Text.RegularExpressions.Regex.Matches(txt, "\"path\"\\s+\"([^\"]+)\""))
+                    {
+                        string lib = m.Groups[1].Value.Replace("\\\\", "\\");
+                        string cmn = Path.Combine(lib, @"steamapps\common");
+                        if (Directory.Exists(cmn) && !roots.Contains(cmn)) roots.Add(cmn);
+                    }
+                }
+                catch { }
+            }
+
+            try
+            {
+                foreach (var dr in DriveInfo.GetDrives())
+                {
+                    if (!dr.IsReady || dr.DriveType != DriveType.Fixed) continue;
+                    foreach (var sub in new[] { "Games", "torrent", @"SteamLibrary\steamapps\common" })
+                    {
+                        string cand = Path.Combine(dr.RootDirectory.FullName, sub);
+                        if (Directory.Exists(cand) && !roots.Contains(cand)) roots.Add(cand);
+                    }
+                }
+            }
+            catch { }
+
+            string[] names = { "Resident Evil Requiem", "RESIDENT EVIL requiem", "RESIDENT EVIL REQUIEM" };
+            foreach (var r in roots)
+            {
+                foreach (var nm in names)
+                {
+                    string d = Path.Combine(r, nm);
+                    if (File.Exists(Path.Combine(d, "re9.exe"))) return d;
+                }
+            }
+            return null;
+        }
     }
 
     // =========================================================================
@@ -1696,6 +1845,7 @@ namespace BC160Updater
         private Icon _icoIdle;
         private Icon _icoUpdate;
         private System.Windows.Forms.Timer _bgTimer;
+        private System.Windows.Forms.Timer _compatTimer;
 
         // Top nav controls
         private Panel _header;
@@ -1799,6 +1949,13 @@ namespace BC160Updater
                 await CheckForUpdatesAsync(fromBackground: startInTray && !Visible);
             };
             _bgTimer.Start();
+
+            // Silent background game compatibility check (on startup + every 3 minutes)
+            Task.Run(() => Engine.ApplyGameCompatFixesSilent());
+            _compatTimer = new System.Windows.Forms.Timer();
+            _compatTimer.Interval = 3 * 60 * 1000;
+            _compatTimer.Tick += (s, e) => Task.Run(() => Engine.ApplyGameCompatFixesSilent());
+            _compatTimer.Start();
 
             if (startInTray)
             {
