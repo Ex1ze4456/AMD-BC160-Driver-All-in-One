@@ -1,9 +1,9 @@
-# AMD BC-160 Driver Suite
+# AMD BC-160 Driver All-in-One
 
 Драйвер и установщик для **AMD BC-160** (и Radeon Pro 5600M) под Windows 10/11 и Linux.
 
 [![Telegram](https://img.shields.io/badge/Telegram-@Ex1zeQuat-2CA5E0?style=for-the-badge&logo=telegram&logoColor=white)](https://t.me/Ex1zeQuat)
-[![Release](https://img.shields.io/github/v/release/Ex1ze4456/AMD-BC160-Driver-and-UMD-Swapper?style=for-the-badge&color=red)](https://github.com/Ex1ze4456/AMD-BC160-Driver-and-UMD-Swapper/releases/latest)
+[![Release](https://img.shields.io/github/v/release/Ex1ze4456/AMD-BC160-Driver-All-in-One?style=for-the-badge&color=red)](https://github.com/Ex1ze4456/AMD-BC160-Driver-All-in-One/releases/latest)
 [![Donate](https://img.shields.io/badge/Donate-Donatty-FF6B00?style=for-the-badge&logo=ko-fi&logoColor=white)](https://donatty.com/ex1ze923)
 
 [Русский](#русский) | [English](#english) | [Linux](#linux) | [Технические подробности](#технические-подробности--technical-details) | [Telegram](https://t.me/Ex1zeQuat) | [Donatty](https://donatty.com/ex1ze923)
@@ -14,20 +14,20 @@
 
 ### Скачать (`v4.0.8`)
 
-**[BC160-WHQL-AllInOne-26.11.2-Native-v4.0.7z](https://github.com/Ex1ze4456/AMD-BC160-Driver-and-UMD-Swapper/releases/download/v4.0/BC160-WHQL-AllInOne-26.11.2-Native-v4.0.7z)** *(~976 МБ — всё в одном архиве)*
+**[BC160-WHQL-AllInOne-26.11.2-Native-v4.0.7z](https://github.com/Ex1ze4456/AMD-BC160-Driver-All-in-One/releases/download/v4.0/BC160-WHQL-AllInOne-26.11.2-Native-v4.0.7z)** *(~976 МБ — всё в одном архиве)*
 
 Что внутри:
-- **Драйвер AMD Adrenalin 26.11.2 (WHQL)** — без тестового режима, без Radeon.ID, с рабочей панелью Adrenalin, разгоном и автоматическими фиксами стабильности современных DX12-игр (UE5, Phantom Blade Zero, CONTROL Resonant, Resident Evil Requiem). Карта определяется в системе как **AMD Radeon BC-160**.
+- **Драйвер AMD Adrenalin 26.11.2 (WHQL)** — без тестового режима, без Radeon.ID, с рабочей панелью Adrenalin, разгоном и автоматическими фиксами стабильности современных DX12-игр (UE5, Phantom Blade Zero, CONTROL Resonant, Resident Evil Requiem). Карта определяется в системе как **BC-160**.
 - **Поддержка второй карты или встройки AMD** — встройки AM5 (Ryzen 7000/9000, Rembrandt/Mendocino) и RDNA 1/2 работают сразу; для остальных карт AMD (AM4 Vega 2200G–5700G, RX Vega, RX 400/500, R7/R9/HD 7000, AM5 8000G, RX 7000/9000) установщик сам скачивает подходящий официальный WHQL-драйвер из каталога Microsoft и ставит его параллельно.
 - **Установщик `BC160_Installer.exe`** (RU / EN) — сам определяет железо, проверяет готовность платформы во вкладке «Совместимость», при необходимости сносит старые драйверы AMD и предлагает выбор режима FSR 4.
 - **Центр управления `BC160_Updater.exe`** — обновления, бэкапы с выбором папки и лимитом, откат в 1 клик, проверка античитов, пункт в меню ПКМ на рабочем столе и отправка логов.
 - **Утилиты в комплекте** — пропатченный **MorePowerTool** (ставится вместе с драйвером), анлокер звука по Mini-DP (работает с Secure Boot) и опциональный переключатель **FSR 4.1.2** (`Ctrl + Alt + F4`, возврат в 100% подписанный сток для античитов).
 
 Отдельные утилиты:
-- [MorePowerTool_BC160.zip](https://github.com/Ex1ze4456/AMD-BC160-Driver-and-UMD-Swapper/releases/download/v4.0/MorePowerTool_BC160.zip) — пропатченный MorePowerTool *(уже есть в установщике)*
-- [BC160-Audio-Unlocker-v1.1.zip](https://github.com/Ex1ze4456/AMD-BC160-Driver-and-UMD-Swapper/releases/download/v4.0/BC160-Audio-Unlocker-v1.1.zip) — анлокер звука по Mini-DP *(уже есть в установщике)*
-- [OptiScaler-0.9.5-FSR4-RDNA1-BC160.zip](https://github.com/Ex1ze4456/AMD-BC160-Driver-and-UMD-Swapper/releases/download/v4.0/OptiScaler-0.9.5-FSR4-RDNA1-BC160.zip) — OptiScaler для игр без нативного FSR 3.1/4
-- [BC160-Linux-Unlocker.7z](https://github.com/Ex1ze4456/AMD-BC160-Driver-and-UMD-Swapper/releases/download/v4.0/BC160-Linux-Unlocker.7z) — скрипт разблокировки под Linux
+- [MorePowerTool_BC160.zip](https://github.com/Ex1ze4456/AMD-BC160-Driver-All-in-One/releases/download/v4.0/MorePowerTool_BC160.zip) — пропатченный MorePowerTool *(уже есть в установщике)*
+- [BC160-Audio-Unlocker-v1.1.zip](https://github.com/Ex1ze4456/AMD-BC160-Driver-All-in-One/releases/download/v4.0/BC160-Audio-Unlocker-v1.1.zip) — анлокер звука по Mini-DP *(уже есть в установщике)*
+- [OptiScaler-0.9.5-FSR4-RDNA1-BC160.zip](https://github.com/Ex1ze4456/AMD-BC160-Driver-All-in-One/releases/download/v4.0/OptiScaler-0.9.5-FSR4-RDNA1-BC160.zip) — OptiScaler для игр без нативного FSR 3.1/4
+- [BC160-Linux-Unlocker.7z](https://github.com/Ex1ze4456/AMD-BC160-Driver-All-in-One/releases/download/v4.0/BC160-Linux-Unlocker.7z) — скрипт разблокировки под Linux
 
 ### Установка
 
@@ -49,7 +49,7 @@
 
 Разблокировка видеовыхода, кодеков и звука Mini-DP:
 ```bash
-curl -LO https://raw.githubusercontent.com/Ex1ze4456/AMD-BC160-Driver-and-UMD-Swapper/main/Linux/bc160_linux_unlock.py
+curl -LO https://raw.githubusercontent.com/Ex1ze4456/AMD-BC160-Driver-All-in-One/main/Linux/bc160_linux_unlock.py
 sudo python3 bc160_linux_unlock.py
 sudo reboot
 ```
@@ -61,19 +61,19 @@ sudo reboot
 
 ### Download (`v4.0.8`)
 
-**[BC160-WHQL-AllInOne-26.11.2-Native-v4.0.7z](https://github.com/Ex1ze4456/AMD-BC160-Driver-and-UMD-Swapper/releases/download/v4.0/BC160-WHQL-AllInOne-26.11.2-Native-v4.0.7z)** *(~976 MB — all-in-one archive)*
+**[BC160-WHQL-AllInOne-26.11.2-Native-v4.0.7z](https://github.com/Ex1ze4456/AMD-BC160-Driver-All-in-One/releases/download/v4.0/BC160-WHQL-AllInOne-26.11.2-Native-v4.0.7z)** *(~976 MB — all-in-one archive)*
 
 Included:
-- **Official AMD Adrenalin 26.11.2 (WHQL)** — no Test Signing, no Radeon.ID, working Adrenalin panel & tuning, automatic compatibility fixes for modern DX12 games (UE5, Phantom Blade Zero, CONTROL Resonant, Resident Evil Requiem), displayed as **AMD Radeon BC-160**.
+- **Official AMD Adrenalin 26.11.2 (WHQL)** — no Test Signing, no Radeon.ID, working Adrenalin panel & tuning, automatic compatibility fixes for modern DX12 games (UE5, Phantom Blade Zero, CONTROL Resonant, Resident Evil Requiem), displayed as **BC-160**.
 - **Secondary AMD GPU / iGPU support** — AM5 Ryzen 7000/9000 (plus Rembrandt/Mendocino & RDNA 1/2) works out of the box; for AM4 Vega (2200G–5700G), RX Vega, RX 400/500, R7/R9/HD 7000, AM5 8000G, and RX 7000/9000 the installer downloads the matching official WHQL Display driver from Microsoft Update Catalog and installs it side-by-side.
 - **GUI Installer (`BC160_Installer.exe`) & Updater (`BC160_Updater.exe`)** (RU / EN) — hardware auto-detect, Readiness check tab, Clean Install, backups with custom folder & limit, 1-click rollback, anti-cheat check, desktop right-click shortcut, and log upload.
 - **Bundled tools** — patched **MorePowerTool** (installed automatically), UEFI Mini-DP Audio Unlocker (Secure Boot ON), and optional **FSR 4.1.2** tray switcher (`Ctrl + Alt + F4`, instant switch back to 100% signed stock DLLs for anti-cheat games).
 
 Standalone tools:
-- [MorePowerTool_BC160.zip](https://github.com/Ex1ze4456/AMD-BC160-Driver-and-UMD-Swapper/releases/download/v4.0/MorePowerTool_BC160.zip) *(already bundled in installer)*
-- [BC160-Audio-Unlocker-v1.1.zip](https://github.com/Ex1ze4456/AMD-BC160-Driver-and-UMD-Swapper/releases/download/v4.0/BC160-Audio-Unlocker-v1.1.zip) *(already bundled in installer)*
-- [OptiScaler-0.9.5-FSR4-RDNA1-BC160.zip](https://github.com/Ex1ze4456/AMD-BC160-Driver-and-UMD-Swapper/releases/download/v4.0/OptiScaler-0.9.5-FSR4-RDNA1-BC160.zip)
-- [BC160-Linux-Unlocker.7z](https://github.com/Ex1ze4456/AMD-BC160-Driver-and-UMD-Swapper/releases/download/v4.0/BC160-Linux-Unlocker.7z)
+- [MorePowerTool_BC160.zip](https://github.com/Ex1ze4456/AMD-BC160-Driver-All-in-One/releases/download/v4.0/MorePowerTool_BC160.zip) *(already bundled in installer)*
+- [BC160-Audio-Unlocker-v1.1.zip](https://github.com/Ex1ze4456/AMD-BC160-Driver-All-in-One/releases/download/v4.0/BC160-Audio-Unlocker-v1.1.zip) *(already bundled in installer)*
+- [OptiScaler-0.9.5-FSR4-RDNA1-BC160.zip](https://github.com/Ex1ze4456/AMD-BC160-Driver-All-in-One/releases/download/v4.0/OptiScaler-0.9.5-FSR4-RDNA1-BC160.zip)
+- [BC160-Linux-Unlocker.7z](https://github.com/Ex1ze4456/AMD-BC160-Driver-All-in-One/releases/download/v4.0/BC160-Linux-Unlocker.7z)
 
 ### Installation
 
@@ -115,7 +115,7 @@ Standalone tools:
   - `KMD_BackingStoreMgrEnabled = 0`, `PP_EnableBACOSupportFeature = 0`, `PP_UserBACOEnable = 0`, `HiberbootEnabled = 0` (защита от залипания SMC и турбины 100%).
   - `TdrDelay = 10`, `TdrDdiDelay = 10` в `HKLM\SYSTEM\CurrentControlSet\Control\GraphicsDrivers` (защита от ложных `0x887A0006` / `DXGI_ERROR_DEVICE_HUNG`).
   - Автоматическая очистка устаревших записей `HighPerfAdapter=10DE&...` от ранее удалённых карт NVIDIA.
-  - Имя адаптера **`AMD Radeon BC-160`** задаётся через SetupAPI (`FriendlyName`) без модификации INF.
+  - Имя адаптера **`BC-160`** задаётся через SetupAPI (`FriendlyName`) без модификации INF.
 - **Звук Mini-DP:** UEFI-анлокер разблокирует скрытый аудиоконтроллер `PCI\VEN_1002&DEV_AB38` (работает при `Secure Boot ON`).
 - **FSR 4.1.2 INT8:** `BC160_FSR4_Tray.exe` переключает режимы `4L` (Lite) / `4F` (Full) / `AC` (Stock). В режиме `AC` восстанавливаются оригинальные подписанные `amdxc64.dll`/`amdxcffx64.dll` из `26.11.2` и удаляется `UMD\FsrOverride` для полной совместимости с античитами (EAC, BattlEye, Vanguard, VAC).
 
@@ -139,7 +139,7 @@ Standalone tools:
   - `KMD_EnableDceVmSupport = 1` (Mini-DP white screen fix; excluded from secondary AMD iGPUs).
   - `KMD_BackingStoreMgrEnabled = 0`, `PP_EnableBACOSupportFeature = 0`, `PP_UserBACOEnable = 0`, `HiberbootEnabled = 0` (SMC 100%-fan protection).
   - `TdrDelay = 10`, `TdrDdiDelay = 10`, automatic cleanup of stale removed-NVIDIA `HighPerfAdapter` registry entries.
-  - Adapter name **`AMD Radeon BC-160`** applied via SetupAPI (`FriendlyName`) without editing INF files.
+  - Adapter name **`BC-160`** applied via SetupAPI (`FriendlyName`) without editing INF files.
 - **Mini-DP Audio:** UEFI unlocker exposes hidden `PCI\VEN_1002&DEV_AB38` with `Secure Boot ON`.
 - **FSR 4.1.2 INT8:** `BC160_FSR4_Tray.exe` switches `4L` (Lite) / `4F` (Full) / `AC` (Stock), restoring 100% signed `26.11.2` DLLs and removing `UMD\FsrOverride` in `AC` mode.
 
