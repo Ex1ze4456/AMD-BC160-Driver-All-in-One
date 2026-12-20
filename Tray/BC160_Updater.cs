@@ -217,10 +217,12 @@ namespace BC160Updater
         {
             var g = e.Graphics;
             g.Clear(Parent != null ? Parent.BackColor : Theme.BgPanel);
-            Color track = !Enabled ? Color.FromArgb(44, 44, 44) : (_checked ? Theme.AmdRed : Color.FromArgb(62, 62, 62));
+            Color onCol = Theme.OkGreen;
+            Color offCol = Color.FromArgb(204, 46, 52);
+            Color track = !Enabled ? Color.FromArgb(44, 44, 44) : (_checked ? onCol : offCol);
             using (var br = new SolidBrush(track))
                 g.FillRectangle(br, 0, 0, Width, Height);
-            using (var pen = new Pen(!Enabled ? Theme.Border : (_checked ? Theme.AmdRed : Theme.BorderLight), 1))
+            using (var pen = new Pen(!Enabled ? Theme.Border : track, 1))
                 g.DrawRectangle(pen, 0, 0, Width - 1, Height - 1);
 
             int thumbW = 14;
@@ -297,7 +299,7 @@ namespace BC160Updater
     // =========================================================================
     internal sealed class LocalStatus
     {
-        public string PackageVersion = "4.0.7";
+        public string PackageVersion = "4.0.8";
         public string Edition        = "FSR4-Lite"; // "FSR4-Lite" or "Clean"
         public string BcKeyIndex     = "";
         public string BcKeyPath      = "";
@@ -1730,8 +1732,8 @@ namespace BC160Updater
         private AdrenalinToggle _togAutostart, _togNotify, _togAutoBackup, _togDesktopMenu;
 
         // Tools tab controls
-        private AdrenalinToggle _dtUmd, _dtOd8, _dtHybrid, _dtMpo, _dtBootWake;
-        private Label _stUmd, _stOd8, _stHybrid, _stMpo, _stBootWake, _lblFsrHeader, _lblToolsStatus;
+        private AdrenalinToggle _dtHybrid, _dtMpo, _dtBootWake;
+        private Label _stHybrid, _stMpo, _stBootWake, _lblFsrHeader, _lblToolsStatus;
         private FlatButton _btnToolFsrLite, _btnToolFsrFull, _btnToolFsrStock;
         private TextBox _txtToolsLog;
 
@@ -2464,15 +2466,11 @@ namespace BC160Updater
             var c2 = new SharpPanel { Location = new Point(458, 18), Size = new Size(500, 268) };
             c2.Controls.Add(new Label { Text = "ДИНАМИЧЕСКИЕ ПЕРЕКЛЮЧАТЕЛИ РЕЖИМОВ", Font = Theme.FontSection, ForeColor = Theme.TextSecondary, Location = new Point(16, 12), AutoSize = true, UseMnemonic = false });
 
-            AddDynToggleRow(c2, "Новые игры DX12 / Vulkan / OpenGL", "(Стек UMD 26.11.2)", 42, out _dtUmd, out _stUmd,
-                async on => await RunToolActionAsync(on ? "ToggleUmdOn" : "ToggleUmdOff"));
-            AddDynToggleRow(c2, "Разгон и кулер в Adrenalin (выкл. для EAC)", "(OD8 Tuning Bridge)", 86, out _dtOd8, out _stOd8,
-                async on => await RunToolActionAsync(on ? "ToggleOd8On" : "ToggleOd8Off"));
-            AddDynToggleRow(c2, "Режим слепой карты без монитора в BC-160", "(Hybrid Mode)", 130, out _dtHybrid, out _stHybrid,
+            AddDynToggleRow(c2, "Режим слепой карты без монитора в BC-160", "(Hybrid Mode)", 64, out _dtHybrid, out _stHybrid,
                 async on => await RunToolActionAsync(on ? "ToggleHybridOn" : "ToggleHybridOff"));
-            AddDynToggleRow(c2, "Фикс полос и зависаний 2D-окон на AM5", "(Откл. Windows MPO)", 174, out _dtMpo, out _stMpo,
+            AddDynToggleRow(c2, "Фикс полос и зависаний 2D-окон на AM5", "(Откл. Windows MPO)", 128, out _dtMpo, out _stMpo,
                 async on => await RunToolActionAsync(on ? "ToggleMpoOff" : "ToggleMpoOn"));
-            AddDynToggleRow(c2, "Авто-снятие Кода 43 при старте ПК на AM5", "(AM5 BootWake)", 218, out _dtBootWake, out _stBootWake,
+            AddDynToggleRow(c2, "Авто-снятие Кода 43 при старте ПК на AM5", "(AM5 BootWake)", 192, out _dtBootWake, out _stBootWake,
                 async on => await RunToolActionAsync(on ? "InstallBootWake" : "RemoveBootWake"));
 
             // Middle strip: FSR 4 switcher
@@ -2541,27 +2539,13 @@ namespace BC160Updater
             tog.CheckedChanged += (s, e) => onToggle(captured.Checked);
             parent.Controls.Add(stLbl);
             parent.Controls.Add(tog);
-            if (y < 210)
-                parent.Controls.Add(new Panel { Location = new Point(16, y + 38), Size = new Size(468, 1), BackColor = Theme.Divider });
+            if (y < 180)
+                parent.Controls.Add(new Panel { Location = new Point(16, y + 48), Size = new Size(468, 1), BackColor = Theme.Divider });
         }
 
         private void SyncToolStates()
         {
-            if (_local == null || _dtUmd == null) return;
-            if (_local.IsNative26)
-            {
-                SetDynVisual(_dtUmd, _stUmd, true, "ВСТРОЕН", "СТОК");
-                SetDynVisual(_dtOd8, _stOd8, true, "НАТИВ",   "EAC");
-                _dtUmd.Enabled = !_isBusy && false;
-                _dtOd8.Enabled = !_isBusy && false;
-            }
-            else
-            {
-                SetDynVisual(_dtUmd, _stUmd, _local.Umd26112Active, "ВКЛ", "СТОК");
-                SetDynVisual(_dtOd8, _stOd8, _local.HasOd8Bridge,   "ВКЛ", "EAC");
-                _dtUmd.Enabled = !_isBusy;
-                _dtOd8.Enabled = !_isBusy;
-            }
+            if (_local == null || _dtHybrid == null) return;
             SetDynVisual(_dtHybrid,   _stHybrid,   _local.HybridModeActive, "ВКЛ", "ВЫКЛ");
             SetDynVisual(_dtMpo,      _stMpo,      _local.MpoDisabled,      "ВЫКЛ MPO", "СТОК");
             SetDynVisual(_dtBootWake, _stBootWake, _local.BootWakeActive,   "ВКЛ", "ВЫКЛ");
@@ -2569,7 +2553,7 @@ namespace BC160Updater
             if (_lblToolsStatus != null && !string.IsNullOrEmpty(_local.LegacyNvidia))
             {
                 _lblToolsStatus.ForeColor = Theme.WarnAmber;
-                _lblToolsStatus.Text = "[!] Старая NVIDIA (" + _local.LegacyNvidia + "): WDDM < 2.0 не поддерживает выбор BC-160 в Настройках Windows!";
+                _lblToolsStatus.Text = "[!] Старая NVIDIA (" + _local.LegacyNvidia + "): драйвер < 470.00 (Tesla/Fermi) ограничивает выбор BC-160 в Настройках Windows!";
             }
 
             if (_togDesktopMenu != null)
@@ -2590,14 +2574,11 @@ namespace BC160Updater
             if (t == null || st == null) return;
             t.SetCheckedSilent(active);
             st.Text = active ? onText : offText;
-            st.ForeColor = active ? Theme.OkGreen : Theme.TextMuted;
+            st.ForeColor = active ? Theme.OkGreen : Color.FromArgb(204, 46, 52);
         }
 
         private void SetToolsUiEnabled(bool en)
         {
-            bool nat26 = (_local != null && _local.IsNative26);
-            if (_dtUmd != null) _dtUmd.Enabled = en && !nat26;
-            if (_dtOd8 != null) _dtOd8.Enabled = en && !nat26;
             foreach (var t in new[] { _dtHybrid, _dtMpo, _dtBootWake })
                 if (t != null) t.Enabled = en;
             foreach (var b in new[] { _btnToolFsrLite, _btnToolFsrFull, _btnToolFsrStock, _btnVerifyEac, _btnVerifyDiag })
@@ -3263,7 +3244,7 @@ namespace BC160Updater
             sb.AppendLine("  SPPT таблица     : " + (_local.SpptBytes >= 1000 ? (_local.SpptBytes + " байт (активна)") : "Отсутствует (сток VBIOS)"));
             sb.AppendLine("  DCE VM / BACO    : KMD_EnableDceVmSupport=" + (_local.DceVm >= 0 ? _local.DceVm.ToString() : "-") + " | BACO=" + (_local.BacoSupport >= 0 ? _local.BacoSupport.ToString() : "-") + " | GfxOff=" + (_local.GfxOffControl >= 0 ? _local.GfxOffControl.ToString() : "-") + " | BackStore=" + (_local.BackingStore >= 0 ? _local.BackingStore.ToString() : "-") + " | KMD_Tdr=" + (_local.KmdTdrDelay >= 0 ? _local.KmdTdrDelay.ToString() : "-"));
             if (!string.IsNullOrEmpty(_local.LegacyNvidia))
-                sb.AppendLine("  [!] NVIDIA <470  : " + _local.LegacyNvidia + " (WDDM < 2.0 — не подходит для Hybrid Mode!)");
+                sb.AppendLine("  [!] NVIDIA <470  : " + _local.LegacyNvidia + " (Tesla/Fermi < 470.00 — ограниченная поддержка Hybrid Mode!)");
             sb.AppendLine("  DisableWorkst.   : " + (_local.DisableWs >= 0 ? _local.DisableWs.ToString() : "(не задан)"));
             sb.AppendLine("  Звук Mini-DP     : " + _local.DpAudioStatus);
             sb.AppendLine("  Меню ПКМ стола   : " + (Engine.IsDesktopMenuEnabled() ? "Включено (AMD BC-160 Software)" : "Отключено"));
