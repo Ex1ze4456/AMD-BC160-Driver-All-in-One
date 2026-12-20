@@ -199,9 +199,11 @@ namespace BC160Installer
         protected override void OnPaint(PaintEventArgs e)
         {
             var g = e.Graphics;
-            Color track = !Enabled ? Color.FromArgb(44, 44, 44) : (_checked ? Theme.AmdRed : Color.FromArgb(62, 62, 62));
+            Color onCol = Theme.OkGreen;
+            Color offCol = Color.FromArgb(204, 46, 52);
+            Color track = !Enabled ? Color.FromArgb(44, 44, 44) : (_checked ? onCol : offCol);
             using (var br = new SolidBrush(track)) g.FillRectangle(br, 0, 0, Width, Height);
-            using (var pen = new Pen(!Enabled ? Theme.Border : (_checked ? Theme.AmdRed : Theme.BorderLight), 1)) g.DrawRectangle(pen, 0, 0, Width - 1, Height - 1);
+            using (var pen = new Pen(!Enabled ? Theme.Border : track, 1)) g.DrawRectangle(pen, 0, 0, Width - 1, Height - 1);
             int tx = _checked ? (Width - 16) : 2;
             using (var tb = new SolidBrush(Enabled ? Color.White : Theme.TextMuted)) g.FillRectangle(tb, tx, 2, 14, Height - 4);
         }
@@ -262,8 +264,8 @@ namespace BC160Installer
     internal static class HwProbe
     {
         private const string ClassRegSub = @"SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}";
-        private static readonly HashSet<string> Native26Am5Ids = new HashSet<string>(new[] { "164E","13C0" });
-        private static readonly HashSet<string> Am5Rdna3Ids    = new HashSet<string>(new[] { "15BF","15C8","1900","1901","150E","1114","1681","1506" });
+        private static readonly HashSet<string> Native26Am5Ids = new HashSet<string>(new[] { "164E","13C0","1681","1506" });
+        private static readonly HashSet<string> Am5Rdna3Ids    = new HashSet<string>(new[] { "15BF","15C8","1900","1901","150E","1114" });
         private static readonly HashSet<string> Am4VegaIds     = new HashSet<string>(new[] { "15D8","15DD","15E7","1636","1638","164C","694C","694E","694F","164D" });
         private static readonly HashSet<string> PolarisIds     = new HashSet<string>(new[] { "67DF","67FF","699F","6FDF","67EF" });
 
@@ -639,10 +641,9 @@ namespace BC160Installer
             try { using (var k = Registry.CurrentUser.CreateSubKey(@"Software\BC160_FSR4_Tray")) if (k != null) k.SetValue("UiLang", lang, RegistryValueKind.String); } catch { }
             if (_lblLangRu != null) _lblLangRu.ForeColor = IsRu ? Theme.AmdRed : Theme.TextSecondary;
             if (_lblLangEn != null) _lblLangEn.ForeColor = !IsRu ? Theme.AmdRed : Theme.TextSecondary;
-            Text = T("AMD BC-160 — Установщик драйвера WHQL v4.0.7", "AMD BC-160 — WHQL Driver Installer v4.0.7");
+            Text = T("AMD BC-160 — Установщик драйвера WHQL v4.0.8", "AMD BC-160 — WHQL Driver Installer v4.0.8");
             foreach (var a in _i18n) a();
             LayoutHeaderTabs();
-            UpdateNetWarnText();
             PopulateHwCard();
             SyncDynamicStates();
             RenderReadinessReport();
@@ -652,12 +653,10 @@ namespace BC160Installer
 
         // Install tab controls
         private Panel _kvHwPanel;
-        private SharpPanel _netWarnPanel;
-        private Label _lblNetWarn;
         private FlatButton _btnKmd2451, _btnKmd22103;
-        private FlatButton _btnSpptSafe, _btnSpptOc, _btnSpptNone;
+        private FlatButton _btnSpptSafe, _btnSpptOc;
         private FlatButton _btnFsrLite, _btnFsrFull, _btnFsrStock;
-        private AdrenalinToggle _togCleanInstall, _togIgpu, _togUmd, _togOd8, _togAutoReboot;
+        private AdrenalinToggle _togCleanInstall, _togIgpu, _togUmd, _togAutoReboot;
         private FlatProgressBar _pbInstall;
         private Label _lblStatus;
         private TextBox _txtLog;
@@ -666,8 +665,8 @@ namespace BC160Installer
         private int _rebootCountdown;
 
         // Tools tab dynamic controls
-        private AdrenalinToggle _dtUmd, _dtOd8, _dtHybrid, _dtMpo, _dtBootWake;
-        private Label _stUmd, _stOd8, _stHybrid, _stMpo, _stBootWake;
+        private AdrenalinToggle _dtHybrid, _dtMpo, _dtBootWake;
+        private Label _stHybrid, _stMpo, _stBootWake;
         private FlatButton _btnToolFsrLite, _btnToolFsrFull, _btnToolFsrStock;
         private Label _lblFsrHeader, _lblToolsStatus;
 
@@ -707,7 +706,7 @@ namespace BC160Installer
             BackColor       = Theme.BgWindow;
             ForeColor       = Theme.TextPrimary;
             Font            = Theme.FontBody;
-            Text            = T("AMD BC-160 — Установщик драйвера WHQL v4.0.7", "AMD BC-160 — WHQL Driver Installer v4.0.7");
+            Text            = T("AMD BC-160 — Установщик драйвера WHQL v4.0.8", "AMD BC-160 — WHQL Driver Installer v4.0.8");
             DoubleBuffered  = true;
 
             BuildHeader();
@@ -724,7 +723,7 @@ namespace BC160Installer
             if (_resetSppt && _btnSpptSafe != null)
             {
                 _selSppt = "safe";
-                _btnSpptSafe.IsSelected = true; _btnSpptOc.IsSelected = false; _btnSpptNone.IsSelected = false;
+                _btnSpptSafe.IsSelected = true; _btnSpptOc.IsSelected = false;
             }
 
             SetLanguage(_lang);
@@ -785,7 +784,7 @@ namespace BC160Installer
 
             _lblBrand = new Label
             {
-                Text = "BC-160  |  v4.0.7",
+                Text = "BC-160  |  v4.0.8",
                 Font = Theme.FontBrand, ForeColor = Theme.TextPrimary, AutoSize = true, Location = new Point(62, 15), BackColor = Color.Transparent
             };
             _lblBrand.MouseDown += (s, e) => { if (e.Button == MouseButtons.Left) { ReleaseCapture(); SendMessage(Handle, WM_NCLBUTTONDOWN, HT_CAPTION, 0); } };
@@ -878,24 +877,11 @@ namespace BC160Installer
         {
             _pageInstall = new Panel { Location = new Point(1, 49), Size = new Size(Width - 2, Height - 50), BackColor = Theme.BgWindow };
 
-            // Left column: Hardware summary + Network warning
-            var cardHw = new SharpPanel { Location = new Point(20, 16), Size = new Size(310, 278) };
+            // Left column: Hardware summary (full height, internet warning removed)
+            var cardHw = new SharpPanel { Location = new Point(20, 16), Size = new Size(310, 376) };
             cardHw.Controls.Add(L(new Label { Font = Theme.FontSection, ForeColor = Theme.TextSecondary, Location = new Point(14, 12), AutoSize = true }, "ОБНАРУЖЕННАЯ КОНФИГУРАЦИЯ", "DETECTED CONFIGURATION"));
-            _kvHwPanel = new Panel { Location = new Point(14, 38), Size = new Size(282, 228), BackColor = Theme.BgPanel };
+            _kvHwPanel = new Panel { Location = new Point(14, 42), Size = new Size(282, 260), BackColor = Theme.BgPanel };
             cardHw.Controls.Add(_kvHwPanel);
-
-            _netWarnPanel = new SharpPanel
-            {
-                Location = new Point(20, 306), Size = new Size(310, 86),
-                LeftAccent = _hw.IsOnline ? Theme.WarnAmber : Theme.OkGreen
-            };
-            _lblNetWarn = new Label
-            {
-                Location = new Point(14, 10), Size = new Size(284, 68),
-                Font = Theme.FontSmall,
-                ForeColor = _hw.IsOnline ? Theme.WarnAmber : Theme.OkGreen
-            };
-            _netWarnPanel.Controls.Add(_lblNetWarn);
 
             // Right column: Installation options
             var cardOpt = new SharpPanel { Location = new Point(344, 16), Size = new Size(594, 376) };
@@ -909,30 +895,27 @@ namespace BC160Installer
             _btnKmd22103 = new FlatButton { Visible = false, Location = new Point(0, 0), Size = new Size(1, 1) };
             _btnKmd2451.Click += (s, e) => { _selKmd = "26.11.2"; _btnKmd2451.IsSelected = true; _btnKmd2451.Invalidate(); };
 
-            // SPPT selector
+            // SPPT selector (2 profiles — Tuning/SPPT always unlocked)
             cardOpt.Controls.Add(L(new Label { Font = Theme.FontSmall, ForeColor = Theme.TextSecondary, Location = new Point(18, 102), AutoSize = true }, "Профиль частот / SPPT (Tuning):", "Clock & Voltage Profile / SPPT (Tuning):"));
-            _btnSpptSafe = L(new FlatButton { Location = new Point(18, 122),  Size = new Size(182, 32), IsSelected = true },  "Safe Stock 1570 МГц", "Safe Stock 1570 MHz");
-            _btnSpptOc   = L(new FlatButton { Location = new Point(206, 122), Size = new Size(182, 32), IsSelected = false }, "OC Unlock 1800 МГц",  "OC Unlock 1800 MHz");
-            _btnSpptNone = L(new FlatButton { Location = new Point(394, 122), Size = new Size(182, 32), IsSelected = false }, "Без SPPT (VBIOS)",    "No SPPT (Stock VBIOS)");
+            _btnSpptSafe = L(new FlatButton { Location = new Point(18, 122),  Size = new Size(275, 32), IsSelected = true },  "Safe Stock 1570 МГц", "Safe Stock 1570 MHz");
+            _btnSpptOc   = L(new FlatButton { Location = new Point(301, 122), Size = new Size(275, 32), IsSelected = false }, "OC Unlock 1800 МГц",  "OC Unlock 1800 MHz");
             Action<string> setSppt = m =>
             {
                 _selSppt = m;
-                _btnSpptSafe.IsSelected = (m == "safe"); _btnSpptOc.IsSelected = (m == "oc"); _btnSpptNone.IsSelected = (m == "none");
-                _btnSpptSafe.Invalidate(); _btnSpptOc.Invalidate(); _btnSpptNone.Invalidate();
+                _btnSpptSafe.IsSelected = (m == "safe"); _btnSpptOc.IsSelected = (m == "oc");
+                _btnSpptSafe.Invalidate(); _btnSpptOc.Invalidate();
             };
             _btnSpptSafe.Click += (s, e) => setSppt("safe");
             _btnSpptOc.Click   += (s, e) => setSppt("oc");
-            _btnSpptNone.Click += (s, e) => setSppt("none");
 
-            // Toggles (function FIRST, technical name AFTER — 5 crisp rows at 28px step)
-            int ty = 162;
+            // Toggles (4 rows — Tuning/SPPT unlock is always ON by default)
+            int ty = 170;
             _togCleanInstall = AddOptToggle(cardOpt, "Удалить старые дрова AMD и кэш перед установкой (Clean Install)", "Wipe old AMD display drivers & shader cache first (Clean Install)", ty, true);
-            _togIgpu         = AddOptToggle(cardOpt, "Драйвер на 2-ю AMD / встройку (AM5 встроен / Vega, RX 500, R7-R9 с MS Catalog)", "Install driver for 2nd AMD GPU / iGPU (AM5 built-in / Vega, RX 500, R7-R9 via MS Catalog)", ty + 28, _hw.RecommendIgpu);
-            _togUmd          = AddOptToggle(cardOpt, "Установить MorePowerTool (патченный под BC-160 — частоты / вольтаж / кулер)", "Install MorePowerTool (patched for BC-160 — clocks / voltage / fan curve)", ty + 56, true);
-            _togOd8          = AddOptToggle(cardOpt, "Разблокировка разгона, вольтажа и кулера в Adrenalin (Tuning / SPPT)", "Unlock overclock, voltage & fan sliders in Adrenalin (Tuning / SPPT)", ty + 84, true);
-            _togAutoReboot   = AddOptToggle(cardOpt, "Автоперезагрузка ПК после установки (при белом экране — ждите)", "Auto-reboot PC after install (if screen turns white — just wait)", ty + 112, true);
+            _togIgpu         = AddOptToggle(cardOpt, "Драйвер на 2-ю AMD / встройку (AM5 встроен / Vega, RX 500, R7-R9 с MS Catalog)", "Install driver for 2nd AMD GPU / iGPU (AM5 built-in / Vega, RX 500, R7-R9 via MS Catalog)", ty + 32, _hw.RecommendIgpu);
+            _togUmd          = AddOptToggle(cardOpt, "Установить MorePowerTool (патченный под BC-160 — частоты / вольтаж / кулер)", "Install MorePowerTool (patched for BC-160 — clocks / voltage / fan curve)", ty + 64, true);
+            _togAutoReboot   = AddOptToggle(cardOpt, "Автоперезагрузка ПК после установки (при белом экране — ждите)", "Auto-reboot PC after install (if screen turns white — just wait)", ty + 96, true);
 
-            cardOpt.Controls.AddRange(new Control[] { _btnKmd2451, _btnKmd22103, _btnSpptSafe, _btnSpptOc, _btnSpptNone });
+            cardOpt.Controls.AddRange(new Control[] { _btnKmd2451, _btnKmd22103, _btnSpptSafe, _btnSpptOc });
 
             // FSR 4 selector (unified build: Lite / Full / Skip FSR 4 for 100% clean anti-cheat install)
             if (_hw.IsFsr4Edition)
@@ -999,21 +982,8 @@ namespace BC160Installer
                 _lblStatus.Text = T("Автоперезагрузка через " + _rebootCountdown + " с... (нажмите «ОТМЕНИТЬ»)", "Auto-reboot in " + _rebootCountdown + "s... (click CANCEL)");
             };
 
-            _pageInstall.Controls.AddRange(new Control[] { cardHw, _netWarnPanel, cardOpt, logBox, _pbInstall, _btnStartInstall, _btnReboot, _lblStatus });
+            _pageInstall.Controls.AddRange(new Control[] { cardHw, cardOpt, logBox, _pbInstall, _btnStartInstall, _btnReboot, _lblStatus });
             Controls.Add(_pageInstall);
-        }
-
-        private void UpdateNetWarnText()
-        {
-            if (_lblNetWarn == null) return;
-            _netWarnPanel.LeftAccent = _hw.IsOnline ? Theme.WarnAmber : Theme.OkGreen;
-            _lblNetWarn.ForeColor = _hw.IsOnline ? Theme.WarnAmber : Theme.OkGreen;
-            _lblNetWarn.Text = _hw.IsOnline
-                ? T("ИНТЕРНЕТ ПОДКЛЮЧЁН\r\nРекомендуется отключить LAN / Wi-Fi перед установкой, чтобы Windows Update не перезаписал драйвер в фоне.",
-                    "INTERNET IS CONNECTED\r\nDisconnect LAN / Wi-Fi before installing so Windows Update does not overwrite the driver in background.")
-                : T("ОФЛАЙН-РЕЖИМ (ОТЛИЧНО)\r\nИнтернет отключён — Windows Update не вмешается в установку WHQL-ядра.",
-                    "OFFLINE MODE (OPTIMAL)\r\nInternet is disconnected — Windows Update will not interfere with WHQL kernel install.");
-            _netWarnPanel.Invalidate();
         }
 
         private AdrenalinToggle AddOptToggle(Control parent, string ru, string en, int y, bool init)
@@ -1263,24 +1233,16 @@ namespace BC160Installer
             c2.Controls.Add(L(new Label { Font = Theme.FontSection, ForeColor = Theme.TextSecondary, Location = new Point(16, 14), AutoSize = true }, "ДИНАМИЧЕСКИЕ ПЕРЕКЛЮЧАТЕЛИ РЕЖИМОВ", "DYNAMIC LIVE MODE TOGGLES"));
 
             AddDynamicToggleRow(c2,
-                "Новые игры DX12 / Vulkan / OpenGL", "Modern DX12 / Vulkan / OpenGL",
-                "(Стек UMD 26.11.2)", "(UMD 26.11.2 Stack)", 44, out _dtUmd, out _stUmd,
-                async on => await RunActionAsync(on ? "ToggleUmdOn" : "ToggleUmdOff", switchToInstall: false));
-            AddDynamicToggleRow(c2,
-                "Разгон и кулер в Adrenalin (выкл. для EAC)", "Adrenalin OC & fan sliders (off for strict EAC)",
-                "(OD8 Tuning Bridge)", "(OD8 Tuning Bridge)", 88, out _dtOd8, out _stOd8,
-                async on => await RunActionAsync(on ? "ToggleOd8On" : "ToggleOd8Off", switchToInstall: false));
-            AddDynamicToggleRow(c2,
                 "Режим слепой карты без монитора в BC-160", "Headless BC-160 render-offload mode",
-                "(Hybrid Mode)", "(Hybrid Mode)", 132, out _dtHybrid, out _stHybrid,
+                "(Hybrid Mode)", "(Hybrid Mode)", 64, out _dtHybrid, out _stHybrid,
                 async on => await RunActionAsync(on ? "ToggleHybridOn" : "ToggleHybridOff", switchToInstall: false));
             AddDynamicToggleRow(c2,
                 "Фикс полос и зависаний 2D-окон на AM5", "Fix 2D window stripes & freezes on AM5",
-                "(Откл. Windows MPO)", "(Disable Windows MPO)", 176, out _dtMpo, out _stMpo,
+                "(Откл. Windows MPO)", "(Disable Windows MPO)", 128, out _dtMpo, out _stMpo,
                 async on => await RunActionAsync(on ? "ToggleMpoOff" : "ToggleMpoOn", switchToInstall: false));
             AddDynamicToggleRow(c2,
                 "Авто-снятие Кода 43 при старте ПК на AM5", "Auto-clear cold-boot Code 43 on AM5",
-                "(AM5 BootWake)", "(AM5 BootWake)", 220, out _dtBootWake, out _stBootWake,
+                "(AM5 BootWake)", "(AM5 BootWake)", 192, out _dtBootWake, out _stBootWake,
                 async on => await RunActionAsync(on ? "InstallBootWake" : "RemoveBootWake", switchToInstall: false));
 
             // Card 3: Dynamic FSR 4 + Updater & Backup launcher
@@ -1349,26 +1311,12 @@ namespace BC160Installer
             tog.CheckedChanged += (s, e) => onToggle(captured.Checked);
             parent.Controls.Add(statusLbl);
             parent.Controls.Add(tog);
-            if (y < 210)
-                parent.Controls.Add(new Panel { Location = new Point(16, y + 38), Size = new Size(460, 1), BackColor = Theme.Divider });
+            if (y < 180)
+                parent.Controls.Add(new Panel { Location = new Point(16, y + 48), Size = new Size(460, 1), BackColor = Theme.Divider });
         }
 
         private void SyncDynamicStates()
         {
-            if (_hw.IsNative26)
-            {
-                SetToggleVisual(_dtUmd, _stUmd, true, T("ВСТРОЕН", "BUILT-IN"), T("СТОК", "STOCK"));
-                SetToggleVisual(_dtOd8, _stOd8, true, T("НАТИВ", "NATIVE"), "EAC");
-                if (_dtUmd != null) _dtUmd.Enabled = false;
-                if (_dtOd8 != null) _dtOd8.Enabled = false;
-            }
-            else
-            {
-                SetToggleVisual(_dtUmd, _stUmd, _hw.Umd26112Active,  T("ВКЛ", "ON"), T("СТОК", "STOCK"));
-                SetToggleVisual(_dtOd8, _stOd8, _hw.Od8BridgeActive, T("ВКЛ", "ON"), "EAC");
-                if (_dtUmd != null) _dtUmd.Enabled = !_isBusy;
-                if (_dtOd8 != null) _dtOd8.Enabled = !_isBusy;
-            }
             SetToggleVisual(_dtHybrid,   _stHybrid,   _hw.HybridModeActive, T("ВКЛ", "ON"), T("ВЫКЛ", "OFF"));
             SetToggleVisual(_dtMpo,      _stMpo,      _hw.MpoDisabled,      T("ВЫКЛ MPO", "MPO OFF"), T("СТОК", "STOCK"));
             SetToggleVisual(_dtBootWake, _stBootWake, _hw.BootWakeActive,   T("ВКЛ", "ON"), T("ВЫКЛ", "OFF"));
@@ -1396,13 +1344,11 @@ namespace BC160Installer
             if (t == null || st == null) return;
             t.SetCheckedSilent(active);
             st.Text = active ? onText : offText;
-            st.ForeColor = active ? Theme.OkGreen : Theme.TextMuted;
+            st.ForeColor = active ? Theme.OkGreen : Color.FromArgb(204, 46, 52);
         }
 
         private void SetToolsEnabled(bool enabled)
         {
-            if (_dtUmd != null) _dtUmd.Enabled = enabled && !_hw.IsNative26;
-            if (_dtOd8 != null) _dtOd8.Enabled = enabled && !_hw.IsNative26;
             foreach (var t in new[] { _dtHybrid, _dtMpo, _dtBootWake })
                 if (t != null) t.Enabled = enabled;
             foreach (var b in new[] { _btnToolFsrLite, _btnToolFsrFull, _btnToolFsrStock })
@@ -1465,15 +1411,6 @@ namespace BC160Installer
                 MessageBox.Show(T("Не найден скрипт установщика:\n", "Installer script not found:\n") + _hw.ScriptPath, T("Ошибка", "Error"), MessageBoxButtons.OK, MessageBoxIcon.Error);
                 return;
             }
-            if (_hw.IsOnline)
-            {
-                var r = MessageBox.Show(
-                    T("Интернет сейчас подключён.\nWindows Update может в фоне перебить ядро драйвера во время установки.\n\nПродолжить установку всё равно?",
-                      "Internet is currently connected.\nWindows Update may overwrite the driver kernel in background.\n\nContinue installation anyway?"),
-                    T("Предупреждение — Интернет включён", "Warning — Internet Connected"), MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
-                if (r != DialogResult.Yes) return;
-            }
-
             var sbArgs = new StringBuilder();
             sbArgs.Append("-NoProfile -ExecutionPolicy Bypass -File \"" + _hw.ScriptPath + "\"");
             sbArgs.Append(" -Lang " + _lang + " -GuiAction Install");
@@ -1482,7 +1419,7 @@ namespace BC160Installer
             sbArgs.Append(" -SpptChoice " + _selSppt);
             sbArgs.Append(" -EnableUmdChoice yes");
             sbArgs.Append(" -InstallMptChoice " + (_togUmd.Checked ? "yes" : "no"));
-            sbArgs.Append(" -EnableOd8Choice " + (_togOd8.Checked ? "yes" : "no"));
+            sbArgs.Append(" -EnableOd8Choice yes");
             if (_hw.IsFsr4Edition) sbArgs.Append(" -Fsr4Choice " + _selFsr4);
             if (_togCleanInstall.Checked || _forceCleanInstall) sbArgs.Append(" -CleanInstall");
 
