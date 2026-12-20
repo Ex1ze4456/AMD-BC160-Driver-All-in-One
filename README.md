@@ -17,12 +17,11 @@
 **[BC160-WHQL-AllInOne-26.11.2-Native-v4.0.7z](https://github.com/Ex1ze4456/AMD-BC160-Driver-and-UMD-Swapper/releases/download/v4.0/BC160-WHQL-AllInOne-26.11.2-Native-v4.0.7z)** *(~976 МБ — всё в одном архиве)*
 
 Что внутри:
-- **Драйвер AMD Adrenalin 26.11.2 (WHQL)** — без тестового режима, без Radeon.ID, с рабочей панелью Adrenalin и разгоном. Карта определяется в системе как **AMD Radeon BC-160**.
-- **Поддержка второй карты или встройки AMD** — встройки AM5 (Ryzen 7000/9000, Rembrandt/Mendocino) и RDNA 1/2 работают сразу; для остальных карт AMD (AM4 Vega 2200G–5700G, RX Vega, RX 400/500, R7/R9/HD 7000, AM5 8000G, RX 7000/9000) установщик сам проверяет точный Hardware ID, скачивает подходящий официальный WHQL-драйвер из каталога Microsoft и ставит его параллельно.
-- **Фиксы современных игр DX12 (`v4.0.8`)** — встроен фикс зависаний компилятора шейдеров DX12 (Phantom Blade Zero, CONTROL Resonant и др. UE5-игры), авто-фикс **Resident Evil Requiem (RE9)** и папка утилит `Tools\GameFixes\`.
-- **Установщик `BC160_Installer.exe`** (RU / EN) — сам определяет железо, проверяет готовность платформы во вкладке «Совместимость», при необходимости подчистую сносит старые драйверы AMD и предлагает выбор режима FSR 4.
-- **Центр управления `BC160_Updater.exe`** — обновления (хотфиксы и крупные релизы), бэкапы с выбором папки и лимитом, откат в 1 клик, проверка античитов, пункт в меню ПКМ на рабочем столе и отправка логов (без VPN).
-- **Утилиты в комплекте** — пропатченный **MorePowerTool** (ставится вместе с драйвером), анлокер звука по Mini-DP (работает с Secure Boot) и опциональный переключатель **FSR 4.1.2** (`Ctrl + Alt + F4`, мгновенный возврат в 100% подписанный сток для античитов).
+- **Драйвер AMD Adrenalin 26.11.2 (WHQL)** — без тестового режима, без Radeon.ID, с рабочей панелью Adrenalin, разгоном и автоматическими фиксами стабильности современных DX12-игр (UE5, Phantom Blade Zero, CONTROL Resonant, Resident Evil Requiem). Карта определяется в системе как **AMD Radeon BC-160**.
+- **Поддержка второй карты или встройки AMD** — встройки AM5 (Ryzen 7000/9000, Rembrandt/Mendocino) и RDNA 1/2 работают сразу; для остальных карт AMD (AM4 Vega 2200G–5700G, RX Vega, RX 400/500, R7/R9/HD 7000, AM5 8000G, RX 7000/9000) установщик сам скачивает подходящий официальный WHQL-драйвер из каталога Microsoft и ставит его параллельно.
+- **Установщик `BC160_Installer.exe`** (RU / EN) — сам определяет железо, проверяет готовность платформы во вкладке «Совместимость», при необходимости сносит старые драйверы AMD и предлагает выбор режима FSR 4.
+- **Центр управления `BC160_Updater.exe`** — обновления, бэкапы с выбором папки и лимитом, откат в 1 клик, проверка античитов, пункт в меню ПКМ на рабочем столе и отправка логов.
+- **Утилиты в комплекте** — пропатченный **MorePowerTool** (ставится вместе с драйвером), анлокер звука по Mini-DP (работает с Secure Boot) и опциональный переключатель **FSR 4.1.2** (`Ctrl + Alt + F4`, возврат в 100% подписанный сток для античитов).
 
 Отдельные утилиты:
 - [MorePowerTool_BC160.zip](https://github.com/Ex1ze4456/AMD-BC160-Driver-and-UMD-Swapper/releases/download/v4.0/MorePowerTool_BC160.zip) — пропатченный MorePowerTool *(уже есть в установщике)*
@@ -44,7 +43,7 @@
 | **BC-160 с Mini-DP** | Работает сразу (DP 1.4: до 4K 120/144 Гц, 2K/FHD 240+ Гц; звук через встроенный анлокер) |
 | **Intel iGPU / NVIDIA (Kepler и новее)** | Работает сразу |
 | **AMD AM5 Ryzen 7000 / 9000** | Работает сразу (в BIOS: Above 4G=ON, CSM=OFF, ReBAR=OFF) |
-| **AMD AM4 Vega, RX Vega, RX 400/500, R7/R9, AM5 8000G, RX 7000/9000** | Автодокачка проверенного WHQL-драйвера из Microsoft Catalog и параллельная работа |
+| **AMD AM4 Vega, RX Vega, RX 400/500, R7/R9, AM5 8000G, RX 7000/9000** | Автодокачка официального WHQL-драйвера из Microsoft Catalog и параллельная работа |
 
 ### Linux
 
@@ -65,9 +64,8 @@ sudo reboot
 **[BC160-WHQL-AllInOne-26.11.2-Native-v4.0.7z](https://github.com/Ex1ze4456/AMD-BC160-Driver-and-UMD-Swapper/releases/download/v4.0/BC160-WHQL-AllInOne-26.11.2-Native-v4.0.7z)** *(~976 MB — all-in-one archive)*
 
 Included:
-- **Official AMD Adrenalin 26.11.2 (WHQL)** — no Test Signing, no Radeon.ID, working Adrenalin panel & tuning, displayed as **AMD Radeon BC-160**.
-- **Secondary AMD GPU / iGPU support** — AM5 Ryzen 7000/9000 (plus Rembrandt/Mendocino & RDNA 1/2) works out of the box; for AM4 Vega (2200G–5700G), RX Vega, RX 400/500, R7/R9/HD 7000, AM5 8000G, and RX 7000/9000 the installer verifies the exact Hardware ID against Microsoft Update Catalog, downloads the matching WHQL Display driver, and installs it side-by-side.
-- **Modern DX12 game stability fixes (`v4.0.8`)** — built-in 6-byte DX12 shader compiler hang fix (Unreal Engine 5 / Phantom Blade Zero / CONTROL Resonant), automatic **Resident Evil Requiem (RE9)** DX12 fix, and standalone 1-click scripts in `Tools\GameFixes\`.
+- **Official AMD Adrenalin 26.11.2 (WHQL)** — no Test Signing, no Radeon.ID, working Adrenalin panel & tuning, automatic compatibility fixes for modern DX12 games (UE5, Phantom Blade Zero, CONTROL Resonant, Resident Evil Requiem), displayed as **AMD Radeon BC-160**.
+- **Secondary AMD GPU / iGPU support** — AM5 Ryzen 7000/9000 (plus Rembrandt/Mendocino & RDNA 1/2) works out of the box; for AM4 Vega (2200G–5700G), RX Vega, RX 400/500, R7/R9/HD 7000, AM5 8000G, and RX 7000/9000 the installer downloads the matching official WHQL Display driver from Microsoft Update Catalog and installs it side-by-side.
 - **GUI Installer (`BC160_Installer.exe`) & Updater (`BC160_Updater.exe`)** (RU / EN) — hardware auto-detect, Readiness check tab, Clean Install, backups with custom folder & limit, 1-click rollback, anti-cheat check, desktop right-click shortcut, and log upload.
 - **Bundled tools** — patched **MorePowerTool** (installed automatically), UEFI Mini-DP Audio Unlocker (Secure Boot ON), and optional **FSR 4.1.2** tray switcher (`Ctrl + Alt + F4`, instant switch back to 100% signed stock DLLs for anti-cheat games).
 
@@ -91,7 +89,7 @@ Standalone tools:
 | **BC-160 with Mini-DP** | Works out of the box (DP 1.4: up to 4K 120/144 Hz, 2K/FHD 240+ Hz; audio via built-in unlocker) |
 | **Intel iGPU / NVIDIA (Kepler and newer)** | Works out of the box |
 | **AMD AM5 Ryzen 7000 / 9000** | Works out of the box (BIOS: Above 4G=ON, CSM=OFF, ReBAR=OFF) |
-| **AMD AM4 Vega, RX Vega, RX 400/500, R7/R9, AM5 8000G, RX 7000/9000** | HWID-verified official WHQL driver download from Microsoft Catalog, side-by-side install |
+| **AMD AM4 Vega, RX Vega, RX 400/500, R7/R9, AM5 8000G, RX 7000/9000** | Official WHQL driver download from Microsoft Catalog, side-by-side install |
 
 ---
 
@@ -109,9 +107,9 @@ Standalone tools:
   - В режиме `Clean Install` активный `oemXX.inf` второй карты AMD защищается от удаления, если её переустановка не выбрана.
 - **Фикс зависания компилятора шейдеров DX12 (`amdxc64.dll 26.11.2`, pass `0x37`):**
   - В `amdxc64.dll` (`8.18.10.0500`, `82,423,096 B`) опциональный проход компилятора `0x37` мог зацикливаться в `PSOPrecompilePool` (120-секундный таймаут в Unreal Engine 5 — Phantom Blade Zero, CONTROL Resonant).
-  - Хирургический 6-байтовый патч по `RVA 0x05B1D1B` (`FO 0x05B111B`: `0F 84 B6 00 00 00` -> `E9 B7 00 00 00 90` + пересчёт PE CheckSum) встроен в `amdxc64_fsr4.dll` (автоматически собирается установщиком и треем). В режиме `Stock AMD (Античит)` остаётся 100% оригинальный подписанный `amdxc64.dll`; для сток-режима также доступен скрипт `Tools\GameFixes\BC160_Fix_DX12_Hang_26112.bat`.
-- **Фикс Resident Evil Requiem (`re9.exe` / RE Engine DX12):**
-  - При наличии `re9.exe` автоматически восстанавливается `sl.interposer.dll` (если переименовывался ранее), создаётся бэкап `config.ini.bc160_bak`, применяются флаги стабильности DX12 (`AliasBarrierWorkaround=Enable`, `ForceAliasBarrier=Enable`, `UseComputeQueuePairing=Disable`, `UsingIndepentRenderWorker=Disable`, `TightFitShaderCache=Disable`, `EcoShaderCache=False`, `UpscalingAlgorithm=None`, `FrameGeneration=Off`, `RayTracingSetting=Off`, `StrandsEnable=False`, `TextureQuality=Normal`, `VolumetricFogQuality=Normal`, `HDRMode=Off`) и очищается `D3DSCache`. Доступен и отдельный скрипт `Tools\GameFixes\BC160_RE9_Fix.bat`.
+  - Хирургический 6-байтовый патч по `RVA 0x05B1D1B` (`FO 0x05B111B`: `0F 84 B6 00 00 00` -> `E9 B7 00 00 00 90` + пересчёт PE CheckSum) встроен в `amdxc64_fsr4.dll` и собирается автоматически установщиком и треем. В режиме `Stock AMD (Античит)` остаётся 100% оригинальный подписанный `amdxc64.dll`.
+- **Автоматическая совместимость с Resident Evil Requiem (`re9.exe` / RE Engine DX12):**
+  - При установке драйвера и в фоне через `BC160_Updater.exe` (если игра установлена позже) автоматически применяются DX12-флаги стабильности в `config.ini` (с сохранением бэкапа `config.ini.bc160_bak` и без перезаписи пользовательских настроек графики при повторных проверках), восстанавливается `sl.interposer.dll` при необходимости и очищается `D3DSCache`.
 - **Ключи реестра и стабильность:**
   - `KMD_EnableDceVmSupport = 1` (фикс белого экрана на Mini-DP; не применяется к встройке AMD на гибридных сборках).
   - `KMD_BackingStoreMgrEnabled = 0`, `PP_EnableBACOSupportFeature = 0`, `PP_UserBACOEnable = 0`, `HiberbootEnabled = 0` (защита от залипания SMC и турбины 100%).
@@ -134,9 +132,9 @@ Standalone tools:
   - Other secondary AMD GPUs verify exact PnP Hardware IDs via `ScopedViewInline.aspx` before downloading `.cab`, filter out incompatible OEM laptop packages and `Class=Extension` (`amdwddme.inf`), select strictly `Class=Display` INFs, and bind via SetupAPI (`DiInstallDevice`) without touching the secondary GPU's `ReleaseVersion`.
 - **DX12 shader compiler hang fix (`amdxc64.dll 26.11.2`, pass `0x37`):**
   - Optional SC compiler pass `0x37` in `amdxc64.dll` (`8.18.10.0500`, `82,423,096 B`) could deadlock `PSOPrecompilePool` (120s UE5 timeout in Phantom Blade Zero, CONTROL Resonant).
-  - A surgical 6-byte patch at `RVA 0x05B1D1B` (`FO 0x05B111B`: `0F 84 B6 00 00 00` -> `E9 B7 00 00 00 90` + PE CheckSum update) is built into `amdxc64_fsr4.dll` automatically. `Stock AMD (Anti-Cheat)` keeps 100% unmodified Microsoft-signed DLLs; `Tools\GameFixes\BC160_Fix_DX12_Hang_26112.bat` is also bundled.
-- **Resident Evil Requiem (`re9.exe` / RE Engine DX12) fix:**
-  - Automatically detects `re9.exe`, restores `sl.interposer.dll` if previously renamed, backs up `config.ini` (`config.ini.bc160_bak`), sets RE Engine DX12 stability flags (`AliasBarrierWorkaround`, `ForceAliasBarrier`, `UseComputeQueuePairing=Disable`, etc.), and clears `D3DSCache`. Standalone script: `Tools\GameFixes\BC160_RE9_Fix.bat`.
+  - A surgical 6-byte patch at `RVA 0x05B1D1B` (`FO 0x05B111B`: `0F 84 B6 00 00 00` -> `E9 B7 00 00 00 90` + PE CheckSum update) is built into `amdxc64_fsr4.dll` automatically. `Stock AMD (Anti-Cheat)` keeps 100% unmodified Microsoft-signed DLLs.
+- **Automatic Resident Evil Requiem (`re9.exe` / RE Engine DX12) compatibility:**
+  - Applied silently during driver install/update and in the background by `BC160_Updater.exe` (if installed later): backs up `config.ini` (`config.ini.bc160_bak`), sets RE Engine DX12 stability flags without overwriting user graphics preferences on subsequent checks, restores `sl.interposer.dll` if needed, and clears `D3DSCache`.
 - **Registry & stability:**
   - `KMD_EnableDceVmSupport = 1` (Mini-DP white screen fix; excluded from secondary AMD iGPUs).
   - `KMD_BackingStoreMgrEnabled = 0`, `PP_EnableBACOSupportFeature = 0`, `PP_UserBACOEnable = 0`, `HiberbootEnabled = 0` (SMC 100%-fan protection).
