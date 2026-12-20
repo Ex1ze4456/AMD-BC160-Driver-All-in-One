@@ -687,6 +687,74 @@ namespace BC160Fsr4Tray
             return null;
         }
 
+        // Pass 0x37 guard inside amdxc64.dll 26.11.2 (8.18.10.0500, 82,423,096 B):
+        // RVA 0x05B1D1B (FO 0x05B111B): 0F 84 B6 00 00 00 (je 0x5B1DD7) -> E9 B7 00 00 00 90 (jmp 0x5B1DD7; nop)
+        private const uint RvaP37Je     = 0x05B1D1B;
+        private const uint RvaP37Target = 0x05B1DD7;
+        private const uint RvaV1Cave    = 0x0181B8F0;
+        private static readonly byte[] PatP37Orig = { 0x0F,0x84,0xB6,0x00,0x00,0x00 };
+        private static readonly byte[] PatP37Skip = { 0xE9,0xB7,0x00,0x00,0x00,0x90 };
+        private static readonly byte[] PatP37Pre  = { 0xBA,0x37,0x00,0x00,0x00,0x49,0x8B,0xCE,0xE8,0xA7,0xA2,0xFF,0xFF,0x84,0xC0 };
+        private static readonly byte[] PatP37Tgt  = { 0x49,0x8B,0x9E,0x48,0x02,0x00,0x00,0x48 };
+        private static readonly byte[] PatV1Cave  = { 0x40,0x32,0xF6,0x45,0x33,0xF6,0xC7,0x45,0xAF,0x00,0x00,0x00,0x00 };
+
+        private static int PeRvaToOffset(byte[] b, uint rva)
+        {
+            if (b == null || b.Length < 0x100) return -1;
+            int pe = BitConverter.ToInt32(b, 0x3C);
+            if (pe <= 0 || pe + 24 >= b.Length) return -1;
+            int n = BitConverter.ToUInt16(b, pe + 6), os = BitConverter.ToUInt16(b, pe + 20);
+            int so = pe + 24 + os;
+            for (int i = 0; i < n; i++)
+            {
+                int o = so + i * 40;
+                if (o + 40 > b.Length) break;
+                uint va = BitConverter.ToUInt32(b, o + 12), vs = BitConverter.ToUInt32(b, o + 8);
+                uint rp = BitConverter.ToUInt32(b, o + 20), rs = BitConverter.ToUInt32(b, o + 16);
+                if (rva >= va && rva < va + Math.Max(vs, rs)) return (int)(rp + (rva - va));
+            }
+            return -1;
+        }
+
+        private static bool MatchBytesAt(byte[] b, int fo, byte[] exp)
+        {
+            if (fo < 0 || fo + exp.Length > b.Length) return false;
+            for (int i = 0; i < exp.Length; i++) if (b[fo + i] != exp[i]) return false;
+            return true;
+        }
+
+        private static uint CalcPeChecksum(byte[] b)
+        {
+            int pe = BitConverter.ToInt32(b, 0x3C);
+            int csumOff = pe + 24 + 64;
+            ulong sum = 0;
+            for (int i = 0; i < b.Length; i += 2)
+            {
+                if (i == csumOff || i == csumOff + 2) continue;
+                uint w = (i + 1 < b.Length) ? (uint)(b[i] | (b[i + 1] << 8)) : b[i];
+                sum += w;
+                sum = (sum & 0xFFFFUL) + (sum >> 16);
+            }
+            sum = (sum & 0xFFFFUL) + (sum >> 16);
+            return (uint)(sum + (ulong)b.Length);
+        }
+
+        private static bool IsCleanV2Fsr4Xc(string path)
+        {
+            if (!File.Exists(path)) return false;
+            try
+            {
+                byte[] b = File.ReadAllBytes(path);
+                if (b.Length != 82423096) return true; // non-26.11.2 fallback
+                if (b[0x26B7E8] != 0xEB || b[0x26B7E9] != 0x0F) return false;
+                if (MatchBytesAt(b, PeRvaToOffset(b, RvaV1Cave), PatV1Cave)) return false;
+                return MatchBytesAt(b, PeRvaToOffset(b, RvaP37Je - 15), PatP37Pre)
+                    && MatchBytesAt(b, PeRvaToOffset(b, RvaP37Target), PatP37Tgt)
+                    && MatchBytesAt(b, PeRvaToOffset(b, RvaP37Je), PatP37Skip);
+            }
+            catch { return false; }
+        }
+
         private static void EnsureAssetsReady(bool isRu, out string stockXc, out string fsr4Xc, out string stockFfx, out string liteFfx, out string fullFfx)
         {
             Directory.CreateDirectory(AssetsDir);
@@ -705,12 +773,22 @@ namespace BC160Fsr4Tray
             if (!File.Exists(stockXc))
                 throw new Exception(isRu ? "Не найден оригинальный amdxc64_stock.dll. Установите драйвер через BC160_Installer.exe." : "Missing original amdxc64_stock.dll. Run BC160_Installer.exe first.");
 
-            if (!File.Exists(fsr4Xc))
+            if (!IsCleanV2Fsr4Xc(fsr4Xc))
             {
                 byte[] pb = File.ReadAllBytes(stockXc);
                 int si = FindBytes(pb, PatXcStock);
                 if (si < 0) throw new Exception("FsrOverride pattern not found in amdxc64.dll.");
                 pb[si + 6] = 0xEB;
+                if (pb.Length == 82423096
+                    && MatchBytesAt(pb, PeRvaToOffset(pb, RvaP37Je - 15), PatP37Pre)
+                    && MatchBytesAt(pb, PeRvaToOffset(pb, RvaP37Target), PatP37Tgt)
+                    && MatchBytesAt(pb, PeRvaToOffset(pb, RvaP37Je), PatP37Orig))
+                {
+                    Array.Copy(PatP37Skip, 0, pb, PeRvaToOffset(pb, RvaP37Je), PatP37Skip.Length);
+                }
+                int pe = BitConverter.ToInt32(pb, 0x3C);
+                uint csum = CalcPeChecksum(pb);
+                Array.Copy(BitConverter.GetBytes(csum), 0, pb, pe + 24 + 64, 4);
                 File.WriteAllBytes(fsr4Xc, pb);
             }
 
@@ -806,6 +884,8 @@ namespace BC160Fsr4Tray
                     }
                     SafeReplace(stockXc, activeXc);
                     SafeReplace(stockFfx, activeFfx);
+                    using (var umd = k.OpenSubKey("UMD", true))
+                        if (umd != null) try { umd.DeleteValue("FsrOverride", false); } catch { }
                     if (dsFfx != null && Directory.Exists(dsDir))
                     {
                         string origDs = Path.Combine(BackupDir, "amdxcffx64.driverstore.orig");
