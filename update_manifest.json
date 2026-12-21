@@ -1,36 +1,36 @@
 {
-    "latest_version":  "4.0.8",
-    "update_type":  "hotfix",
-    "force_clean_install":  false,
-    "wipe_old_package":  false,
-    "preserve_sppt":  true,
-    "base_version":  "4.0",
-    "umd_version":  "26.11.2",
-    "kmd_versions":  "Native WHQL 26.11.2 (32.0.21045.29003)",
-    "release_url":  "https://github.com/Ex1ze4456/AMD-BC160-Driver-All-in-One/releases/tag/v4.0",
-    "changelog_ru":  "• Обновление v4.0.8:\n• Исправлены зависания при компиляции шейдеров DX12 в играх на Unreal Engine 5 (Phantom Blade Zero, CONTROL Resonant и др.). Режим Stock AMD (Античит) остаётся полностью подписанным.\n• Добавлена автоматическая настройка совместимости для Resident Evil Requiem (при установке драйвера и в фоне через BC160_Updater).\n• Переработана автодокачка WHQL-драйвера для второй видеокарты/встройки AMD из Microsoft Catalog: исправлена ошибка SetupAPI -2 на AM4 Vega (5600G и др.), добавлена поддержка RX 9070 (RDNA 4) и старых APU, сохраняется рабочий драйвер второй карты.\n• Упрощён интерфейс установщика и очищены логи установки от лишней информации; очистка старых записей HighPerfAdapter от удалённой NVIDIA.",
-    "changelog_en":  "• Update v4.0.8:\n• Fixed DX12 shader compilation hangs in Unreal Engine 5 games (Phantom Blade Zero, CONTROL Resonant, etc.). Stock AMD (Anti-Cheat) mode remains 100% WHQL signed.\n• Added automatic Resident Evil Requiem compatibility setup (applied silently during install and in the background by BC160_Updater).\n• Overhauled Microsoft Update Catalog secondary AMD GPU auto-download: fixed SetupAPI -2 / Basic Display Adapter on AM4 Vega (5600G, etc.), added RX 9070 (RDNA 4) \u0026 legacy APU support, preserved secondary GPU driver.\n• Streamlined installer UI and logs; automatic cleanup of stale removed-NVIDIA HighPerfAdapter entries.",
-    "delta":  {
-                  "min_from_version":  "4.0",
-                  "requires_offline":  false,
-                  "fsr4_url":  "https://github.com/Ex1ze4456/AMD-BC160-Driver-All-in-One/releases/download/v4.0/BC160-v4.0.8-Hotfix-Patch.zip",
-                  "fsr4_sha256":  "52C528E352CEC0E6EB577322BFF1DCAFCB69F8F471EB04091C842E0465384FB4",
-                  "fsr4_size":  342839,
-                  "clean_url":  "https://github.com/Ex1ze4456/AMD-BC160-Driver-All-in-One/releases/download/v4.0/BC160-v4.0.8-Hotfix-Patch.zip",
-                  "clean_sha256":  "52C528E352CEC0E6EB577322BFF1DCAFCB69F8F471EB04091C842E0465384FB4",
-                  "clean_size":  342839
-              },
-    "full":  {
-                 "requires_offline":  true,
-                 "fsr4_url":  "https://github.com/Ex1ze4456/AMD-BC160-Driver-All-in-One/releases/download/v4.0/BC160-WHQL-AllInOne-26.11.2-Native-v4.0.7z",
-                 "fsr4_sha256":  "DC7843ADB0AAD240FDDE024E8C9EEBBAEEFC58C1E367E768D4D64104F1FCC503",
-                 "fsr4_size":  1023510272,
-                 "clean_url":  "https://github.com/Ex1ze4456/AMD-BC160-Driver-All-in-One/releases/download/v4.0/BC160-WHQL-AllInOne-26.11.2-Native-v4.0.7z",
-                 "clean_sha256":  "DC7843ADB0AAD240FDDE024E8C9EEBBAEEFC58C1E367E768D4D64104F1FCC503",
-                 "clean_size":  1023510272
-             },
-    "log_upload_url":  "https://bc160-log-relay.vercel.app/api/upload",
-    "log_upload_urls":  [
-                            "https://bc160-log-relay.vercel.app/api/upload"
-                        ]
+  "latest_version": "4.0.9",
+  "update_type": "hotfix",
+  "force_clean_install": false,
+  "wipe_old_package": false,
+  "preserve_sppt": true,
+  "base_version": "4.0",
+  "umd_version": "26.11.2",
+  "kmd_versions": "Native WHQL 26.11.2 (32.0.21045.29003)",
+  "release_url": "https://github.com/Ex1ze4456/AMD-BC160-Driver-All-in-One/releases/tag/v4.0",
+  "changelog_ru": "• Обновление v4.0.9:\n• Авто-FSR 4.1.2 без трея: фоновый сканер подключает FSR 4 только в одиночных играх, онлайн-игры с античитами пропускаются, системный WHQL-драйвер не модифицируется.\n• 11 языков интерфейса в установщике и AMD BC-160 Software (RU, EN, UK, ZH, JA, KO, ES, PT-BR, TR, DE, FR).\n• Исправления гибридного режима: убраны зависания DWM при Alt-Tab и подключении ТВ на Intel iGPU, авто-приоритет BC-160 на AM4 5600G/встройках, сохранена совместимость со старыми NVIDIA (<470).\n• Фикс звука Mini-DP (1002:AB38) и сна: включена гибернация S4 с отключённым Fast Startup, добавлены флаги DAL и восстановление аудио-эндпоинта после перезагрузки.\n• Обновлён фикс Resident Evil Requiem (TightFitShaderCache, EcoShaderCache, ограничение потоков компиляции при <=16 ГБ ОЗУ).",
+  "changelog_en": "• Update v4.0.9:\n• Zero-tray Auto-FSR 4.1.2: background scanner attaches FSR 4 only to single-player titles, skips anti-cheat games, and keeps Windows DriverStore unmodified.\n• Added 11 interface languages in both Installer and AMD BC-160 Software (RU, EN, UK, ZH, JA, KO, ES, PT-BR, TR, DE, FR).\n• Hybrid mode fixes: resolved DWM Alt-Tab and TV hotplug freezes on Intel iGPU, automatic BC-160 GPU priority on AM4 5600G/iGPUs, preserved compatibility with legacy NVIDIA (<470).\n• Mini-DP Audio (1002:AB38) & sleep fixes: enabled S4 Hibernate with Fast Startup off, added DAL flags and logon endpoint recovery.\n• Updated Resident Evil Requiem fix (TightFitShaderCache, EcoShaderCache, shader thread cap on <=16 GB RAM).",
+  "delta": {
+    "min_from_version": "4.0",
+    "requires_offline": false,
+    "fsr4_url": "https://github.com/Ex1ze4456/AMD-BC160-Driver-All-in-One/releases/download/v4.0/BC160-v4.0.9-Hotfix-Patch.zip",
+    "fsr4_sha256": "23079D9797D817C1B06D8A2EF1D81A067409AB1F83276B980C31EC63AE01BAA5",
+    "fsr4_size": 485361,
+    "clean_url": "https://github.com/Ex1ze4456/AMD-BC160-Driver-All-in-One/releases/download/v4.0/BC160-v4.0.9-Hotfix-Patch.zip",
+    "clean_sha256": "23079D9797D817C1B06D8A2EF1D81A067409AB1F83276B980C31EC63AE01BAA5",
+    "clean_size": 485361
+  },
+  "full": {
+    "requires_offline": true,
+    "fsr4_url": "https://github.com/Ex1ze4456/AMD-BC160-Driver-All-in-One/releases/download/v4.0/BC160-WHQL-AllInOne-26.11.2-Native-v4.0.7z",
+    "fsr4_sha256": "248B23AA84E79887F2E41EBCFFF576A3796E638F48A4DA3066854CFA8E13F7CB",
+    "fsr4_size": 1023639194,
+    "clean_url": "https://github.com/Ex1ze4456/AMD-BC160-Driver-All-in-One/releases/download/v4.0/BC160-WHQL-AllInOne-26.11.2-Native-v4.0.7z",
+    "clean_sha256": "248B23AA84E79887F2E41EBCFFF576A3796E638F48A4DA3066854CFA8E13F7CB",
+    "clean_size": 1023639194
+  },
+  "log_upload_url": "https://bc160-log-relay.vercel.app/api/upload",
+  "log_upload_urls": [
+    "https://bc160-log-relay.vercel.app/api/upload"
+  ]
 }
