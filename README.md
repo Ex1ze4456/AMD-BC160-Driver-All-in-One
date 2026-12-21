@@ -12,38 +12,37 @@
 
 ## Русский
 
-### Скачать (`v4.0.8`)
+### Скачать (`v4.0.9`)
 
 **[BC160-WHQL-AllInOne-26.11.2-Native-v4.0.7z](https://github.com/Ex1ze4456/AMD-BC160-Driver-All-in-One/releases/download/v4.0/BC160-WHQL-AllInOne-26.11.2-Native-v4.0.7z)** *(~976 МБ — всё в одном архиве)*
 
 Что внутри:
-- **Драйвер AMD Adrenalin 26.11.2 (WHQL)** — без тестового режима, без Radeon.ID, с рабочей панелью Adrenalin, разгоном и автоматическими фиксами стабильности современных DX12-игр (UE5, Phantom Blade Zero, CONTROL Resonant, Resident Evil Requiem). Карта определяется в системе как **BC-160**.
-- **Поддержка второй карты или встройки AMD** — встройки AM5 (Ryzen 7000/9000, Rembrandt/Mendocino) и RDNA 1/2 работают сразу; для остальных карт AMD (AM4 Vega 2200G–5700G, RX Vega, RX 400/500, R7/R9/HD 7000, AM5 8000G, RX 7000/9000) установщик сам скачивает подходящий официальный WHQL-драйвер из каталога Microsoft и ставит его параллельно.
-- **Установщик `BC160_Installer.exe`** (RU / EN) — сам определяет железо, проверяет готовность платформы во вкладке «Совместимость», при необходимости сносит старые драйверы AMD и предлагает выбор режима FSR 4.
-- **Центр управления `BC160_Updater.exe`** — обновления, бэкапы с выбором папки и лимитом, откат в 1 клик, проверка античитов, пункт в меню ПКМ на рабочем столе и отправка логов.
-- **Утилиты в комплекте** — пропатченный **MorePowerTool** (ставится вместе с драйвером), анлокер звука по Mini-DP (работает с Secure Boot) и опциональный переключатель **FSR 4.1.2** (`Ctrl + Alt + F4`, возврат в 100% подписанный сток для античитов).
+- **AMD Adrenalin 26.11.2 (WHQL)** — без тестового режима и Radeon.ID, рабочая панель Adrenalin, разгон и фиксы совместимости DX12-игр (UE5, Phantom Blade Zero, CONTROL Resonant, Resident Evil Requiem). Карта отображается как **BC-160**.
+- **Вторая карта или встройка AMD** — AM5 (Ryzen 7000/9000) и RDNA 1/2 работают сразу; для AM4 Vega (2200G–5700G), RX Vega, RX 400/500, R7/R9/HD 7000, AM5 8000G и RX 7000/9000 установщик сам докачивает официальный WHQL-драйвер из Microsoft Catalog и ставит его параллельно.
+- **Авто-FSR 4.1.2 (без трея)** — фоновый сканер подключает FSR 4 только в одиночных играх; онлайн-игры с античитами пропускаются, системный WHQL-драйвер не меняется.
+- **Установщик (`BC160_Installer.exe`) и AMD BC-160 Software (`BC160_Updater.exe`)** — 11 языков (RU, EN, UK, ZH, JA, KO, ES, PT-BR, TR, DE, FR), проверка ПК, обновления, бэкапы с откатом в 1 клик, аудит подписей и отправка логов.
+- **Утилиты** — пропатченный **MorePowerTool** и UEFI-анлокер звука Mini-DP (работает с Secure Boot).
 
 Отдельные утилиты:
-- [MorePowerTool_BC160.zip](https://github.com/Ex1ze4456/AMD-BC160-Driver-All-in-One/releases/download/v4.0/MorePowerTool_BC160.zip) — пропатченный MorePowerTool *(уже есть в установщике)*
-- [BC160-Audio-Unlocker-v1.1.zip](https://github.com/Ex1ze4456/AMD-BC160-Driver-All-in-One/releases/download/v4.0/BC160-Audio-Unlocker-v1.1.zip) — анлокер звука по Mini-DP *(уже есть в установщике)*
+- [MorePowerTool_BC160.zip](https://github.com/Ex1ze4456/AMD-BC160-Driver-All-in-One/releases/download/v4.0/MorePowerTool_BC160.zip) *(уже в установщике)*
+- [BC160-Audio-Unlocker-v1.1.zip](https://github.com/Ex1ze4456/AMD-BC160-Driver-All-in-One/releases/download/v4.0/BC160-Audio-Unlocker-v1.1.zip) *(уже в установщике)*
 - [OptiScaler-0.9.5-FSR4-RDNA1-BC160.zip](https://github.com/Ex1ze4456/AMD-BC160-Driver-All-in-One/releases/download/v4.0/OptiScaler-0.9.5-FSR4-RDNA1-BC160.zip) — OptiScaler для игр без нативного FSR 3.1/4
 - [BC160-Linux-Unlocker.7z](https://github.com/Ex1ze4456/AMD-BC160-Driver-All-in-One/releases/download/v4.0/BC160-Linux-Unlocker.7z) — скрипт разблокировки под Linux
 
 ### Установка
 
-1. Распакуйте архив в папку без русских букв (например, `C:\BC160_v4`).
-2. Запустите `BC160_Installer.exe` (для автодокачки драйвера на вторую карту/встройку AMD нужен интернет).
-3. Выберите нужные опции (профиль питания, FSR 4, MorePowerTool) и нажмите **УСТАНОВИТЬ ДРАЙВЕР**.
-4. Перезагрузите ПК.
+1. Распакуйте архив в папку без кириллицы (например, `C:\BC160_v4`).
+2. Запустите `BC160_Installer.exe` (язык переключается во вкладке **НАСТРОЙКИ**; для автодокачки драйвера на вторую карту AMD нужен интернет).
+3. Нажмите **УСТАНОВИТЬ ДРАЙВЕР** и перезагрузите ПК.
 
 ### Совместимость (Windows 10/11)
 
 | Конфигурация | Поддержка |
 |---|---|
-| **BC-160 с Mini-DP** | Работает сразу (DP 1.4: до 4K 120/144 Гц, 2K/FHD 240+ Гц; звук через встроенный анлокер) |
-| **Intel iGPU / NVIDIA (Kepler и новее)** | Работает сразу |
+| **BC-160 с Mini-DP** | DP 1.4: до 4K 120/144 Гц, 2K/FHD 240+ Гц; звук через встроенный анлокер (для сна используйте гибернацию S4) |
+| **Intel iGPU / NVIDIA** | Авто-настройка гибридного режима без фантомного монитора и зависаний DWM |
 | **AMD AM5 Ryzen 7000 / 9000** | Работает сразу (в BIOS: Above 4G=ON, CSM=OFF, ReBAR=OFF) |
-| **AMD AM4 Vega, RX Vega, RX 400/500, R7/R9, AM5 8000G, RX 7000/9000** | Автодокачка официального WHQL-драйвера из Microsoft Catalog и параллельная работа |
+| **AMD AM4 Vega (5600G и др.), RX Vega, RX 400/500, R7/R9, AM5 8000G, RX 7000/9000** | Параллельная установка официального WHQL-драйвера из Microsoft Catalog + авто-приоритет BC-160 |
 
 ### Linux
 
@@ -53,95 +52,85 @@ curl -LO https://raw.githubusercontent.com/Ex1ze4456/AMD-BC160-Driver-All-in-One
 sudo python3 bc160_linux_unlock.py
 sudo reboot
 ```
-Флаги: `--status` (статус), `--audio-only` (только звук), `--uninstall` (откат).
+Флаги: `--status`, `--audio-only`, `--uninstall`.
 
 ---
 
 ## English
 
-### Download (`v4.0.8`)
+### Download (`v4.0.9`)
 
 **[BC160-WHQL-AllInOne-26.11.2-Native-v4.0.7z](https://github.com/Ex1ze4456/AMD-BC160-Driver-All-in-One/releases/download/v4.0/BC160-WHQL-AllInOne-26.11.2-Native-v4.0.7z)** *(~976 MB — all-in-one archive)*
 
 Included:
-- **Official AMD Adrenalin 26.11.2 (WHQL)** — no Test Signing, no Radeon.ID, working Adrenalin panel & tuning, automatic compatibility fixes for modern DX12 games (UE5, Phantom Blade Zero, CONTROL Resonant, Resident Evil Requiem), displayed as **BC-160**.
-- **Secondary AMD GPU / iGPU support** — AM5 Ryzen 7000/9000 (plus Rembrandt/Mendocino & RDNA 1/2) works out of the box; for AM4 Vega (2200G–5700G), RX Vega, RX 400/500, R7/R9/HD 7000, AM5 8000G, and RX 7000/9000 the installer downloads the matching official WHQL Display driver from Microsoft Update Catalog and installs it side-by-side.
-- **GUI Installer (`BC160_Installer.exe`) & Updater (`BC160_Updater.exe`)** (RU / EN) — hardware auto-detect, Readiness check tab, Clean Install, backups with custom folder & limit, 1-click rollback, anti-cheat check, desktop right-click shortcut, and log upload.
-- **Bundled tools** — patched **MorePowerTool** (installed automatically), UEFI Mini-DP Audio Unlocker (Secure Boot ON), and optional **FSR 4.1.2** tray switcher (`Ctrl + Alt + F4`, instant switch back to 100% signed stock DLLs for anti-cheat games).
+- **AMD Adrenalin 26.11.2 (WHQL)** — no Test Signing, no Radeon.ID, working Adrenalin panel, tuning, and DX12 game stability fixes (UE5, Phantom Blade Zero, CONTROL Resonant, Resident Evil Requiem). Adapter name: **BC-160**.
+- **Secondary AMD GPU / iGPU** — AM5 Ryzen 7000/9000 and RDNA 1/2 work out of the box; for AM4 Vega (2200G–5700G), RX Vega, RX 400/500, R7/R9/HD 7000, AM5 8000G, and RX 7000/9000 the installer fetches the matching official WHQL driver from Microsoft Update Catalog side-by-side.
+- **Zero-Tray Auto-FSR 4.1.2** — background scanner attaches a local proxy only to single-player titles; online anti-cheat titles are skipped and system WHQL DriverStore files stay unmodified.
+- **Installer (`BC160_Installer.exe`) & AMD BC-160 Software (`BC160_Updater.exe`)** — 11 languages (RU, EN, UK, ZH, JA, KO, ES, PT-BR, TR, DE, FR), system readiness check, delta/full updates, 1-click backups, signature audit, and log upload.
+- **Tools** — patched **MorePowerTool** and UEFI Mini-DP Audio Unlocker (Secure Boot compatible).
 
 Standalone tools:
-- [MorePowerTool_BC160.zip](https://github.com/Ex1ze4456/AMD-BC160-Driver-All-in-One/releases/download/v4.0/MorePowerTool_BC160.zip) *(already bundled in installer)*
-- [BC160-Audio-Unlocker-v1.1.zip](https://github.com/Ex1ze4456/AMD-BC160-Driver-All-in-One/releases/download/v4.0/BC160-Audio-Unlocker-v1.1.zip) *(already bundled in installer)*
-- [OptiScaler-0.9.5-FSR4-RDNA1-BC160.zip](https://github.com/Ex1ze4456/AMD-BC160-Driver-All-in-One/releases/download/v4.0/OptiScaler-0.9.5-FSR4-RDNA1-BC160.zip)
+- [MorePowerTool_BC160.zip](https://github.com/Ex1ze4456/AMD-BC160-Driver-All-in-One/releases/download/v4.0/MorePowerTool_BC160.zip) *(bundled in installer)*
+- [BC160-Audio-Unlocker-v1.1.zip](https://github.com/Ex1ze4456/AMD-BC160-Driver-All-in-One/releases/download/v4.0/BC160-Audio-Unlocker-v1.1.zip) *(bundled in installer)*
+- [OptiScaler-0.9.5-FSR4-RDNA1-BC160.zip](https://github.com/Ex1ze4456/AMD-BC160-Driver-All-in-One/releases/download/v4.0/OptiScaler-0.9.5-FSR4-RDNA1-BC160.zip) — OptiScaler for games without native FSR 3.1/4
 - [BC160-Linux-Unlocker.7z](https://github.com/Ex1ze4456/AMD-BC160-Driver-All-in-One/releases/download/v4.0/BC160-Linux-Unlocker.7z)
 
 ### Installation
 
-1. Extract the archive to an ASCII path (e.g. `C:\BC160_v4`).
-2. Run `BC160_Installer.exe` (switch `RU | EN` in the top bar; keep internet ON if you need automatic Microsoft Catalog download for a secondary AMD GPU).
-3. Choose options and click **INSTALL DRIVER**.
-4. Reboot once.
+1. Extract to an ASCII path (e.g. `C:\BC160_v4`).
+2. Run `BC160_Installer.exe` (change language in the **SETTINGS** tab; keep internet enabled if a secondary AMD GPU driver needs Microsoft Catalog download).
+3. Click **INSTALL DRIVER** and reboot.
 
 ### Compatibility (Windows 10/11)
 
 | Setup | Support |
 |---|---|
-| **BC-160 with Mini-DP** | Works out of the box (DP 1.4: up to 4K 120/144 Hz, 2K/FHD 240+ Hz; audio via built-in unlocker) |
-| **Intel iGPU / NVIDIA (Kepler and newer)** | Works out of the box |
+| **BC-160 with Mini-DP** | DP 1.4: up to 4K 120/144 Hz, 2K/FHD 240+ Hz; audio via built-in unlocker (use S4 Hibernate instead of S3 Sleep) |
+| **Intel iGPU / NVIDIA** | Automatic render-only hybrid setup without phantom displays or DWM freezes |
 | **AMD AM5 Ryzen 7000 / 9000** | Works out of the box (BIOS: Above 4G=ON, CSM=OFF, ReBAR=OFF) |
-| **AMD AM4 Vega, RX Vega, RX 400/500, R7/R9, AM5 8000G, RX 7000/9000** | Official WHQL driver download from Microsoft Catalog, side-by-side install |
+| **AMD AM4 Vega (5600G, etc.), RX Vega, RX 400/500, R7/R9, AM5 8000G, RX 7000/9000** | Side-by-side official WHQL install from Microsoft Catalog + automatic BC-160 default GPU priority |
 
 ---
 
 ## Технические подробности / Technical Details
 
 <details>
-<summary>Развернуть технические детали v4.0.8 (RU)</summary>
+<summary>Развернуть технические детали v4.0.9 (RU)</summary>
 
-### Архитектура драйвера `v4.0.8`
-- **Драйвер:** официальный пакет **Adrenalin `26.11.2`** (`32.0.21045.29003`, `u0206089.inf`, `u0206089.cat`), единые KMD + UMD (DX12 SM 6.8, Vulkan 1.4, OpenGL 4.6, OpenCL) + Adrenalin + нативный `atiadlxx.dll` без неподписанного `OD8_Bridge`.
-- **Обход Code 43 (`VerifyAmdGcf`) без патча `.sys`:** бинарник `amdkmdag.sys` остаётся нетронутым с оригинальной подписью Microsoft WHQL (`Status = Valid`). После установки пакета в DriverStore обновляется таблица `B026794\amdgcf.dat` — добавляются все ревизии BC-160 `(0x7360, 0xC0..0xC7)` плюс живая `REV_XX` из PnP с пересчётом 64-битного `MetroHash64` (big-endian, `seed = 0`, по `body || ReleaseVersion_ASCII`).
-- **Изоляция сервисов (Side-by-Side Dual-AMD):** `26.11.2` использует изолированный сервис `amduw23g-206089-9b4af6e9`, поэтому не конфликтует с `amdkmdag` (`R7/R9 27.20.1034.6`), `amdwddmg` (`31.0.12027.9001` для AM4 Vega / RX Vega / Polaris) или `amduw23g` (`32.0.12033.1030` / `32.0.21030.2001` для RDNA 3/4).
-  - В `u0206089.inf` нативно присутствуют AM5 Raphael (`DEV_164E`), Granite Ridge (`DEV_13C0`), Rembrandt (`DEV_1681`), Mendocino (`DEV_1506`) и линейка RDNA 1/2.
-  - Для остальных адаптеров AMD скрипт `Install_BC160_WHQL_v3.0.ps1` проверяет точные PnP Hardware ID через `ScopedViewInline.aspx` до скачивания `.cab`, отсеивает несовместимые ноутбучные OEM-пакеты и `Class=Extension` (`amdwddme.inf`), выбирает только `Class=Display` INF и привязывает его через SetupAPI (`DiInstallDevice`) без перезаписи `ReleaseVersion` на второй карте.
-  - В режиме `Clean Install` активный `oemXX.inf` второй карты AMD защищается от удаления, если её переустановка не выбрана.
-- **Фикс зависания компилятора шейдеров DX12 (`amdxc64.dll 26.11.2`, pass `0x37`):**
-  - В `amdxc64.dll` (`8.18.10.0500`, `82,423,096 B`) опциональный проход компилятора `0x37` мог зацикливаться в `PSOPrecompilePool` (120-секундный таймаут в Unreal Engine 5 — Phantom Blade Zero, CONTROL Resonant).
-  - Хирургический 6-байтовый патч по `RVA 0x05B1D1B` (`FO 0x05B111B`: `0F 84 B6 00 00 00` -> `E9 B7 00 00 00 90` + пересчёт PE CheckSum) встроен в `amdxc64_fsr4.dll` и собирается автоматически установщиком и треем. В режиме `Stock AMD (Античит)` остаётся 100% оригинальный подписанный `amdxc64.dll`.
-- **Автоматическая совместимость с Resident Evil Requiem (`re9.exe` / RE Engine DX12):**
-  - При установке драйвера и в фоне через `BC160_Updater.exe` (если игра установлена позже) автоматически применяются DX12-флаги стабильности в `config.ini` (с сохранением бэкапа `config.ini.bc160_bak` и без перезаписи пользовательских настроек графики при повторных проверках), восстанавливается `sl.interposer.dll` при необходимости и очищается `D3DSCache`.
-- **Ключи реестра и стабильность:**
-  - `KMD_EnableDceVmSupport = 1` (фикс белого экрана на Mini-DP; не применяется к встройке AMD на гибридных сборках).
-  - `KMD_BackingStoreMgrEnabled = 0`, `PP_EnableBACOSupportFeature = 0`, `PP_UserBACOEnable = 0`, `HiberbootEnabled = 0` (защита от залипания SMC и турбины 100%).
-  - `TdrDelay = 10`, `TdrDdiDelay = 10` в `HKLM\SYSTEM\CurrentControlSet\Control\GraphicsDrivers` (защита от ложных `0x887A0006` / `DXGI_ERROR_DEVICE_HUNG`).
-  - Автоматическая очистка устаревших записей `HighPerfAdapter=10DE&...` от ранее удалённых карт NVIDIA.
-  - Имя адаптера **`BC-160`** задаётся через SetupAPI (`FriendlyName`) без модификации INF.
-- **Звук Mini-DP:** UEFI-анлокер разблокирует скрытый аудиоконтроллер `PCI\VEN_1002&DEV_AB38` (работает при `Secure Boot ON`).
-- **FSR 4.1.2 INT8:** `BC160_FSR4_Tray.exe` переключает режимы `4L` (Lite) / `4F` (Full) / `AC` (Stock). В режиме `AC` восстанавливаются оригинальные подписанные `amdxc64.dll`/`amdxcffx64.dll` из `26.11.2` и удаляется `UMD\FsrOverride` для полной совместимости с античитами (EAC, BattlEye, Vanguard, VAC).
+- **Драйвер:** официальный пакет **Adrenalin `26.11.2`** (`32.0.21045.29003`, `u0206089.inf`, `u0206089.cat`). `amdkmdag.sys` и все DLL в `DriverStore` остаются оригинальными с подписью Microsoft WHQL (`Status = Valid`). Для обхода Code 43 (`VerifyAmdGcf`) в `B026794\amdgcf.dat` добавляются ревизии `(0x7360, 0xC0..0xC7)` с пересчётом `MetroHash64` (BE, `seed = 0`).
+- **Авто-FSR 4.1.2 без трея (`BC160_FSR4_Auto.exe` + `BC160_dxgi_proxy.dll` / `BC160_version_proxy.dll`):**
+  - Фоновый мониторинг NTFS MFT/USN Journal без нагрузки в простое определяет одиночные игры с `amd_fidelityfx_*.dll` и размещает рядом минимальный прокси (`13 КБ`, только `KERNEL32`/`ADVAPI32`, резервный `version.dll` если `dxgi.dll` занят OptiScaler/ReShade).
+  - Онлайн-игры с античитами (EAC, BattlEye, Vanguard, Faceit, ACE, nProtect, XIGNCODE, HoYoKProtect и др.) пропускаются.
+  - Внутри процесса игры через `LdrRegisterDllNotification` патчатся `amdxc64.dll` (gate FSR 4 + фикс зависания компилятора `pass 0x37` в UE5) и `amdxcffx64.dll` (`Lite` / `Full`), файлы в Windows `DriverStore` остаются нетронутыми.
+- **Гибридные системы (Intel / AMD / NVIDIA):**
+  - Для слепой BC-160 на WDDM 3.0+ (Intel UHD/Arc, AMD 5600G, AM5): `KMD_HybridGraphicsLocalDisplaySupport=0`, `KMD_BackingStoreMgrEnabled=1`, без `KMD_EnableDceVmSupport` и с `HighPerfAdapter=1002&7360&A341002;` — убирает зависания DWM при Alt-Tab/подключении ТВ и выбор встройки вместо BC-160.
+  - Для старых NVIDIA `<470` (Win10 GT 610 и др.) сохраняются `KMD_EnableDceVmSupport=1` и `KMD_BackingStoreMgrEnabled=0`.
+  - Для второй карты AMD драйвер ставится параллельно (`amduw23g-206089-9b4af6e9` не конфликтует с `amdwddmg` / `amdkmdag` / `amduw23g`).
+- **Mini-DP, звук `1002:AB38` и сон:**
+  - Для прямого Mini-DP применяются `KMD_EnableDceVmSupport=1`, `KMD_BackingStoreMgrEnabled=0`, `KMD_EnableSeamlessBoot=0`, `DalDisableBootOptimizations=1`, `DalEnableHblankBorrow=1`.
+  - Включается гибернация S4 (`powercfg /hibernate on`, `HiberbootEnabled=0`, `ShowHibernateOption=1`) — при пробуждении из S4 UEFI-анлокер заново открывает `1002:AB38`, в отличие от S3. При активном `1002:AB38` регистрируется задача `BC160_AudioEndpoint_Recover` для восстановления аудио-эндпоинта на ultrawide-мониторах.
+- **Resident Evil Requiem (`re9.exe`):** автоматическая настройка `config.ini` (`TightFitShaderCache=Enable`, `EcoShaderCache=True`, `ParallelBuildProcessorCount=4` при `<= 16 ГБ` ОЗУ, флаги барьеров DX12) и очистка `D3DSCache`.
+- **Локализация:** 11 языков, общая настройка в `HKCU\Software\BC160_Software\UiLang` для установщика и `AMD BC-160 Software`.
 
 </details>
 
 <details>
-<summary>Expand Technical Details v4.0.8 (EN)</summary>
+<summary>Expand Technical Details v4.0.9 (EN)</summary>
 
-### `v4.0.8` Driver Architecture
-- **Driver stack:** official **Adrenalin `26.11.2`** (`32.0.21045.29003`, `u0206089.inf`, `u0206089.cat`) — matched KMD, UMD (DX12 SM 6.8, Vulkan 1.4, OpenGL 4.6, OpenCL), Adrenalin, and native `atiadlxx.dll` without unsigned `OD8_Bridge`.
-- **Code 43 (`VerifyAmdGcf`) fix without patching `.sys`:** `amdkmdag.sys` stays 100% unmodified Microsoft WHQL signed (`Status = Valid`). Post-install, `B026794\amdgcf.dat` in DriverStore is updated with all BC-160 steppings `(0x7360, 0xC0..0xC7)` plus the live PnP `REV_XX` and recalculated 64-bit `MetroHash64` (big-endian, `seed = 0`, over `body || ReleaseVersion_ASCII`).
-- **Side-by-side service isolation (Dual-AMD):** `26.11.2` runs under `amduw23g-206089-9b4af6e9`, avoiding conflicts with `amdkmdag` (`R7/R9 27.20.1034.6`), `amdwddmg` (`31.0.12027.9001` for AM4 Vega / RX Vega / Polaris), or `amduw23g` (`32.0.12033.1030` / `32.0.21030.2001` for RDNA 3/4).
-  - AM5 Raphael (`DEV_164E`), Granite Ridge (`DEV_13C0`), Rembrandt (`DEV_1681`), Mendocino (`DEV_1506`), and RDNA 1/2 are natively included in `u0206089.inf`.
-  - Other secondary AMD GPUs verify exact PnP Hardware IDs via `ScopedViewInline.aspx` before downloading `.cab`, filter out incompatible OEM laptop packages and `Class=Extension` (`amdwddme.inf`), select strictly `Class=Display` INFs, and bind via SetupAPI (`DiInstallDevice`) without touching the secondary GPU's `ReleaseVersion`.
-- **DX12 shader compiler hang fix (`amdxc64.dll 26.11.2`, pass `0x37`):**
-  - Optional SC compiler pass `0x37` in `amdxc64.dll` (`8.18.10.0500`, `82,423,096 B`) could deadlock `PSOPrecompilePool` (120s UE5 timeout in Phantom Blade Zero, CONTROL Resonant).
-  - A surgical 6-byte patch at `RVA 0x05B1D1B` (`FO 0x05B111B`: `0F 84 B6 00 00 00` -> `E9 B7 00 00 00 90` + PE CheckSum update) is built into `amdxc64_fsr4.dll` automatically. `Stock AMD (Anti-Cheat)` keeps 100% unmodified Microsoft-signed DLLs.
-- **Automatic Resident Evil Requiem (`re9.exe` / RE Engine DX12) compatibility:**
-  - Applied silently during driver install/update and in the background by `BC160_Updater.exe` (if installed later): backs up `config.ini` (`config.ini.bc160_bak`), sets RE Engine DX12 stability flags without overwriting user graphics preferences on subsequent checks, restores `sl.interposer.dll` if needed, and clears `D3DSCache`.
-- **Registry & stability:**
-  - `KMD_EnableDceVmSupport = 1` (Mini-DP white screen fix; excluded from secondary AMD iGPUs).
-  - `KMD_BackingStoreMgrEnabled = 0`, `PP_EnableBACOSupportFeature = 0`, `PP_UserBACOEnable = 0`, `HiberbootEnabled = 0` (SMC 100%-fan protection).
-  - `TdrDelay = 10`, `TdrDdiDelay = 10`, automatic cleanup of stale removed-NVIDIA `HighPerfAdapter` registry entries.
-  - Adapter name **`BC-160`** applied via SetupAPI (`FriendlyName`) without editing INF files.
-- **Mini-DP Audio:** UEFI unlocker exposes hidden `PCI\VEN_1002&DEV_AB38` with `Secure Boot ON`.
-- **FSR 4.1.2 INT8:** `BC160_FSR4_Tray.exe` switches `4L` (Lite) / `4F` (Full) / `AC` (Stock), restoring 100% signed `26.11.2` DLLs and removing `UMD\FsrOverride` in `AC` mode.
+- **Driver stack:** official **Adrenalin `26.11.2`** (`32.0.21045.29003`, `u0206089.inf`, `u0206089.cat`). `amdkmdag.sys` and all DriverStore DLLs stay unmodified Microsoft WHQL signed (`Status = Valid`). Code 43 (`VerifyAmdGcf`) is resolved by appending BC-160 revisions `(0x7360, 0xC0..0xC7)` to `B026794\amdgcf.dat` with recalculated `MetroHash64` (BE, `seed = 0`).
+- **Zero-Tray Auto-FSR 4.1.2 (`BC160_FSR4_Auto.exe` + `BC160_dxgi_proxy.dll` / `BC160_version_proxy.dll`):**
+  - Low-overhead NTFS MFT/USN scanner detects single-player titles using `amd_fidelityfx_*.dll` and deploys a 13 KB proxy (`KERNEL32`/`ADVAPI32` only, `version.dll` fallback when `dxgi.dll` is used by OptiScaler/ReShade).
+  - Online titles with anti-cheat (EAC, BattlEye, Vanguard, Faceit, ACE, nProtect, XIGNCODE, HoYoKProtect, etc.) are skipped.
+  - Inside the game process, `LdrRegisterDllNotification` patches `amdxc64.dll` (FSR 4 gate + UE5 compiler `pass 0x37` hang fix) and `amdxcffx64.dll` (`Lite` / `Full`) in RAM only, keeping Windows `DriverStore` untouched.
+- **Hybrid setups (Intel / AMD / NVIDIA):**
+  - Headless BC-160 on WDDM 3.0+ (Intel UHD/Arc, AMD 5600G, AM5): `KMD_HybridGraphicsLocalDisplaySupport=0`, `KMD_BackingStoreMgrEnabled=1`, `KMD_EnableDceVmSupport` removed, `HighPerfAdapter=1002&7360&A341002;` — resolves DWM Alt-Tab/TV hotplug freezes and ensures games default to BC-160.
+  - Legacy NVIDIA `<470` (Win10 GT 610, etc.) keeps `KMD_EnableDceVmSupport=1` and `KMD_BackingStoreMgrEnabled=0`.
+  - Secondary AMD GPUs install side-by-side (`amduw23g-206089-9b4af6e9` isolated from `amdwddmg` / `amdkmdag` / `amduw23g`).
+- **Mini-DP, `1002:AB38` Audio & Sleep:**
+  - Direct Mini-DP sets `KMD_EnableDceVmSupport=1`, `KMD_BackingStoreMgrEnabled=0`, `KMD_EnableSeamlessBoot=0`, `DalDisableBootOptimizations=1`, `DalEnableHblankBorrow=1`.
+  - Enables S4 Hibernate (`powercfg /hibernate on`, `HiberbootEnabled=0`, `ShowHibernateOption=1`) so UEFI Audio Unlocker re-enables `1002:AB38` on resume (unlike S3). When `1002:AB38` is active, `BC160_AudioEndpoint_Recover` heals missing ultrawide audio endpoints on logon.
+- **Resident Evil Requiem (`re9.exe`):** automatic `config.ini` tuning (`TightFitShaderCache=Enable`, `EcoShaderCache=True`, `ParallelBuildProcessorCount=4` on `<= 16 GB` RAM, DX12 barrier flags) and `D3DSCache` cleanup.
+- **Localization:** 11 languages, shared setting in `HKCU\Software\BC160_Software\UiLang` for both Installer and `AMD BC-160 Software`.
 
 </details>
 
