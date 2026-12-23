@@ -15,6 +15,7 @@ using System.Security.Cryptography.X509Certificates;
 using System.Text;
 using System.Text.RegularExpressions;
 using Microsoft.Win32;
+using BC160I18n;
 
 namespace BC160Readiness
 {
@@ -129,24 +130,20 @@ namespace BC160Readiness
         public int OkCount;
         public int FixableCount;
 
-        public string VerdictRu()
+        public string Verdict()
         {
-            if (FailCount > 0) return "ЕСТЬ КРИТИЧЕСКИЕ ПРОБЛЕМЫ (" + FailCount + " крит., " + WarnCount + " предупр.)";
-            if (WarnCount > 0) return "ПЛАТФОРМА РАБОТАЕТ С ОГОВОРКАМИ (" + WarnCount + " предупр.)";
-            return "ПЛАТФОРМА ПОЛНОСТЬЮ ГОТОВА ДЛЯ BC-160";
+            if (FailCount > 0) return RLoc.F("r_verd_fail", FailCount, WarnCount);
+            if (WarnCount > 0) return RLoc.F("r_verd_warn", WarnCount);
+            return RLoc.T("r_verd_ok");
         }
-        public string VerdictEn()
-        {
-            if (FailCount > 0) return "CRITICAL ISSUES FOUND (" + FailCount + " fail, " + WarnCount + " warn)";
-            if (WarnCount > 0) return "READY WITH WARNINGS (" + WarnCount + " warn)";
-            return "PLATFORM IS FULLY READY FOR BC-160";
-        }
+        public string VerdictRu() { return Verdict(); }
+        public string VerdictEn() { return Verdict(); }
         public string BuildTextReport(bool isRu)
         {
             var sb = new StringBuilder();
             sb.AppendLine("================================================================================");
-            sb.AppendLine(isRu ? "  ОТЧЁТ СОВМЕСТИМОСТИ ПЛАТФОРМЫ AMD BC-160" : "  AMD BC-160 PLATFORM READINESS REPORT");
-            sb.AppendLine("  " + (isRu ? VerdictRu() : VerdictEn()));
+            sb.AppendLine("  " + RLoc.T("r_hdr"));
+            sb.AppendLine("  " + Verdict());
             sb.AppendLine("  OK=" + OkCount + " | WARN=" + WarnCount + " | FAIL=" + FailCount + " | " + DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"));
             sb.AppendLine("================================================================================");
             foreach (var it in Items)
@@ -497,36 +494,47 @@ namespace BC160Readiness
             }
 
             // Fallback service-level knobs
-            string svcName = s.BcDriverVer.StartsWith("32.0.21045.") ? "amduw23g-206089-9b4af6e9"
-                : (s.BcDriverVer.StartsWith("31.0.24033.") ? "amduw23g" : "amdwddmg");
+            string[] svcCands = s.BcDriverVer.Equals("32.0.21045.29003", StringComparison.OrdinalIgnoreCase)
+                ? new[] { "amduw23g-206089-9b4af6e9", "amduw23g-206915-0f6fb46c" }
+                : (s.BcDriverVer.StartsWith("32.0.21045.")
+                    ? new[] { "amduw23g-206915-0f6fb46c", "amduw23g-206089-9b4af6e9" }
+                    : (s.BcDriverVer.StartsWith("31.0.24033.") ? new[] { "amduw23g" } : new[] { "amdwddmg" }));
             string dsDir = "";
-            try
+            foreach (var svcName in svcCands)
             {
-                using (var sv = Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Services\" + svcName, false))
+                try
                 {
-                    if (sv != null)
+                    using (var sv = Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Services\" + svcName, false))
                     {
-                        if (s.HybridMode < 0) s.HybridMode = ReadInt(sv, "KMD_HybridGraphicsSupport");
-                        if (s.BackingStore < 0) s.BackingStore = ReadInt(sv, "KMD_BackingStoreMgrEnabled");
-                        if (s.DceVm < 0) s.DceVm = ReadInt(sv, "KMD_EnableDceVmSupport");
-                        if (s.BacoSupport < 0) s.BacoSupport = ReadInt(sv, "PP_EnableBACOSupportFeature");
-                        string img = sv.GetValue("ImagePath") as string;
-                        if (!string.IsNullOrEmpty(img))
+                        if (sv != null)
                         {
-                            if (img.StartsWith(@"\SystemRoot\", StringComparison.OrdinalIgnoreCase))
-                                img = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), img.Substring(12));
-                            else if (img.StartsWith(@"System32\", StringComparison.OrdinalIgnoreCase))
-                                img = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), img);
-                            dsDir = Path.GetDirectoryName(img) ?? "";
-                            if (File.Exists(img))
+                            if (s.HybridMode < 0) s.HybridMode = ReadInt(sv, "KMD_HybridGraphicsSupport");
+                            if (s.BackingStore < 0) s.BackingStore = ReadInt(sv, "KMD_BackingStoreMgrEnabled");
+                            if (s.DceVm < 0) s.DceVm = ReadInt(sv, "KMD_EnableDceVmSupport");
+                            if (s.BacoSupport < 0) s.BacoSupport = ReadInt(sv, "PP_EnableBACOSupportFeature");
+                            string img = sv.GetValue("ImagePath") as string;
+                            if (!string.IsNullOrEmpty(img))
                             {
-                                s.KmdSigStatus = CheckAuthenticodeFast(img, out s.KmdSignedValid);
+                                if (img.StartsWith(@"\SystemRoot\", StringComparison.OrdinalIgnoreCase))
+                                    img = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), img.Substring(12));
+                                else if (img.StartsWith(@"System32\", StringComparison.OrdinalIgnoreCase))
+                                    img = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), img);
+                                string candDir = Path.GetDirectoryName(img) ?? "";
+                                if (Directory.Exists(candDir))
+                                {
+                                    dsDir = candDir;
+                                    if (File.Exists(img))
+                                    {
+                                        s.KmdSigStatus = CheckAuthenticodeFast(img, out s.KmdSignedValid);
+                                    }
+                                    break;
+                                }
                             }
                         }
                     }
                 }
+                catch { }
             }
-            catch { }
 
             if (!string.IsNullOrEmpty(dsDir) && Directory.Exists(dsDir))
             {
@@ -554,17 +562,25 @@ namespace BC160Readiness
                 }
                 string xcPath = s.BcDriverVer.StartsWith("32.0.21045.")
                     ? Path.Combine(dsDir, "amdxc64.dll")
-                    : @"C:\AMD_UMD_Custom\26.11.2\amdxc64.dll";
+                    : @"C:\AMD_UMD_Custom\26.12.1\amdxc64.dll";
                 if (File.Exists(xcPath))
                 {
-                    bool patched = CheckBytesAt(xcPath, 0x26B7E2, new byte[] { 0x8D, 0x41, 0xDC, 0x83, 0xF8, 0x03, 0xEB, 0x0F });
+                    byte[] xcPat = new byte[] { 0x8D, 0x41, 0xDC, 0x83, 0xF8, 0x03, 0xEB, 0x0F };
+                    bool patched = CheckBytesAt(xcPath, 0x26B9E2, xcPat) || CheckBytesAt(xcPath, 0x26B7E2, xcPat);
                     s.XcSignedValid = !patched;
                     s.XcSigStatus   = patched ? "Patched (FSR 4)" : "Valid (Stock AMD)";
-                    if (patched)
+                    if (!patched && File.Exists(@"C:\AMD_UMD_Custom\BC160_FSR4_Auto.exe"))
+                    {
+                        int fm = -1;
+                        try { using (var fk = Registry.CurrentUser.OpenSubKey(@"Software\BC160_FSR4", false)) if (fk != null && fk.GetValue("Mode") is int) fm = (int)fk.GetValue("Mode"); } catch { }
+                        if (fm < 0) try { using (var fk = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\BC160_FSR4", false)) if (fk != null && fk.GetValue("Mode") is int) fm = (int)fk.GetValue("Mode"); } catch { }
+                        s.Fsr4Mode = fm == 2 ? "auto_full" : (fm == 1 ? "auto_lite" : "stock");
+                    }
+                    else if (patched)
                     {
                         string ffxPath = s.BcDriverVer.StartsWith("32.0.21045.")
                             ? Path.Combine(dsDir, "amdxcffx64.dll")
-                            : @"C:\AMD_UMD_Custom\26.11.2\amdxcffx64.dll";
+                            : @"C:\AMD_UMD_Custom\26.12.1\amdxcffx64.dll";
                         bool isFull = CheckBytesAt(ffxPath, 0x112949, new byte[] { 0x81,0x7C,0x24,0x34,0x8F,0x00,0x00,0x00,0x75,0x10,0x8B,0x4C,0x24,0x30,0x83,0xC1,0xD8,0x83,0xF9,0x27,0x90,0x90 });
                         bool isLite = CheckBytesAt(ffxPath, 0x111F14, new byte[] { 0x32,0xC9,0x81,0xFA,0x8F,0x00,0x00,0x00,0x75,0xE0,0xFF,0xC8,0x83,0xF8,0x7E,0x77,0xD9 });
                         s.Fsr4Mode = isFull ? "full" : (isLite ? "lite" : "lite");
@@ -646,300 +662,141 @@ namespace BC160Readiness
             bool isHeadless = !s.DirectMiniDp && outGpu != null;
             bool isAm5Native = outGpu != null && outGpu.VendorId == "1002" && Am5NativeIds.Contains(outGpu.DeviceId);
 
+            Action<string, CheckStatus, string, string, string, bool> addLoc = (cat, st, t, cur, det, fix) =>
+            {
+                add(new CheckItem { Category = cat, Status = st, TitleRu = t, TitleEn = t, CurrentRu = cur, CurrentEn = cur, DetailRu = det, DetailEn = det, CanAutoFix = fix });
+            };
+
             // 1. Display topology
             if (s.DirectMiniDp)
-            {
-                add(new CheckItem
-                {
-                    Category = "GPU2", Status = CheckStatus.Ok,
-                    TitleRu = "Схема подключения монитора", TitleEn = "Display Output Topology",
-                    CurrentRu = "Прямой Mini-DP (BC-160)", CurrentEn = "Direct Mini-DP (BC-160)",
-                    DetailRu = "Оптимальный режим: нет потерь и зависаний cross-adapter вывода через вторую карту.",
-                    DetailEn = "Optimal mode: zero cross-adapter copy overhead or secondary-GPU sync hangs."
-                });
-            }
+                addLoc("GPU2", CheckStatus.Ok, RLoc.T("rt_topo"), RLoc.T("rc_direct_dp"), RLoc.T("rd_direct_dp"), false);
             else if (outGpu != null)
-            {
-                add(new CheckItem
-                {
-                    Category = "GPU2", Status = CheckStatus.Info,
-                    TitleRu = "Схема подключения монитора", TitleEn = "Display Output Topology",
-                    CurrentRu = "Слепая BC-160 + " + (string.IsNullOrEmpty(outGpu.Name) ? outGpu.VendorId + ":" + outGpu.DeviceId : outGpu.Name),
-                    CurrentEn = "Headless BC-160 + " + (string.IsNullOrEmpty(outGpu.Name) ? outGpu.VendorId + ":" + outGpu.DeviceId : outGpu.Name),
-                    DetailRu = "Кадры передаются с BC-160 на карту вывода по шине PCIe — ниже проверка её совместимости.",
-                    DetailEn = "Frames copy from BC-160 to the display GPU over PCIe — compatibility verified below."
-                });
-            }
+                addLoc("GPU2", CheckStatus.Info, RLoc.T("rt_topo"), RLoc.F("rc_headless", string.IsNullOrEmpty(outGpu.Name) ? outGpu.VendorId + ":" + outGpu.DeviceId : outGpu.Name), RLoc.T("rd_headless"), false);
             else
-            {
-                add(new CheckItem
-                {
-                    Category = "GPU2", Status = CheckStatus.Warn,
-                    TitleRu = "Схема подключения монитора", TitleEn = "Display Output Topology",
-                    CurrentRu = "Активный монитор не определён", CurrentEn = "Active monitor not detected",
-                    DetailRu = "Проверьте подключение кабеля (Mini-DP в BC-160 или монитор во вторую видеокарту).",
-                    DetailEn = "Verify display cable connection (Mini-DP on BC-160 or secondary GPU output)."
-                });
-            }
+                addLoc("GPU2", CheckStatus.Warn, RLoc.T("rt_topo"), RLoc.T("rc_no_mon"), RLoc.T("rd_no_mon"), false);
 
             // 2. Secondary GPU architecture, driver version, WDDM, VRAM & ProblemCode
-            if (outGpu != null)
-            {
-                EvaluateSecondaryGpu(outGpu, add);
-            }
+            if (outGpu != null) EvaluateSecondaryGpu(outGpu, add);
 
             // 3. BC-160 presence & status
             if (bc == null)
             {
-                add(new CheckItem
-                {
-                    Category = "BC160", Status = CheckStatus.Fail,
-                    TitleRu = "Видеокарта AMD BC-160 (DEV_7360)", TitleEn = "AMD BC-160 Adapter (DEV_7360)",
-                    CurrentRu = "Не обнаружена на шине PCIe", CurrentEn = "Not detected on PCIe bus",
-                    DetailRu = "Проверьте питание 2x8-pin, контакт в слоте PCIe, Above 4G Decoding = ON в BIOS. Если карта пропала после ребута — обесточьте ПК на 2 минуты.",
-                    DetailEn = "Check 2x8-pin power, PCIe seating, and Above 4G Decoding = ON. If missing after reboot, fully unplug PSU for 2 minutes."
-                });
+                addLoc("BC160", CheckStatus.Fail, RLoc.T("rt_bc_pres"), RLoc.T("rc_no_pcie"), RLoc.T("rd_no_bc"), false);
             }
             else
             {
                 CheckStatus bcSt = bc.ProblemCode == 0 ? CheckStatus.Ok : CheckStatus.Fail;
-                string pTxt = bc.ProblemCode == 0 ? "OK (CM_PROB_NONE)" : ("Ошибка Code " + bc.ProblemCode);
-                string pDetRu = bc.ProblemCode == 0
-                    ? "Карта корректно инициализирована в системе."
-                    : (bc.ProblemCode == 43
-                        ? "Код 43: переустановите драйвер v4.0 (с патчем amdgcf.dat) или включите AM5 BootWake на вкладке Инструменты."
-                        : (bc.ProblemCode == 12
-                            ? "Код 12 (не хватает ресурсов PCIe): включите Above 4G Decoding = ON и CSM = OFF в BIOS материнской платы."
-                            : (bc.ProblemCode == 22
-                                ? "Код 22: видеокарта отключена вручную в Диспетчере устройств — включите её."
-                                : (bc.ProblemCode == 31
-                                    ? "Код 31: драйвер не загрузился (конфликт с драйвером 2-й карты или старым кэшем) — переустановите с галкой Clean Install."
-                                    : "Проверьте питание, PCIe и переустановите драйвер с галкой Clean Install."))));
-                string pDetEn = bc.ProblemCode == 0
-                    ? "Adapter initialized cleanly."
-                    : (bc.ProblemCode == 43
-                        ? "Code 43: reinstall v4.0 (with amdgcf.dat patch) or enable AM5 BootWake in Tools."
-                        : (bc.ProblemCode == 12
-                            ? "Code 12 (insufficient PCIe resources): enable Above 4G Decoding = ON and CSM = OFF in BIOS."
-                            : (bc.ProblemCode == 22
-                                ? "Code 22: adapter is disabled in Device Manager — re-enable it."
-                                : (bc.ProblemCode == 31
-                                    ? "Code 31: driver failed to load (conflict or stale cache) — reinstall with Clean Install."
-                                    : "Check power, PCIe seating, and reinstall with Clean Install enabled."))));
-                add(new CheckItem
-                {
-                    Category = "BC160", Status = bcSt,
-                    TitleRu = "Статус AMD BC-160", TitleEn = "AMD BC-160 Device Status",
-                    CurrentRu = pTxt, CurrentEn = bc.ProblemCode == 0 ? "OK (CM_PROB_NONE)" : ("Error Code " + bc.ProblemCode),
-                    DetailRu = pDetRu, DetailEn = pDetEn
-                });
+                string pTxt = bc.ProblemCode == 0 ? "OK" : RLoc.F("rc_err_code", bc.ProblemCode);
+                string pDet = bc.ProblemCode == 0 ? RLoc.T("rd_bc_ok")
+                    : (bc.ProblemCode == 43 ? RLoc.T("rd_bc_43")
+                    : (bc.ProblemCode == 12 ? RLoc.T("rd_bc_12")
+                    : (bc.ProblemCode == 22 ? RLoc.T("rd_bc_22")
+                    : (bc.ProblemCode == 31 ? RLoc.T("rd_bc_31") : RLoc.T("rd_bc_other")))));
+                addLoc("BC160", bcSt, RLoc.T("rt_bc_stat"), pTxt, pDet, false);
 
-                // PCIe link speed & width
                 if (bc.PcieWidth > 0)
                 {
-                    string lkCur = "PCIe " + bc.PcieGen + ".0 x" + bc.PcieWidth + (bc.PcieMaxWidth > 0 ? (" (макс. " + bc.PcieMaxGen + ".0 x" + bc.PcieMaxWidth + ")") : "");
-                    string lkCurEn = "PCIe " + bc.PcieGen + ".0 x" + bc.PcieWidth + (bc.PcieMaxWidth > 0 ? (" (max " + bc.PcieMaxGen + ".0 x" + bc.PcieMaxWidth + ")") : "");
+                    string lkCur = bc.PcieMaxWidth > 0
+                        ? RLoc.F("rc_pcie_max", bc.PcieGen, bc.PcieWidth, bc.PcieMaxGen, bc.PcieMaxWidth)
+                        : ("PCIe " + bc.PcieGen + ".0 x" + bc.PcieWidth);
                     CheckStatus lkSt = CheckStatus.Ok;
-                    string lkDetRu = "Пропускной способности PCIe достаточно для игр и передачи кадров.";
-                    string lkDetEn = "PCIe bandwidth is sufficient for gaming and cross-adapter frame copies.";
-                    if (bc.PcieWidth <= 4 || bc.PcieGen <= 1)
-                    {
-                        lkSt = CheckStatus.Fail;
-                        lkDetRu = "Узкая или медленная линия PCIe (райзер / чипсетный слот): на слепой сборке будут сильные потери FPS и фризы. Переставьте BC-160 в основной слот PCIe x16 от процессора.";
-                        lkDetEn = "Narrow/slow PCIe link (riser or chipset slot): severe FPS loss and stutter on headless setups. Move BC-160 to the primary CPU PCIe x16 slot.";
-                    }
-                    else if (bc.PcieWidth < 16 || bc.PcieGen <= 2)
-                    {
-                        lkSt = CheckStatus.Warn;
-                        lkDetRu = "Линия работает ниже максимума x16 (Gen3/Gen4). На слепой сборке желателен полноценный слот PCIe x16 от CPU.";
-                        lkDetEn = "Link is running below full x16 Gen3/Gen4 speed. A primary CPU PCIe x16 slot is recommended for headless mode.";
-                    }
-                    add(new CheckItem
-                    {
-                        Category = "BC160", Status = lkSt,
-                        TitleRu = "Линия PCIe (скорость и ширина)", TitleEn = "PCIe Link Speed & Width",
-                        CurrentRu = lkCur, CurrentEn = lkCurEn,
-                        DetailRu = lkDetRu, DetailEn = lkDetEn
-                    });
+                    string lkDet = RLoc.T("rd_pcie_ok");
+                    if (bc.PcieWidth <= 4 || bc.PcieGen <= 1) { lkSt = CheckStatus.Fail; lkDet = RLoc.T("rd_pcie_fail"); }
+                    else if (bc.PcieWidth < 16 || bc.PcieGen <= 2) { lkSt = CheckStatus.Warn; lkDet = RLoc.T("rd_pcie_warn"); }
+                    addLoc("BC160", lkSt, RLoc.T("rt_pcie"), lkCur, lkDet, false);
                 }
             }
 
             // 4. BC-160 driver version & amdgcf.dat
             if (!string.IsNullOrEmpty(s.BcDriverVer))
             {
-                bool isNat26 = s.BcDriverVer.StartsWith("32.0.21045.");
-                bool isLeg   = s.BcDriverVer.StartsWith("31.0.24033.") || s.BcDriverVer.StartsWith("31.0.12029.");
-                add(new CheckItem
-                {
-                    Category = "DRIVER",
-                    Status = isNat26 ? CheckStatus.Ok : (isLeg ? CheckStatus.Warn : CheckStatus.Fail),
-                    TitleRu = "Версия драйвера BC-160", TitleEn = "BC-160 Driver Version",
-                    CurrentRu = isNat26 ? ("Native WHQL 26.11.2 (" + s.BcDriverVer + ")") : s.BcDriverVer,
-                    CurrentEn = isNat26 ? ("Native WHQL 26.11.2 (" + s.BcDriverVer + ")") : s.BcDriverVer,
-                    DetailRu = isNat26 ? "Актуальное нативное ядро WHQL 26.11.2 (WDDM 3.2)."
-                        : (isLeg ? "Старая ветка v3.x — рекомендуется обновиться до v4.0 (Native WHQL 26.11.2)."
-                                 : "Нештатный или базовый драйвер — установите пакет v4.0 через BC160_Installer.exe."),
-                    DetailEn = isNat26 ? "Up-to-date Native WHQL 26.11.2 kernel (WDDM 3.2)."
-                        : (isLeg ? "Legacy v3.x branch — upgrade to v4.0 (Native WHQL 26.11.2)."
-                                 : "Unexpected or basic driver — install v4.0 using BC160_Installer.exe.")
-                });
+                bool isNat26121 = s.BcDriverVer.Equals("32.0.21045.35002", StringComparison.OrdinalIgnoreCase);
+                bool isNat26    = s.BcDriverVer.StartsWith("32.0.21045.");
+                bool isLeg      = s.BcDriverVer.StartsWith("31.0.24033.") || s.BcDriverVer.StartsWith("31.0.12029.") || (isNat26 && !isNat26121);
+                string verLabel = isNat26121
+                    ? ("Native WHQL 26.12.1 (" + s.BcDriverVer + ")")
+                    : (isNat26 ? ("Native WHQL 26.11.2 (" + s.BcDriverVer + ")") : s.BcDriverVer);
+                addLoc("DRIVER", isNat26121 ? CheckStatus.Ok : (isLeg ? CheckStatus.Warn : CheckStatus.Fail),
+                    RLoc.T("rt_drv_ver"),
+                    verLabel,
+                    isNat26121 ? RLoc.T("rd_drv_ok") : (isLeg ? RLoc.T("rd_drv_leg") : RLoc.T("rd_drv_bad")), false);
 
                 if (isNat26)
                 {
                     string revTag = string.IsNullOrEmpty(s.BcRevId) ? "7360" : ("7360:" + s.BcRevId);
-                    string revsFound = string.IsNullOrEmpty(s.GcfRevs7360) ? "нет" : s.GcfRevs7360;
-                    add(new CheckItem
-                    {
-                        Category = "DRIVER",
-                        Status = (s.HasGcfDat && s.GcfHas7360) ? CheckStatus.Ok : CheckStatus.Fail,
-                        TitleRu = "Белый список чипов (amdgcf.dat)", TitleEn = "Chip Whitelist (amdgcf.dat)",
-                        CurrentRu = (s.HasGcfDat && s.GcfHas7360) ? ("BC-160 (" + revTag + ") добавлена") : ("Нет " + revTag + " (в таблице: " + revsFound + ")"),
-                        CurrentEn = (s.HasGcfDat && s.GcfHas7360) ? ("BC-160 (" + revTag + ") present") : ("Missing " + revTag + " (found: " + (string.IsNullOrEmpty(s.GcfRevs7360) ? "none" : s.GcfRevs7360) + ")"),
-                        DetailRu = (s.HasGcfDat && s.GcfHas7360) ? "amdkmdag.sys остаётся нетронутым WHQL без Кода 43." : "Нажмите «Исправить настройки» (добавит ревизии 7360:C0–C7 и вашу REV_" + s.BcRevId + "), иначе будет Код 43!",
-                        DetailEn = (s.HasGcfDat && s.GcfHas7360) ? "amdkmdag.sys stays untouched WHQL without Code 43." : "Click Fix Settings (adds 7360:C0–C7 plus your REV_" + s.BcRevId + ") to prevent Code 43!",
-                        CanAutoFix = !(s.HasGcfDat && s.GcfHas7360)
-                    });
+                    bool gcfOk = s.HasGcfDat && s.GcfHas7360;
+                    addLoc("DRIVER", gcfOk ? CheckStatus.Ok : CheckStatus.Fail,
+                        RLoc.T("rt_gcf"),
+                        gcfOk ? RLoc.F("rc_gcf_ok", revTag) : RLoc.F("rc_gcf_miss", revTag),
+                        gcfOk ? RLoc.T("rd_gcf_ok") : RLoc.T("rd_gcf_miss"), !gcfOk);
                 }
             }
 
-            // 5. Mini-DP Audio (only relevant for Direct Mini-DP)
+            // 5. Mini-DP Audio
             if (s.DirectMiniDp)
             {
-                add(new CheckItem
-                {
-                    Category = "BC160",
-                    Status = s.HasAudioAB38 ? CheckStatus.Ok : CheckStatus.Warn,
-                    TitleRu = "Звук по Mini-DP (1002:AB38)", TitleEn = "Mini-DP Audio (1002:AB38)",
-                    CurrentRu = s.HasAudioAB38 ? "Разблокирован" : "Скрыт заводом",
-                    CurrentEn = s.HasAudioAB38 ? "Unlocked" : "Hidden by VBIOS",
-                    DetailRu = s.HasAudioAB38 ? "Аудиовыход DisplayPort/HDMI доступен при Secure Boot ON." : "Если нужен звук на монитор/ТВ — запустите «Анлокер звука» на вкладке Инструменты.",
-                    DetailEn = s.HasAudioAB38 ? "DisplayPort/HDMI audio active with Secure Boot ON." : "Run Audio Unlocker in the Tools tab if you need monitor/TV audio."
-                });
+                addLoc("BC160", s.HasAudioAB38 ? CheckStatus.Ok : CheckStatus.Warn,
+                    RLoc.T("rt_audio"),
+                    s.HasAudioAB38 ? RLoc.T("rc_unlocked") : RLoc.T("rc_hidden"),
+                    s.HasAudioAB38 ? RLoc.T("rd_aud_ok") : RLoc.T("rd_aud_off"), false);
             }
 
             // 6. OS Build
             if (s.OsBuild > 0)
             {
                 CheckStatus osSt = s.OsBuild >= 19041 ? CheckStatus.Ok : (s.OsBuild >= 17134 ? CheckStatus.Warn : CheckStatus.Fail);
-                add(new CheckItem
-                {
-                    Category = "SYSTEM", Status = osSt,
-                    TitleRu = "Версия Windows", TitleEn = "Windows OS Version",
-                    CurrentRu = s.OsCaption + " (Build " + s.OsBuild + "." + s.OsUbr + ")",
-                    CurrentEn = s.OsCaption + " (Build " + s.OsBuild + "." + s.OsUbr + ")",
-                    DetailRu = osSt == CheckStatus.Ok ? "Полная поддержка WDDM 2.7–3.2 и выбора основной видеокарты."
-                        : (osSt == CheckStatus.Warn ? "Устаревшая сборка Windows 10 — рекомендуется 21H2/22H2 (19044/19045) или Windows 11."
-                                                    : "Сборка старше Windows 10 1803 — нет меню выбора видеокарты в Настройках графики!"),
-                    DetailEn = osSt == CheckStatus.Ok ? "Full WDDM 2.7–3.2 & per-app GPU selection support."
-                        : (osSt == CheckStatus.Warn ? "Outdated Windows 10 build — 21H2/22H2 (19044/19045) or Windows 11 recommended."
-                                                    : "Older than Windows 10 1803 — missing Windows Graphics Settings GPU selector!")
-                });
+                addLoc("SYSTEM", osSt, RLoc.T("rt_os"),
+                    s.OsCaption + " (Build " + s.OsBuild + "." + s.OsUbr + ")",
+                    osSt == CheckStatus.Ok ? RLoc.T("rd_os_ok") : (osSt == CheckStatus.Warn ? RLoc.T("rd_os_warn") : RLoc.T("rd_os_fail")), false);
             }
 
             // 7. RAM
             if (s.RamGB > 0)
             {
                 CheckStatus ramSt = s.RamGB >= 11.5 ? CheckStatus.Ok : (s.RamGB >= 7.5 ? CheckStatus.Warn : CheckStatus.Fail);
-                add(new CheckItem
-                {
-                    Category = "SYSTEM", Status = ramSt,
-                    TitleRu = "Оперативная память (RAM)", TitleEn = "System Memory (RAM)",
-                    CurrentRu = string.Format(CultureInfo.InvariantCulture, "{0:0.0} ГБ", s.RamGB),
-                    CurrentEn = string.Format(CultureInfo.InvariantCulture, "{0:0.0} GB", s.RamGB),
-                    DetailRu = ramSt == CheckStatus.Ok ? "Объём памяти достаточный для игр и буферов обмена между GPU."
-                        : (ramSt == CheckStatus.Warn ? "Мало памяти для современных DX12 игр на карте с 8 ГБ VRAM (лучше 16 ГБ+)."
-                                                     : "Критически мало ОЗУ (< 8 ГБ) — возможны вылеты и фризы на слепой сборке."),
-                    DetailEn = ramSt == CheckStatus.Ok ? "Sufficient RAM for games and cross-adapter buffers."
-                        : (ramSt == CheckStatus.Warn ? "Low RAM for modern DX12 games with 8 GB VRAM (16 GB+ recommended)."
-                                                     : "Critically low RAM (< 8 GB) — expect crashes/stutters on headless setups.")
-                });
+                addLoc("SYSTEM", ramSt, RLoc.T("rt_ram"), RLoc.F("rc_gb", s.RamGB),
+                    ramSt == CheckStatus.Ok ? RLoc.T("rd_ram_ok") : (ramSt == CheckStatus.Warn ? RLoc.T("rd_ram_warn") : RLoc.T("rd_ram_fail")), false);
             }
 
             // 8. Pagefile
             {
                 CheckStatus pfSt = s.PagefileMB >= 8192 ? CheckStatus.Ok : (s.PagefileMB >= 1024 ? CheckStatus.Warn : CheckStatus.Fail);
-                string pfCur = s.PagefileMB <= 0 ? "Отключён (0 МБ)" : (s.PagefileMB + " МБ" + (s.PagefileAuto ? " (авто)" : ""));
-                string pfCurEn = s.PagefileMB <= 0 ? "Disabled (0 MB)" : (s.PagefileMB + " MB" + (s.PagefileAuto ? " (auto)" : ""));
-                add(new CheckItem
-                {
-                    Category = "SYSTEM", Status = pfSt,
-                    TitleRu = "Файл подкачки Windows", TitleEn = "Windows Pagefile",
-                    CurrentRu = pfCur, CurrentEn = pfCurEn,
-                    DetailRu = pfSt == CheckStatus.Ok ? "Запас виртуальной памяти в норме."
-                        : (pfSt == CheckStatus.Warn ? "Рекомендуется минимум 8–16 ГБ для тяжёлых DX12 игр (RE Engine / UE5 / Cyberpunk) на 8 ГБ VRAM."
-                                                    : "Файл подкачки отключён — игры будут вылетать с нехваткой памяти / DXGI_ERROR_DEVICE_REMOVED!"),
-                    DetailEn = pfSt == CheckStatus.Ok ? "Virtual memory headroom is healthy."
-                        : (pfSt == CheckStatus.Warn ? "8–16 GB recommended for heavy DX12 games (RE Engine / UE5 / Cyberpunk) on 8 GB VRAM."
-                                                    : "Pagefile disabled — games will crash with out-of-memory / DXGI_ERROR_DEVICE_REMOVED!")
-                });
+                string pfCur = s.PagefileMB <= 0 ? RLoc.T("rc_pf_off") : (s.PagefileAuto ? RLoc.F("rc_pf_auto", s.PagefileMB) : RLoc.F("rc_mb", s.PagefileMB));
+                addLoc("SYSTEM", pfSt, RLoc.T("rt_pf"), pfCur,
+                    pfSt == CheckStatus.Ok ? RLoc.T("rd_pf_ok") : (pfSt == CheckStatus.Warn ? RLoc.T("rd_pf_warn") : RLoc.T("rd_pf_fail")), false);
             }
 
             // 8b. Free disk space on C:
             if (s.FreeDiskCGB > 0)
             {
                 CheckStatus dkSt = s.FreeDiskCGB >= 15.0 ? CheckStatus.Ok : (s.FreeDiskCGB >= 5.0 ? CheckStatus.Warn : CheckStatus.Fail);
-                add(new CheckItem
-                {
-                    Category = "SYSTEM", Status = dkSt,
-                    TitleRu = "Свободное место на диске C:", TitleEn = "Free Disk Space (C:)",
-                    CurrentRu = string.Format(CultureInfo.InvariantCulture, "{0:0.0} ГБ свободно", s.FreeDiskCGB),
-                    CurrentEn = string.Format(CultureInfo.InvariantCulture, "{0:0.0} GB free", s.FreeDiskCGB),
-                    DetailRu = dkSt == CheckStatus.Ok ? "Достаточно для драйвера, бэкапов, кэша шейдеров и файла подкачки."
-                        : (dkSt == CheckStatus.Warn ? "Мало места на C: (< 15 ГБ) — может не хватить на бэкап, файл подкачки или кэш шейдеров DX12."
-                                                   : "Критически мало места на C: (< 5 ГБ) — установка драйвера и работа игр могут падать!"),
-                    DetailEn = dkSt == CheckStatus.Ok ? "Enough space for DriverStore, backups, shader cache and pagefile."
-                        : (dkSt == CheckStatus.Warn ? "Low free space on C: (< 15 GB) for backups, pagefile, or DX12 shader cache."
-                                                   : "Critically low space on C: (< 5 GB) — driver installs and games may fail!")
-                });
+                addLoc("SYSTEM", dkSt, RLoc.T("rt_disk"), RLoc.F("rc_free_gb", s.FreeDiskCGB),
+                    dkSt == CheckStatus.Ok ? RLoc.T("rd_disk_ok") : (dkSt == CheckStatus.Warn ? RLoc.T("rd_disk_warn") : RLoc.T("rd_disk_fail")), false);
             }
 
             // 9. UEFI vs Legacy BIOS
             if (s.FirmwareType > 0)
             {
                 bool isUefi = s.FirmwareType == 2;
-                add(new CheckItem
-                {
-                    Category = "SYSTEM", Status = isUefi ? CheckStatus.Ok : CheckStatus.Warn,
-                    TitleRu = "Режим загрузки материнской платы", TitleEn = "Motherboard Boot Mode",
-                    CurrentRu = isUefi ? "UEFI" : "Legacy BIOS (CSM)",
-                    CurrentEn = isUefi ? "UEFI" : "Legacy BIOS (CSM)",
-                    DetailRu = isUefi ? "Поддерживается Above 4G Decoding и UEFI-анлокер звука Mini-DP."
-                        : "Включён Legacy/CSM — для стабильного старта BC-160 и звука Mini-DP рекомендуется перевести BIOS в UEFI (CSM = Disabled).",
-                    DetailEn = isUefi ? "Supports Above 4G Decoding and UEFI Mini-DP Audio Unlocker."
-                        : "Legacy/CSM detected — UEFI mode (CSM = Disabled) is recommended for BC-160 stability and Mini-DP audio."
-                });
+                addLoc("SYSTEM", isUefi ? CheckStatus.Ok : CheckStatus.Warn, RLoc.T("rt_bios"),
+                    isUefi ? "UEFI" : "Legacy BIOS (CSM)",
+                    isUefi ? RLoc.T("rd_uefi_ok") : RLoc.T("rd_uefi_warn"), false);
             }
 
             // 10. Windows Fast Startup
             if (s.Hiberboot >= 0)
             {
-                add(new CheckItem
-                {
-                    Category = "SYSTEM", Status = s.Hiberboot == 0 ? CheckStatus.Ok : CheckStatus.Warn,
-                    TitleRu = "Быстрый запуск Windows", TitleEn = "Windows Fast Startup",
-                    CurrentRu = s.Hiberboot == 0 ? "Выключен (рекомендуется)" : "Включён (HiberbootEnabled=1)",
-                    CurrentEn = s.Hiberboot == 0 ? "Disabled (recommended)" : "Enabled (HiberbootEnabled=1)",
-                    DetailRu = s.Hiberboot == 0 ? "Карта чисто инициализируется при каждом включении ПК."
-                        : "Быстрый запуск мешает сбросу контроллера SMC на BC-160 (риск турбины 100% и Кода 43 при старте).",
-                    DetailEn = s.Hiberboot == 0 ? "Clean GPU init on every cold boot."
-                        : "Fast Startup skips full SMC reset on BC-160 (can cause 100% fan or Code 43).",
-                    CanAutoFix = (s.Hiberboot != 0)
-                });
+                addLoc("SYSTEM", s.Hiberboot == 0 ? CheckStatus.Ok : CheckStatus.Warn, RLoc.T("rt_fast"),
+                    s.Hiberboot == 0 ? RLoc.T("rc_off_rec") : (RLoc.T("rc_on") + " (1)"),
+                    s.Hiberboot == 0 ? RLoc.T("rd_fast_ok") : RLoc.T("rd_fast_warn"), s.Hiberboot != 0);
             }
 
             // 11. PCIe ASPM
             if (s.AspmAc >= 0)
             {
-                add(new CheckItem
-                {
-                    Category = "SYSTEM", Status = s.AspmAc == 0 ? CheckStatus.Ok : CheckStatus.Warn,
-                    TitleRu = "Энергосбережение шины PCIe (ASPM)", TitleEn = "PCIe Link Power Saving (ASPM)",
-                    CurrentRu = s.AspmAc == 0 ? "Выключено (0)" : ("Включено (индекс " + s.AspmAc + ")"),
-                    CurrentEn = s.AspmAc == 0 ? "Off (0)" : ("Enabled (index " + s.AspmAc + ")"),
-                    DetailRu = s.AspmAc == 0 ? "Шина PCIe не уходит в глубокий сон." : "Может вызывать отвал карты и фризы на двух видеокартах. Выключается кнопкой «Исправить настройки».",
-                    DetailEn = s.AspmAc == 0 ? "PCIe link stays awake." : "Can cause GPU drops and stutters on dual-GPU rigs. Click Fix Settings.",
-                    CanAutoFix = (s.AspmAc != 0)
-                });
+                addLoc("SYSTEM", s.AspmAc == 0 ? CheckStatus.Ok : CheckStatus.Warn, RLoc.T("rt_aspm"),
+                    s.AspmAc == 0 ? (RLoc.T("rc_off_rec") + " (0)") : (RLoc.T("rc_on") + " (" + s.AspmAc + ")"),
+                    s.AspmAc == 0 ? RLoc.T("rd_aspm_ok") : RLoc.T("rd_aspm_warn"), s.AspmAc != 0);
             }
 
             // 12. Stability / SMC / Headless flags
@@ -950,143 +807,63 @@ namespace BC160Readiness
                 if (s.KmdTdr < 10) missing.Add("KmdTdr<10");
                 if (s.Ulps != 0) missing.Add("ULPS!=0");
                 if (s.BacoSupport != 0 || s.BacoUser != 0) missing.Add("BACO!=0");
-                if (s.BackingStore != 0 && s.BcDriverVer.StartsWith("32.0.21045.")) missing.Add("BackingStore!=0");
+                if (s.DirectMiniDp && s.BackingStore != 0 && s.BcDriverVer.StartsWith("32.0.21045.")) missing.Add("BackingStore!=0");
                 if (s.DirectMiniDp && s.DceVm != 1) missing.Add("DceVm!=1");
                 if (isHeadless && isAm5Native && s.MultiAdapter != 1) missing.Add("Multiadapter!=1");
                 if (isHeadless && !isAm5Native && s.HybridMode != 1) missing.Add("Hybrid!=1");
                 if (isHeadless && s.GfxOff != 0) missing.Add("GfxOff!=0");
                 if (isHeadless && s.GfxCgPg != 1) missing.Add("GfxCG!=1");
 
-                add(new CheckItem
-                {
-                    Category = "DRIVER",
-                    Status = missing.Count == 0 ? CheckStatus.Ok : (missing.Contains("DceVm!=1") ? CheckStatus.Fail : CheckStatus.Warn),
-                    TitleRu = "Настройки стабильности и питания BC-160", TitleEn = "BC-160 Stability & Power Tweaks",
-                    CurrentRu = missing.Count == 0 ? "Все активны" : ("Не хватает (" + missing.Count + ")"),
-                    CurrentEn = missing.Count == 0 ? "All active" : ("Missing (" + missing.Count + ")"),
-                    DetailRu = missing.Count == 0
-                        ? "TDR=10s, ULPS=0, BACO=0, BackingStore=0 и режим вывода настроены."
-                        : ("Не задано: " + string.Join(", ", missing.ToArray()) + ". Нажмите «Исправить настройки» ниже — параметры применятся в реестре без переустановки драйвера."),
-                    DetailEn = missing.Count == 0
-                        ? "TDR=10s, ULPS=0, BACO=0, BackingStore=0 and display mode are all set."
-                        : ("Missing: " + string.Join(", ", missing.ToArray()) + ". Click Fix Settings below to apply registry tweaks without reinstalling."),
-                    CanAutoFix = missing.Count > 0
-                });
+                addLoc("DRIVER", missing.Count == 0 ? CheckStatus.Ok : (missing.Contains("DceVm!=1") ? CheckStatus.Fail : CheckStatus.Warn),
+                    RLoc.T("rt_tweaks"),
+                    missing.Count == 0 ? RLoc.T("rc_all_ok") : RLoc.F("rc_missing", missing.Count),
+                    missing.Count == 0 ? RLoc.T("rd_tw_ok") : RLoc.F("rd_tw_miss", string.Join(", ", missing.ToArray())), missing.Count > 0);
 
                 // 13. SPPT
                 if (s.SpptBytes >= 1000)
                 {
                     string spptInfo = s.SpptLimitW > 0
-                        ? (s.SpptLimitW + " Вт / " + s.SpptMaxMv + " мВ / кулер " + s.SpptFanAcRpm + " RPM (" + s.SpptTargetC + "°C)")
-                        : (s.SpptBytes + " байт");
-                    string spptInfoEn = s.SpptLimitW > 0
-                        ? (s.SpptLimitW + "W / " + s.SpptMaxMv + "mV / fan " + s.SpptFanAcRpm + " RPM (" + s.SpptTargetC + "°C)")
-                        : (s.SpptBytes + " bytes");
-                    add(new CheckItem
-                    {
-                        Category = "BC160", Status = CheckStatus.Ok,
-                        TitleRu = "Профиль питания и кулера (SPPT)", TitleEn = "Power & Fan Profile (SPPT)",
-                        CurrentRu = spptInfo, CurrentEn = spptInfoEn,
-                        DetailRu = "Ползунки разгона в Adrenalin и кривая турбины активны (можно подстроить в MorePowerTool).",
-                        DetailEn = "Adrenalin tuning sliders and fan curve active (tunable via MorePowerTool)."
-                    });
+                        ? RLoc.F("rc_sppt_set", s.SpptLimitW, s.SpptMaxMv, s.SpptFanAcRpm, s.SpptTargetC)
+                        : (s.SpptBytes + " B");
+                    addLoc("BC160", CheckStatus.Ok, RLoc.T("rt_sppt"), spptInfo, RLoc.T("rd_sppt_ok"), false);
                 }
                 else
                 {
-                    add(new CheckItem
-                    {
-                        Category = "BC160", Status = CheckStatus.Warn,
-                        TitleRu = "Профиль питания и кулера (SPPT)", TitleEn = "Power & Fan Profile (SPPT)",
-                        CurrentRu = "Не задан (сток VBIOS)", CurrentEn = "Not set (stock VBIOS)",
-                        DetailRu = "Без SPPT действуют заводские майнинговые лимиты (~100 Вт) и шумная стоковая турбина.",
-                        DetailEn = "Without SPPT, raw mining VBIOS limits (~100W) and loud stock fan curve apply."
-                    });
+                    addLoc("BC160", CheckStatus.Warn, RLoc.T("rt_sppt"), RLoc.T("rc_sppt_none"), RLoc.T("rd_sppt_warn"), false);
                 }
             }
 
-            // 14. Windows MPO & HAGS (dual-GPU note)
+            // 14. Windows MPO & HAGS
             if (isHeadless)
             {
-                add(new CheckItem
-                {
-                    Category = "DRIVER", Status = s.MpoOverlay == 5 ? CheckStatus.Ok : CheckStatus.Info,
-                    TitleRu = "Windows MPO (для двух видеокарт)", TitleEn = "Windows MPO (dual-GPU)",
-                    CurrentRu = s.MpoOverlay == 5 ? "Отключён (OverlayTestMode=5)" : "Сток Windows (включён)",
-                    CurrentEn = s.MpoOverlay == 5 ? "Disabled (OverlayTestMode=5)" : "Stock Windows (enabled)",
-                    DetailRu = s.MpoOverlay == 5 ? "Снижает риск морганий и вылетов при выводе через вторую карту."
-                        : "При фризах окон, полосах на AM5 или вылетах DXGI отключите MPO на вкладке Инструменты.",
-                    DetailEn = s.MpoOverlay == 5 ? "Reduces flicker and cross-adapter freezes."
-                        : "If you see freezes, AM5 2D stripes, or DXGI hangs, disable MPO in Tools."
-                });
+                addLoc("DRIVER", s.MpoOverlay == 5 ? CheckStatus.Ok : CheckStatus.Info, RLoc.T("rt_mpo"),
+                    s.MpoOverlay == 5 ? RLoc.T("rc_mpo_off") : RLoc.T("rc_mpo_on"),
+                    s.MpoOverlay == 5 ? RLoc.T("rd_mpo_off") : RLoc.T("rd_mpo_on"), false);
                 if (s.HwSchMode == 2)
-                {
-                    add(new CheckItem
-                    {
-                        Category = "SYSTEM", Status = CheckStatus.Info,
-                        TitleRu = "Планирование GPU (HAGS)", TitleEn = "GPU Scheduling (HAGS)",
-                        CurrentRu = "Включено (HwSchMode=2)", CurrentEn = "Enabled (HwSchMode=2)",
-                        DetailRu = "На некоторых связках из двух видеокарт HAGS вызывает микрофризы или TDR — при проблемах попробуйте выключить в настройках Windows.",
-                        DetailEn = "HAGS can cause stutters or TDR on some dual-GPU rigs — try disabling it in Windows Graphics Settings if unstable."
-                    });
-                }
+                    addLoc("SYSTEM", CheckStatus.Info, RLoc.T("rt_hags"), RLoc.T("rc_on") + " (HwSchMode=2)", RLoc.T("rd_hags_info"), false);
             }
 
-            // 15. Driver hygiene (R.ID leftovers)
+            // 15. Driver hygiene
             if (s.HasRadeonIdLeftovers)
-            {
-                add(new CheckItem
-                {
-                    Category = "DRIVER", Status = CheckStatus.Warn,
-                    TitleRu = "Остатки старого драйвера Radeon.ID", TitleEn = "Legacy Radeon.ID Leftovers",
-                    CurrentRu = "Обнаружены записи R.ID / Amernime", CurrentEn = "R.ID / Amernime entries found",
-                    DetailRu = "Могут конфликтовать с нативным WHQL 26.11.2 — выполните переустановку с галкой Clean Install.",
-                    DetailEn = "May conflict with Native WHQL 26.11.2 — reinstall with Clean Install enabled."
-                });
-            }
+                addLoc("DRIVER", CheckStatus.Warn, RLoc.T("rt_rid"), RLoc.T("rc_rid_found"), RLoc.T("rd_rid_warn"), false);
 
-            // 16. Virtual display adapters info
+            // 16. Virtual display adapters
             if (s.VirtualAdapters.Count > 0)
-            {
-                add(new CheckItem
-                {
-                    Category = "SYSTEM", Status = CheckStatus.Info,
-                    TitleRu = "Виртуальные дисплеи", TitleEn = "Virtual Display Adapters",
-                    CurrentRu = string.Join(", ", s.VirtualAdapters.ToArray()),
-                    CurrentEn = string.Join(", ", s.VirtualAdapters.ToArray()),
-                    DetailRu = "Для VR/стриминга допустимо, но при диагностике вылетов лучше временно отключать.",
-                    DetailEn = "Normal for VR/streaming apps, though disabling temporarily helps isolate crashes."
-                });
-            }
+                addLoc("SYSTEM", CheckStatus.Info, RLoc.T("rt_virt"), string.Join(", ", s.VirtualAdapters.ToArray()), RLoc.T("rd_virt_info"), false);
 
             // 17. Anti-cheat & driver signatures
             if (s.TestSigningOn)
-            {
-                add(new CheckItem
-                {
-                    Category = "SECURITY", Status = CheckStatus.Warn,
-                    TitleRu = "Тестовый режим Windows (Test Signing)", TitleEn = "Windows Test Signing Mode",
-                    CurrentRu = "ВКЛЮЧЁН (блокирует античиты)", CurrentEn = "ON (blocks anti-cheats)",
-                    DetailRu = "Для нашего драйвера v4.0 тестовый режим НЕ нужен — выключите его (`bcdedit /set testsigning off`).",
-                    DetailEn = "v4.0 does NOT need Test Signing — disable it (`bcdedit /set testsigning off`)."
-                });
-            }
+                addLoc("SECURITY", CheckStatus.Warn, RLoc.T("rt_tsign"), RLoc.T("rc_tsign_on"), RLoc.T("rd_tsign_warn"), false);
+
             if (!string.IsNullOrEmpty(s.BcDriverVer))
             {
-                bool fsrActive = (s.Fsr4Mode == "lite" || s.Fsr4Mode == "full");
-                add(new CheckItem
-                {
-                    Category = "SECURITY",
-                    Status = !s.KmdSignedValid ? CheckStatus.Fail : (fsrActive ? CheckStatus.Info : CheckStatus.Ok),
-                    TitleRu = "Подписи ядра и режим античита", TitleEn = "Kernel Signatures & Anti-Cheat Mode",
-                    CurrentRu = !s.KmdSignedValid ? ("KMD: " + s.KmdSigStatus) : (fsrActive ? ("KMD WHQL OK | FSR 4 (" + s.Fsr4Mode.ToUpperInvariant() + ") ВКЛ") : "KMD WHQL OK | Stock AMD (EAC OK)"),
-                    CurrentEn = !s.KmdSignedValid ? ("KMD: " + s.KmdSigStatus) : (fsrActive ? ("KMD WHQL OK | FSR 4 (" + s.Fsr4Mode.ToUpperInvariant() + ") ON") : "KMD WHQL OK | Stock AMD (EAC OK)"),
-                    DetailRu = !s.KmdSignedValid ? "Ядро не имеет подписи Microsoft WHQL — переустановите v4.0."
-                        : (fsrActive ? "Перед запуском онлайн-игр (PUBG / Fortnite / CS2 / Valorant / EAC) переключите трей на красный значок AC."
-                                     : "Все библиотеки подписаны Microsoft / AMD — готово для игр с античитами."),
-                    DetailEn = !s.KmdSignedValid ? "Kernel lacks Microsoft WHQL signature — reinstall v4.0."
-                        : (fsrActive ? "Switch tray icon to RED (AC / Stock) before online anti-cheat games."
-                                     : "All binaries are Microsoft/AMD signed — ready for anti-cheat games.")
-                });
+                bool autoFsr = (s.Fsr4Mode == "auto_lite" || s.Fsr4Mode == "auto_full");
+                string modeLbl = s.Fsr4Mode == "auto_full" ? "FULL" : (s.Fsr4Mode == "auto_lite" ? "LITE" : s.Fsr4Mode.ToUpperInvariant());
+                bool legPatched = (s.Fsr4Mode == "lite" || s.Fsr4Mode == "full");
+                addLoc("SECURITY", !s.KmdSignedValid ? CheckStatus.Fail : (legPatched ? CheckStatus.Info : CheckStatus.Ok),
+                    RLoc.T("rt_sig"),
+                    !s.KmdSignedValid ? ("KMD: " + s.KmdSigStatus) : (autoFsr ? RLoc.F("rc_sig_ok", modeLbl) : RLoc.T("rc_sig_stock")),
+                    !s.KmdSignedValid ? RLoc.T("rd_sig_fail") : (autoFsr ? RLoc.T("rd_sig_auto") : RLoc.T("rd_sig_ok")), false);
             }
 
             return r;
@@ -1094,216 +871,77 @@ namespace BC160Readiness
 
         private static void EvaluateSecondaryGpu(GpuRecord g, Action<CheckItem> add)
         {
+            Action<CheckStatus, string, string, string> addG2 = (st, t, cur, det) =>
+            {
+                add(new CheckItem { Category = "GPU2", Status = st, TitleRu = t, TitleEn = t, CurrentRu = cur, CurrentEn = cur, DetailRu = det, DetailEn = det });
+            };
             string label = string.IsNullOrEmpty(g.Name) ? (g.VendorId + ":" + g.DeviceId) : g.Name;
 
-            // Missing driver (Microsoft Basic Display Adapter)
             if (g.IsBasicDisp)
             {
-                add(new CheckItem
-                {
-                    Category = "GPU2", Status = CheckStatus.Fail,
-                    TitleRu = "Драйвер второй видеокарты", TitleEn = "Secondary GPU Driver",
-                    CurrentRu = label + " (нет драйвера)", CurrentEn = label + " (no driver)",
-                    DetailRu = "На видеокарте вывода работает базовый драйвер Windows без аппаратного ускорения и WDDM 2+. Поставьте официальный драйвер на карту вывода (для AMD — включите галку авто-установки 2-й AMD).",
-                    DetailEn = "Display GPU is running Microsoft Basic Display Adapter (no WDDM 2+ offload). Install its proper driver."
-                });
+                addG2(CheckStatus.Fail, RLoc.T("rt_g2_drv"), RLoc.F("rc_no_drv", label), RLoc.T("rd_g2_basic"));
                 return;
             }
-
-            // Device error on GPU2
             if (g.ProblemCode != 0)
             {
-                add(new CheckItem
-                {
-                    Category = "GPU2", Status = CheckStatus.Fail,
-                    TitleRu = "Статус второй видеокарты", TitleEn = "Secondary GPU Status",
-                    CurrentRu = label + " (Ошибка Code " + g.ProblemCode + ")",
-                    CurrentEn = label + " (Error Code " + g.ProblemCode + ")",
-                    DetailRu = "Вторая видеокарта работает с ошибкой — переустановите на неё драйвер.",
-                    DetailEn = "Secondary GPU reports an error — reinstall its display driver."
-                });
+                addG2(CheckStatus.Fail, RLoc.T("rt_g2_stat"), label + " (" + RLoc.F("rc_err_code", g.ProblemCode) + ")", RLoc.T("rd_g2_err"));
             }
 
-            // Architecture / model check + WDDM + driver version
             if (g.VendorId == "10DE")
             {
-                int nvVer = ParseNvidiaShortVer(g.DriverVer); // e.g. 34201, 39135, 47482, 56094
+                int nvVer = ParseNvidiaShortVer(g.DriverVer);
                 string nvStr = nvVer > 0 ? (nvVer / 100.0).ToString("0.00", CultureInfo.InvariantCulture) : g.DriverVer;
-                // Check DeviceId first so a GTX 1060 on an old driver isn't falsely called a Fermi card!
+                string curStr = label + " | v" + nvStr + " | WDDM " + g.WddmVer;
                 bool devIsTesla = Regex.IsMatch(g.DeviceId, "^(0A6|0A2|0A3|0CA|0CB|05E|05F|060|061|062|063|064|065|06E|04|01|02|03)", RegexOptions.IgnoreCase);
                 bool devIsFermi = !devIsTesla && Regex.IsMatch(g.DeviceId, "^(0DC|0DD|0DE|0DF|0E2|0E3|0F0|06C|06D|104|105|107|108|109|114|121|124)", RegexOptions.IgnoreCase);
                 bool devIsKnownModern = !devIsTesla && !devIsFermi && Regex.IsMatch(g.DeviceId, "^(0FC|0FE|0FF|118|119|11A|11C|11E|128|13|14|15|16|17|1B|1C|1D|1E|1F|21|22|24|25|26|27|28|2B|2C|2D)", RegexOptions.IgnoreCase);
 
                 if (devIsTesla || (g.WddmNum > 0 && g.WddmNum < 2.0 && !devIsKnownModern))
-                {
-                    add(new CheckItem
-                    {
-                        Category = "GPU2", Status = CheckStatus.Fail,
-                        TitleRu = "Совместимость второй видеокарты (NVIDIA)", TitleEn = "Secondary GPU Compatibility (NVIDIA)",
-                        CurrentRu = label + " | v" + nvStr + " | WDDM " + g.WddmVer,
-                        CurrentEn = label + " | v" + nvStr + " | WDDM " + g.WddmVer,
-                        DetailRu = "КРИТИЧНО: очень старая карта NVIDIA (Tesla / WDDM < 2.0, без DX12). Windows 10/11 НЕ умеет назначать BC-160 основной через такую карту. Замените на минимум Kepler (GT 710/730 470+), Maxwell (GTX 750), Pascal (GT 1030) или используйте кабель Mini-DP прямо в BC-160.",
-                        DetailEn = "CRITICAL: Legacy NVIDIA Tesla (WDDM < 2.0, no DX12). Windows cannot route BC-160 as High-Performance GPU through it. Upgrade to Kepler (470+), Maxwell, Pascal, or use Mini-DP."
-                    });
-                }
+                    addG2(CheckStatus.Fail, RLoc.T("rt_g2_nv"), curStr, RLoc.T("rd_g2_nv_tesla"));
                 else if (devIsFermi)
-                {
-                    add(new CheckItem
-                    {
-                        Category = "GPU2", Status = CheckStatus.Fail,
-                        TitleRu = "Совместимость второй видеокарты (NVIDIA)", TitleEn = "Secondary GPU Compatibility (NVIDIA)",
-                        CurrentRu = label + " | v" + nvStr + " | WDDM " + g.WddmVer,
-                        CurrentEn = label + " | v" + nvStr + " | WDDM " + g.WddmVer,
-                        DetailRu = "Архитектура NVIDIA Fermi (финальный драйвер 391.35): частые зависания синхронизации DX12 (0x887A0006) и вылеты на стыках катсцен со слепой BC-160. Нужна минимум Kepler (470+) / Maxwell / Pascal или прямой Mini-DP.",
-                        DetailEn = "NVIDIA Fermi (final driver 391.35): known DX12 sync hangs (0x887A0006) with headless BC-160. Use Kepler (470+), Maxwell, Pascal, or direct Mini-DP."
-                    });
-                }
+                    addG2(CheckStatus.Fail, RLoc.T("rt_g2_nv"), curStr, RLoc.T("rd_g2_nv_fermi"));
                 else if ((g.WddmNum > 0 && g.WddmNum < 2.0) || (nvVer > 0 && nvVer < 41000))
-                {
-                    add(new CheckItem
-                    {
-                        Category = "GPU2", Status = CheckStatus.Fail,
-                        TitleRu = "Критически старый драйвер NVIDIA", TitleEn = "Critically Outdated NVIDIA Driver",
-                        CurrentRu = label + " | v" + nvStr + " | WDDM " + g.WddmVer,
-                        CurrentEn = label + " | v" + nvStr + " | WDDM " + g.WddmVer,
-                        DetailRu = "Драйвер второй карты NVIDIA слишком старый (< 410.00 / WDDM " + g.WddmVer + "). Обновите драйвер до 474.xx+ (Kepler) или актуального (Maxwell/Pascal/RTX) с сайта NVIDIA.",
-                        DetailEn = "Secondary NVIDIA driver is critically outdated (< 410.00 / WDDM " + g.WddmVer + "). Update to 474.xx+ (Kepler) or latest (Maxwell/Pascal/RTX)."
-                    });
-                }
+                    addG2(CheckStatus.Fail, RLoc.T("rt_g2_nv_old"), curStr, RLoc.T("rd_g2_nv_v_old"));
                 else if (nvVer > 0 && nvVer < 47000)
-                {
-                    add(new CheckItem
-                    {
-                        Category = "GPU2", Status = CheckStatus.Warn,
-                        TitleRu = "Версия драйвера второй NVIDIA", TitleEn = "Secondary NVIDIA Driver Version",
-                        CurrentRu = label + " | v" + nvStr + " | WDDM " + g.WddmVer,
-                        CurrentEn = label + " | v" + nvStr + " | WDDM " + g.WddmVer,
-                        DetailRu = "Драйвер NVIDIA ниже 470.00 — обновите до 474.xx+ (для Kepler) или актуального (для Maxwell/Pascal+), чтобы не было сбоев DX12/Vulkan.",
-                        DetailEn = "NVIDIA driver is older than 470.00 — update to 474.xx+ (Kepler) or latest (Maxwell/Pascal+)."
-                    });
-                }
+                    addG2(CheckStatus.Warn, RLoc.T("rt_g2_nv_old"), curStr, RLoc.T("rd_g2_nv_old"));
                 else
-                {
-                    add(new CheckItem
-                    {
-                        Category = "GPU2", Status = CheckStatus.Ok,
-                        TitleRu = "Совместимость второй видеокарты (NVIDIA)", TitleEn = "Secondary GPU Compatibility (NVIDIA)",
-                        CurrentRu = label + " | v" + nvStr + " | WDDM " + g.WddmVer,
-                        CurrentEn = label + " | v" + nvStr + " | WDDM " + g.WddmVer,
-                        DetailRu = "Отлично подходит для вывода изображения со слепой BC-160 (WDDM 2.x/3.x).",
-                        DetailEn = "Fully compatible display GPU for headless BC-160 (WDDM 2.x/3.x)."
-                    });
-                }
+                    addG2(CheckStatus.Ok, RLoc.T("rt_g2_nv"), curStr, RLoc.T("rd_g2_nv_ok"));
             }
             else if (g.VendorId == "8086")
             {
                 bool isVeryOldIntel = (g.WddmNum > 0 && g.WddmNum < 2.0) || Regex.IsMatch(g.DeviceId, "^(004|010|011|012|015|016|2E|2A)", RegexOptions.IgnoreCase);
+                string curStr = label + " | v" + g.DriverVer + " | WDDM " + g.WddmVer + (string.IsNullOrEmpty(g.DriverDate) ? "" : (" (" + g.DriverDate + ")"));
                 if (isVeryOldIntel)
-                {
-                    add(new CheckItem
-                    {
-                        Category = "GPU2", Status = CheckStatus.Fail,
-                        TitleRu = "Совместимость встройки Intel", TitleEn = "Intel iGPU Compatibility",
-                        CurrentRu = label + " | v" + g.DriverVer + " | WDDM " + g.WddmVer,
-                        CurrentEn = label + " | v" + g.DriverVer + " | WDDM " + g.WddmVer,
-                        DetailRu = "Очень старая графика Intel (Ivy Bridge и старше, WDDM < 2.0). Нет нормального cross-adapter вывода DX12 — нужен Haswell+ (4xxx), затычка Kepler+/Maxwell+ или Mini-DP.",
-                        DetailEn = "Legacy Intel graphics (Ivy Bridge or older, WDDM < 2.0). Lacks modern DX12 cross-adapter offload."
-                    });
-                }
+                    addG2(CheckStatus.Fail, RLoc.T("rt_g2_intel"), curStr, RLoc.T("rd_g2_int_fail"));
                 else
                 {
                     bool oldIntelDrv = g.DriverAgeDays > 1825 && g.WddmNum < 2.7;
-                    add(new CheckItem
-                    {
-                        Category = "GPU2", Status = oldIntelDrv ? CheckStatus.Warn : CheckStatus.Ok,
-                        TitleRu = "Совместимость встройки Intel", TitleEn = "Intel iGPU Compatibility",
-                        CurrentRu = label + " | v" + g.DriverVer + " | WDDM " + g.WddmVer + (string.IsNullOrEmpty(g.DriverDate) ? "" : (" (" + g.DriverDate + ")")),
-                        CurrentEn = label + " | v" + g.DriverVer + " | WDDM " + g.WddmVer + (string.IsNullOrEmpty(g.DriverDate) ? "" : (" (" + g.DriverDate + ")")),
-                        DetailRu = oldIntelDrv ? "Совместима, но драйвер старше 5 лет (WDDM < 2.7) — при вылетах обновите драйвер Intel." : "Полностью совместима для вывода изображения со слепой BC-160.",
-                        DetailEn = oldIntelDrv ? "Compatible, but driver is >5 years old (WDDM < 2.7) — consider updating Intel driver." : "Fully compatible display GPU for headless BC-160."
-                    });
+                    addG2(oldIntelDrv ? CheckStatus.Warn : CheckStatus.Ok, RLoc.T("rt_g2_intel"), curStr, oldIntelDrv ? RLoc.T("rd_g2_int_old") : RLoc.T("rd_g2_int_ok"));
                 }
             }
             else if (g.VendorId == "1002")
             {
                 bool isNatAm5 = Am5NativeIds.Contains(g.DeviceId);
-                bool isKnownSide = Am5Rdna3Ids.Contains(g.DeviceId) || Am4VegaIds.Contains(g.DeviceId) || RxVegaIds.Contains(g.DeviceId) || PolarisIds.Contains(g.DeviceId);
                 bool isLegacyTerascale = g.WddmNum > 0 && g.WddmNum < 2.0;
+                bool isKnownSide = Am5Rdna3Ids.Contains(g.DeviceId) || Am4VegaIds.Contains(g.DeviceId) || RxVegaIds.Contains(g.DeviceId) || PolarisIds.Contains(g.DeviceId);
                 bool isOldBranch = !isLegacyTerascale && isKnownSide && g.WddmNum > 0 && g.WddmNum < 2.7;
-
+                string curStr = label + " | v" + g.DriverVer + " | WDDM " + g.WddmVer;
                 if (isLegacyTerascale)
-                {
-                    add(new CheckItem
-                    {
-                        Category = "GPU2", Status = CheckStatus.Fail,
-                        TitleRu = "Совместимость второй AMD", TitleEn = "Secondary AMD GPU Compatibility",
-                        CurrentRu = label + " | v" + g.DriverVer + " | WDDM " + g.WddmVer,
-                        CurrentEn = label + " | v" + g.DriverVer + " | WDDM " + g.WddmVer,
-                        DetailRu = "Очень старая карта AMD (HD 5000/6000 или критически старый драйвер WDDM < 2.0). Нужна минимум GCN (HD 7000/R7/R9) / Polaris / Vega / AM5 или Mini-DP.",
-                        DetailEn = "Legacy AMD GPU or driver (WDDM < 2.0). Upgrade to GCN / Polaris / Vega / AM5 or use Mini-DP."
-                    });
-                }
+                    addG2(CheckStatus.Fail, RLoc.T("rt_g2_amd"), curStr, RLoc.T("rd_g2_amd_fail"));
                 else if (isOldBranch)
-                {
-                    add(new CheckItem
-                    {
-                        Category = "GPU2", Status = CheckStatus.Warn,
-                        TitleRu = "Версия драйвера второй AMD", TitleEn = "Secondary AMD Driver Version",
-                        CurrentRu = label + " | v" + g.DriverVer + " | WDDM " + g.WddmVer,
-                        CurrentEn = label + " | v" + g.DriverVer + " | WDDM " + g.WddmVer,
-                        DetailRu = "Устаревший драйвер на второй AMD (WDDM < 2.7). Поставьте свежую ветку через галку авто-установки 2-й AMD в установщике v4.0.",
-                        DetailEn = "Outdated driver on secondary AMD GPU (WDDM < 2.7). Update via automatic 2nd AMD GPU option in v4.0 installer."
-                    });
-                }
+                    addG2(CheckStatus.Warn, RLoc.T("rt_g2_amd_old"), curStr, RLoc.T("rd_g2_amd_old"));
                 else
-                {
-                    string detRu = isNatAm5
-                        ? "AM5 Ryzen 7000/9000 — нативная поддержка в WHQL 26.11.2! В BIOS: Above 4G=ON, CSM=OFF, ReBAR=OFF."
-                        : (isKnownSide
-                            ? "Поддерживается параллельно с BC-160 (авто-загрузка WHQL из Microsoft Update Catalog в установщике v4.0)."
-                            : "Работает параллельно с изолированным сервисом 26.11.2 (при проблемах переустановите драйвер GPU2 из MS Catalog).");
-                    string detEn = isNatAm5
-                        ? "AM5 Ryzen 7000/9000 — natively supported in WHQL 26.11.2! BIOS: Above 4G=ON, CSM=OFF, ReBAR=OFF."
-                        : (isKnownSide
-                            ? "Supported side-by-side with BC-160 via automatic Microsoft Update Catalog WHQL download."
-                            : "Supported side-by-side via isolated 26.11.2 service name.");
-                    add(new CheckItem
-                    {
-                        Category = "GPU2", Status = CheckStatus.Ok,
-                        TitleRu = "Совместимость второй AMD", TitleEn = "Secondary AMD GPU Compatibility",
-                        CurrentRu = label + " | v" + g.DriverVer + " | WDDM " + g.WddmVer,
-                        CurrentEn = label + " | v" + g.DriverVer + " | WDDM " + g.WddmVer,
-                        DetailRu = detRu, DetailEn = detEn
-                    });
-                }
+                    addG2(CheckStatus.Ok, RLoc.T("rt_g2_amd"), curStr, isNatAm5 ? RLoc.T("rd_g2_amd_am5") : RLoc.T("rd_g2_amd_side"));
             }
             else if (g.VendorId == "1A03" || g.VendorId == "102B" || g.VendorId == "18CA" || (g.WddmNum > 0 && g.WddmNum < 2.0))
             {
-                add(new CheckItem
-                {
-                    Category = "GPU2", Status = CheckStatus.Fail,
-                    TitleRu = "Совместимость видеокарты вывода", TitleEn = "Display GPU Compatibility",
-                    CurrentRu = label + " | v" + g.DriverVer + " | WDDM " + g.WddmVer,
-                    CurrentEn = label + " | v" + g.DriverVer + " | WDDM " + g.WddmVer,
-                    DetailRu = "Серверный 2D-чип (ASPEED / Matrox) или устаревший адаптер (WDDM < 2.0) без аппаратного DX12 cross-adapter вывода. Используйте Mini-DP на самой BC-160 или современную карту вывода.",
-                    DetailEn = "Server 2D BMC chip (ASPEED / Matrox) or legacy WDDM < 2.0 adapter without DX12 offload. Use Mini-DP on BC-160 or a modern display GPU."
-                });
+                addG2(CheckStatus.Fail, RLoc.T("rt_g2_disp"), label + " | v" + g.DriverVer + " | WDDM " + g.WddmVer, RLoc.T("rd_g2_srv"));
             }
 
-            // VRAM check on secondary display GPU
             if (g.VramMB > 0)
             {
                 bool lowVram = g.VramMB < 600;
-                add(new CheckItem
-                {
-                    Category = "GPU2", Status = lowVram ? CheckStatus.Warn : CheckStatus.Ok,
-                    TitleRu = "Видеопамять второй карты (VRAM)", TitleEn = "Secondary GPU VRAM",
-                    CurrentRu = g.VramMB + " МБ", CurrentEn = g.VramMB + " MB",
-                    DetailRu = lowVram ? "Мало видеопамяти на карте вывода (< 512 МБ) — при 2K/4K, нескольких мониторах или оверлеях возможны фризы DWM."
-                                       : "Достаточно для рабочего стола, нескольких мониторов и передачи кадров.",
-                    DetailEn = lowVram ? "Low VRAM on display GPU (< 512 MB) — may cause DWM stalls at 1440p/4K or with overlays."
-                                       : "Sufficient VRAM for desktop, multi-monitor, and frame presentation."
-                });
+                addG2(lowVram ? CheckStatus.Warn : CheckStatus.Ok, RLoc.T("rt_g2_vram"), RLoc.F("rc_mb", g.VramMB), lowVram ? RLoc.T("rd_g2_vram_low") : RLoc.T("rd_g2_vram_ok"));
             }
         }
 
