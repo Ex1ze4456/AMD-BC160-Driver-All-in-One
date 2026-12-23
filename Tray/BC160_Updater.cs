@@ -26,6 +26,7 @@ using System.Web.Script.Serialization;
 using System.Windows.Forms;
 using Microsoft.Win32;
 using BC160Readiness;
+using BC160I18n;
 
 namespace BC160Updater
 {
@@ -135,6 +136,7 @@ namespace BC160Updater
     internal sealed class FlatButton : Control
     {
         public bool IsPrimary { get; set; }
+        public bool IsSelected { get; set; }
         private bool _hover;
         private bool _down;
 
@@ -170,6 +172,12 @@ namespace BC160Updater
                 fg = Color.White;
                 border = bg;
             }
+            else if (IsSelected)
+            {
+                bg = Theme.BgRowSel;
+                fg = Color.White;
+                border = Theme.AmdRed;
+            }
             else
             {
                 bg = _down ? Theme.BtnSecDown : (_hover ? Theme.BtnSecHover : Theme.BtnSec);
@@ -181,9 +189,12 @@ namespace BC160Updater
                 g.FillRectangle(br, ClientRectangle);
             using (var pen = new Pen(border, 1))
                 g.DrawRectangle(pen, 0, 0, Width - 1, Height - 1);
+            if (IsSelected && !IsPrimary)
+                using (var ab = new SolidBrush(Theme.AmdRed))
+                    g.FillRectangle(ab, 0, 0, 3, Height);
 
             TextRenderer.DrawText(g, Text, Font, ClientRectangle, fg,
-                TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine);
+                TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix);
         }
     }
 
@@ -299,8 +310,8 @@ namespace BC160Updater
     // =========================================================================
     internal sealed class LocalStatus
     {
-        public string PackageVersion = "4.0.8";
-        public string Edition        = "FSR4-Lite"; // "FSR4-Lite" or "Clean"
+        public string PackageVersion = "4.1.0";
+        public string Edition        = "FSR4-Auto";
         public string BcKeyIndex     = "";
         public string BcKeyPath      = "";
         public string DriverDesc     = "Не найден";
@@ -329,6 +340,8 @@ namespace BC160Updater
         public int    KmdTdrDelay    = -1;
         public string LegacyNvidia   = "";
         public string Fsr4ShortMode  = "none";
+        public bool   Fsr4AutoMode   = false;
+        public int    Fsr4ActiveGames = 0;
         public string InstallDir     = "";
     }
 
@@ -337,7 +350,7 @@ namespace BC160Updater
         public string LatestVersion   = "";
         public string UmdVersion      = "";
         public string KmdVersions     = "";
-        public string ReleaseUrl      = "https://github.com/Ex1ze4456/AMD-BC160-Driver-and-UMD-Swapper/releases/latest";
+        public string ReleaseUrl      = "https://github.com/Ex1ze4456/AMD-BC160-Driver-All-in-One/releases/latest";
         public string ChangelogRu     = "";
         public string ChangelogEn     = "";
         public string UpdateType        = "hotfix"; // "hotfix" | "full" | "major" | "breaking"
@@ -376,12 +389,12 @@ namespace BC160Updater
     // =========================================================================
     internal static class Engine
     {
-        public const string RepoSlug       = "Ex1ze4456/AMD-BC160-Driver-and-UMD-Swapper";
-        public const string ManifestApiUrl = "https://api.github.com/repos/Ex1ze4456/AMD-BC160-Driver-and-UMD-Swapper/contents/update_manifest.json";
-        public const string ManifestUrl    = "https://raw.githubusercontent.com/Ex1ze4456/AMD-BC160-Driver-and-UMD-Swapper/main/update_manifest.json";
+        public const string RepoSlug       = "Ex1ze4456/AMD-BC160-Driver-All-in-One";
+        public const string ManifestApiUrl = "https://api.github.com/repos/Ex1ze4456/AMD-BC160-Driver-All-in-One/contents/update_manifest.json";
+        public const string ManifestUrl    = "https://raw.githubusercontent.com/Ex1ze4456/AMD-BC160-Driver-All-in-One/main/update_manifest.json";
         public const string ClassRegSub    = @"SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}";
         public const string CustomRoot     = @"C:\AMD_UMD_Custom";
-        public const string UmdDir         = @"C:\AMD_UMD_Custom\26.11.2";
+        public const string UmdDir         = @"C:\AMD_UMD_Custom\26.12.1";
         public const string Fsr4AssetsDir  = @"C:\AMD_UMD_Custom\FSR4_Assets";
         public const string BackupsRoot    = @"C:\AMD_UMD_Custom\Backups";
         public const string VersionFile    = @"C:\AMD_UMD_Custom\installed_version.json";
@@ -754,8 +767,8 @@ namespace BC160Updater
             }
             else
             {
-                st.Edition = (File.Exists(Path.Combine(CustomRoot, "BC160_FSR4_Tray.exe")) || Directory.Exists(Fsr4AssetsDir))
-                    ? "FSR4-Lite" : "Clean";
+                st.Edition = (File.Exists(Path.Combine(CustomRoot, "BC160_FSR4_Auto.exe")) || File.Exists(Path.Combine(CustomRoot, "BC160_FSR4_Tray.exe")) || Directory.Exists(Fsr4AssetsDir))
+                    ? "FSR4-Auto" : "Clean";
             }
 
             // 2. Inspect BC-160 Display Class registry
@@ -779,14 +792,24 @@ namespace BC160Updater
                             object dw     = k.GetValue("DisableWorkstation");
                             st.DisableWs  = dw is int ? (int)dw : -1;
                             var umdArr    = k.GetValue("UserModeDriverName") as string[];
-                            if (st.DriverVer.StartsWith("32.0.21045.", StringComparison.OrdinalIgnoreCase))
+                            if (st.DriverVer.Equals("32.0.21045.35002", StringComparison.OrdinalIgnoreCase))
+                            {
+                                st.UmdVersion = "26.12.1 (Native)";
+                                st.Umd26112Active = true;
+                            }
+                            else if (st.DriverVer.Equals("32.0.21045.29003", StringComparison.OrdinalIgnoreCase))
                             {
                                 st.UmdVersion = "26.11.2 (Native)";
                                 st.Umd26112Active = true;
                             }
-                            else if (umdArr != null && umdArr.Length >= 4 && umdArr[3].IndexOf("26.11.2", StringComparison.OrdinalIgnoreCase) >= 0)
+                            else if (st.DriverVer.StartsWith("32.0.21045.", StringComparison.OrdinalIgnoreCase))
                             {
-                                st.UmdVersion = "26.11.2";
+                                st.UmdVersion = "26.12.1 (Native)";
+                                st.Umd26112Active = true;
+                            }
+                            else if (umdArr != null && umdArr.Length >= 4 && (umdArr[3].IndexOf("26.12.1", StringComparison.OrdinalIgnoreCase) >= 0 || umdArr[3].IndexOf("26.11.2", StringComparison.OrdinalIgnoreCase) >= 0))
+                            {
+                                st.UmdVersion = umdArr[3].IndexOf("26.12.1", StringComparison.OrdinalIgnoreCase) >= 0 ? "26.12.1" : "26.11.2";
                                 st.Umd26112Active = true;
                             }
                             else
@@ -802,7 +825,9 @@ namespace BC160Updater
                 catch { }
             }
 
-            if (st.DriverVer.StartsWith("32.0.21045.")) st.KernelLabel = "WHQL 26.11.2 Native";
+            if (st.DriverVer.Equals("32.0.21045.35002", StringComparison.OrdinalIgnoreCase)) st.KernelLabel = "WHQL 26.12.1 Native";
+            else if (st.DriverVer.Equals("32.0.21045.29003", StringComparison.OrdinalIgnoreCase)) st.KernelLabel = "WHQL 26.11.2 Native";
+            else if (st.DriverVer.StartsWith("32.0.21045.")) st.KernelLabel = "WHQL 26.12.1 Native";
             else if (st.DriverVer.StartsWith("31.0.24033.")) st.KernelLabel = "WHQL 24.5.1";
             else if (st.DriverVer.StartsWith("31.0.12029.")) st.KernelLabel = "WHQL 22.10.3";
             else if (st.DriverVer.StartsWith("30.0.21020.")) st.KernelLabel = "WHQL 22.Q2";
@@ -810,24 +835,31 @@ namespace BC160Updater
             else st.KernelLabel = st.DriverVer;
 
             // Active DriverStore folder
-            string svcName = st.DriverVer.StartsWith("32.0.21045.") ? "amduw23g-206089-9b4af6e9"
-                : ((st.DriverVer.StartsWith("31.0.24033.") || st.DriverVer.StartsWith("32.0.13031.")) ? "amduw23g" : "amdwddmg");
-            try
+            string[] svcCands = st.DriverVer.Equals("32.0.21045.29003", StringComparison.OrdinalIgnoreCase)
+                ? new[] { "amduw23g-206089-9b4af6e9", "amduw23g-206915-0f6fb46c" }
+                : (st.DriverVer.StartsWith("32.0.21045.")
+                    ? new[] { "amduw23g-206915-0f6fb46c", "amduw23g-206089-9b4af6e9" }
+                    : ((st.DriverVer.StartsWith("31.0.24033.") || st.DriverVer.StartsWith("32.0.13031.")) ? new[] { "amduw23g" } : new[] { "amdwddmg" }));
+            foreach (var svcName in svcCands)
             {
-                using (var sv = Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Services\" + svcName, false))
+                try
                 {
-                    string img = sv != null ? (sv.GetValue("ImagePath") as string) : null;
-                    if (!string.IsNullOrEmpty(img))
+                    using (var sv = Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Services\" + svcName, false))
                     {
-                        if (img.StartsWith(@"\SystemRoot\", StringComparison.OrdinalIgnoreCase))
-                            img = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), img.Substring(12));
-                        st.DriverStoreDir = Path.GetDirectoryName(img) ?? "";
+                        string img = sv != null ? (sv.GetValue("ImagePath") as string) : null;
+                        if (!string.IsNullOrEmpty(img))
+                        {
+                            if (img.StartsWith(@"\SystemRoot\", StringComparison.OrdinalIgnoreCase))
+                                img = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), img.Substring(12));
+                            string dir = Path.GetDirectoryName(img) ?? "";
+                            if (Directory.Exists(dir)) { st.DriverStoreDir = dir; break; }
+                        }
                     }
                 }
+                catch { }
             }
-            catch { }
 
-            // FSR 4 mode check (on Native 26.11.2, D3D12 loads amdxc64/amdxcffx64 directly from DriverStore)
+            // FSR 4 mode check (on Native 26.x, D3D12 loads amdxc64/amdxcffx64 directly from DriverStore)
             bool isNative26 = st.DriverVer.StartsWith("32.0.21045.");
             st.IsNative26 = isNative26;
             string xc  = (isNative26 && !string.IsNullOrEmpty(st.DriverStoreDir) && File.Exists(Path.Combine(st.DriverStoreDir, "amdxc64.dll")))
@@ -836,20 +868,51 @@ namespace BC160Updater
             string ffx = (isNative26 && !string.IsNullOrEmpty(st.DriverStoreDir) && File.Exists(Path.Combine(st.DriverStoreDir, "amdxcffx64.dll")))
                 ? Path.Combine(st.DriverStoreDir, "amdxcffx64.dll")
                 : Path.Combine(UmdDir, "amdxcffx64.dll");
-            st.HasFsr4Assets = Directory.Exists(Fsr4AssetsDir) || File.Exists(Path.Combine(CustomRoot, "BC160_FSR4_Tray.exe"));
-            if (File.Exists(xc))
+            st.HasFsr4Assets = File.Exists(Path.Combine(CustomRoot, "BC160_FSR4_Auto.exe"))
+                            || Directory.Exists(Fsr4AssetsDir)
+                            || File.Exists(Path.Combine(CustomRoot, "BC160_FSR4_Tray.exe"));
+
+            bool legacyDriverStorePatched = File.Exists(xc) && (CheckBytesAt(xc, 0x26B9E2, PatXcPatched) || CheckBytesAt(xc, 0x26B7E2, PatXcPatched));
+            if (!legacyDriverStorePatched && File.Exists(Path.Combine(CustomRoot, "BC160_FSR4_Auto.exe")))
             {
-                if (CheckBytesAt(xc, 0x26B7E2, PatXcPatched))
+                st.Fsr4AutoMode = true;
+                int m = -1;
+                try { using (var k = Registry.CurrentUser.OpenSubKey(@"Software\BC160_FSR4", false)) if (k != null && k.GetValue("Mode") is int) m = (int)k.GetValue("Mode"); } catch { }
+                if (m < 0) try { using (var k = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\BC160_FSR4", false)) if (k != null && k.GetValue("Mode") is int) m = (int)k.GetValue("Mode"); } catch { }
+                int cnt = 0;
+                try
                 {
-                    if (CheckBytesAt(ffx, 0x111F14, PatFfxLite)) { st.Fsr4Mode = "FSR 4.1.2 Lite (4L)"; st.Fsr4ShortMode = "lite"; }
-                    else if (CheckBytesAt(ffx, 0x11295D, PatFfxFull)) { st.Fsr4Mode = "FSR 4.1.2 Full (4F)"; st.Fsr4ShortMode = "full"; }
-                    else { st.Fsr4Mode = "FSR 4 Активен"; st.Fsr4ShortMode = "lite"; }
+                    string jf = Path.Combine(CustomRoot, "fsr4_games.json");
+                    if (File.Exists(jf))
+                    {
+                        var js = new JavaScriptSerializer { MaxJsonLength = 4 * 1024 * 1024 };
+                        var rootObj = js.Deserialize<Dictionary<string, object>>(File.ReadAllText(jf, Encoding.UTF8));
+                        if (rootObj != null && rootObj.ContainsKey("Games") && rootObj["Games"] is object[])
+                        {
+                            foreach (var go in (object[])rootObj["Games"])
+                            {
+                                var gd = go as Dictionary<string, object>;
+                                string gst = (gd != null && gd.ContainsKey("Status") && gd["Status"] != null) ? gd["Status"].ToString() : "";
+                                if (gst == "Active" || gst == "Manual") cnt++;
+                            }
+                        }
+                    }
                 }
-                else { st.Fsr4Mode = "Stock AMD (Античит OK)"; st.Fsr4ShortMode = "stock"; }
+                catch { }
+                st.Fsr4ActiveGames = cnt;
+                if (m == 1)      { st.Fsr4Mode = "FSR 4.1.2 Lite (" + cnt + ")"; st.Fsr4ShortMode = "lite"; }
+                else if (m == 2) { st.Fsr4Mode = "FSR 4.1.2 Full (" + cnt + ")"; st.Fsr4ShortMode = "full"; }
+                else             { st.Fsr4Mode = Loc.T("off"); st.Fsr4ShortMode = "stock"; }
             }
-            else if (isNative26)
+            else if (legacyDriverStorePatched)
             {
-                st.Fsr4Mode = "Stock AMD (Античит OK)"; st.Fsr4ShortMode = "stock";
+                if (CheckBytesAt(ffx, 0x111F14, PatFfxLite)) { st.Fsr4Mode = "FSR 4.1.2 Lite"; st.Fsr4ShortMode = "lite"; }
+                else if (CheckBytesAt(ffx, 0x11295D, PatFfxFull)) { st.Fsr4Mode = "FSR 4.1.2 Full"; st.Fsr4ShortMode = "full"; }
+                else { st.Fsr4Mode = "FSR 4"; st.Fsr4ShortMode = "lite"; }
+            }
+            else
+            {
+                st.Fsr4Mode = Loc.T("off"); st.Fsr4ShortMode = "stock";
             }
 
             st.HasOd8Bridge = isNative26 || File.Exists(Path.Combine(CNextDir, "atiadlxx.dll")) || File.Exists(Path.Combine(CNextDir, "atiadlxx_od8.dll"));
@@ -924,7 +987,7 @@ namespace BC160Updater
             catch { }
             if (!st.HybridModeActive)
             {
-                foreach (var svc in new[] { @"SYSTEM\CurrentControlSet\Services\amduw23g-206089-9b4af6e9", @"SYSTEM\CurrentControlSet\Services\amduw23g", @"SYSTEM\CurrentControlSet\Services\amdwddmg" })
+                foreach (var svc in new[] { @"SYSTEM\CurrentControlSet\Services\amduw23g-206915-0f6fb46c", @"SYSTEM\CurrentControlSet\Services\amduw23g-206089-9b4af6e9", @"SYSTEM\CurrentControlSet\Services\amduw23g", @"SYSTEM\CurrentControlSet\Services\amdwddmg" })
                 {
                     try
                     {
@@ -1213,6 +1276,7 @@ namespace BC160Updater
             {
                 RunHidden("reg.exe", "export \"HKLM\\" + ClassRegSub + "\\" + st.BcKeyIndex + "\" \"" + Path.Combine(regDir, "bc160_class.reg") + "\" /y", 10000);
             }
+            RunHidden("reg.exe", "export \"HKLM\\SYSTEM\\CurrentControlSet\\Services\\amduw23g-206915-0f6fb46c\" \"" + Path.Combine(regDir, "svc_amduw23g_26121.reg") + "\" /y", 10000);
             RunHidden("reg.exe", "export \"HKLM\\SYSTEM\\CurrentControlSet\\Services\\amduw23g-206089-9b4af6e9\" \"" + Path.Combine(regDir, "svc_amduw23g_26112.reg") + "\" /y", 10000);
             RunHidden("reg.exe", "export \"HKLM\\SYSTEM\\CurrentControlSet\\Services\\amduw23g\" \"" + Path.Combine(regDir, "svc_amduw23g.reg") + "\" /y", 10000);
             RunHidden("reg.exe", "export \"HKLM\\SYSTEM\\CurrentControlSet\\Services\\amdwddmg\" \"" + Path.Combine(regDir, "svc_amdwddmg.reg") + "\" /y", 10000);
@@ -1220,7 +1284,7 @@ namespace BC160Updater
             RunHidden("reg.exe", "export \"HKLM\\SOFTWARE\\AMD\\DVR\" \"" + Path.Combine(regDir, "amd_dvr.reg") + "\" /y", 10000);
 
             log("[2/5] Сохранение стека UMD (" + UmdDir + ")...");
-            CopyDirSafe(UmdDir, Path.Combine(dir, "UMD_26.11.2"));
+            CopyDirSafe(UmdDir, Path.Combine(dir, "UMD_26.12.1"));
 
             log("[3/5] Сохранение ассетов FSR 4, amdgcf.dat и CNext OD8 Bridge...");
             CopyDirSafe(Fsr4AssetsDir, Path.Combine(dir, "FSR4_Assets"));
@@ -1344,8 +1408,9 @@ namespace BC160Updater
             }
             Thread.Sleep(500);
 
-            log("[2/5] Восстановление файлов UMD 26.11.2 и ассетов FSR 4...");
-            string umdBak = Path.Combine(meta.FolderPath, "UMD_26.11.2");
+            log("[2/5] Восстановление файлов UMD 26.12.1 и ассетов FSR 4...");
+            string umdBak = Path.Combine(meta.FolderPath, "UMD_26.12.1");
+            if (!Directory.Exists(umdBak)) umdBak = Path.Combine(meta.FolderPath, "UMD_26.11.2");
             if (Directory.Exists(umdBak))
             {
                 Directory.CreateDirectory(UmdDir);
@@ -1383,7 +1448,7 @@ namespace BC160Updater
 
             log("[4/5] Восстановление реестра BC-160 (SPPT, UMD, DCEVM, ReLive)...");
             string regDir = Path.Combine(meta.FolderPath, "Registry");
-            foreach (var rf in new[] { "bc160_class.reg", "svc_amduw23g_26112.reg", "svc_amduw23g.reg", "svc_amdwddmg.reg", "amd_cn.reg", "amd_dvr.reg" })
+            foreach (var rf in new[] { "bc160_class.reg", "svc_amduw23g_26121.reg", "svc_amduw23g_26112.reg", "svc_amduw23g.reg", "svc_amdwddmg.reg", "amd_cn.reg", "amd_dvr.reg" })
             {
                 string rp = Path.Combine(regDir, rf);
                 if (File.Exists(rp))
@@ -1667,6 +1732,27 @@ namespace BC160Updater
             throw (lastErr ?? new Exception("Нет доступных серверов приёма логов."));
         }
 
+        [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Auto)]
+        private struct MEMORYSTATUSEX
+        {
+            public uint dwLength;
+            public uint dwMemoryLoad;
+            public ulong ullTotalPhys, ullAvailPhys, ullTotalPageFile, ullAvailPageFile, ullTotalVirtual, ullAvailVirtual, ullAvailExtendedVirtual;
+        }
+        [DllImport("kernel32.dll", CharSet = CharSet.Auto, SetLastError = true)]
+        private static extern bool GlobalMemoryStatusEx(ref MEMORYSTATUSEX lpBuffer);
+
+        private static long GetTotalRamGb()
+        {
+            try
+            {
+                var ms = new MEMORYSTATUSEX { dwLength = (uint)Marshal.SizeOf(typeof(MEMORYSTATUSEX)) };
+                if (GlobalMemoryStatusEx(ref ms)) return (long)Math.Round(ms.ullTotalPhys / 1073741824.0);
+            }
+            catch { }
+            return 0;
+        }
+
         public static void ApplyGameCompatFixesSilent()
         {
             try
@@ -1695,13 +1781,15 @@ namespace BC160Updater
 
                 var map = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
                 {
+                    { "TightFitShaderCache",       "Enable" },
+                    { "EcoShaderCache",            "True" },
                     { "AliasBarrierWorkaround",    "Enable" },
                     { "ForceAliasBarrier",         "Enable" },
                     { "UseComputeQueuePairing",    "Disable" },
-                    { "UsingIndepentRenderWorker", "Disable" },
-                    { "TightFitShaderCache",       "Disable" },
-                    { "EcoShaderCache",            "False" }
+                    { "UsingIndepentRenderWorker", "Disable" }
                 };
+                long ramGb = GetTotalRamGb();
+                if (ramGb > 0 && ramGb <= 18) map["ParallelBuildProcessorCount"] = "4";
                 if (isFirstRun)
                 {
                     map["UpscalingAlgorithm"]   = "None";
@@ -1824,6 +1912,9 @@ namespace BC160Updater
     {
         [DllImport("user32.dll")] static extern bool ReleaseCapture();
         [DllImport("user32.dll")] static extern IntPtr SendMessage(IntPtr hWnd, int msg, int wp, int lp);
+        [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr hWnd, int cmd);
+        [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr hWnd);
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern uint RegisterWindowMessage(string lpString);
         [DllImport("user32.dll", SetLastError = true)] static extern bool DestroyIcon(IntPtr hIcon);
         [DllImport("uxtheme.dll", CharSet = CharSet.Unicode)] static extern int SetWindowTheme(IntPtr hWnd, string pszSubAppName, string pszSubIdList);
 
@@ -1836,10 +1927,31 @@ namespace BC160Updater
 
         private const int WM_NCLBUTTONDOWN = 0xA1;
         private const int HT_CAPTION = 0x2;
+        private const int WM_SHOWWINDOW = 0x0018;
 
         private readonly bool _startInTray;
+        private bool _allowVisible = true;
+        private bool _shownOnce;
+        private readonly EventWaitHandle _wakeEvent;
+        private readonly ManualResetEvent _exitEvent = new ManualResetEvent(false);
+        private readonly uint _wmWake;
         private bool _forceExit;
         private int _activeTab;
+        private readonly List<Action> _i18n = new List<Action>();
+        private readonly List<FlatButton> _langBtns = new List<FlatButton>();
+        private Label _lblLangActive;
+        private ToolStripMenuItem _miOpen, _miCheck, _miReady, _miTools, _miBackup, _miVerify, _miLog, _miLang, _miExit;
+
+        private bool IsRu { get { return Loc.Current == "ru" || Loc.Current == "uk"; } }
+        private string PsLang { get { return IsRu ? "ru" : "en"; } }
+        private TCtrl K<TCtrl>(TCtrl c, string key) where TCtrl : Control
+        {
+            var lbl = c as Label;
+            if (lbl != null) lbl.UseMnemonic = false;
+            _i18n.Add(() => c.Text = Loc.T(key));
+            c.Text = Loc.T(key);
+            return c;
+        }
 
         private NotifyIcon _tray;
         private Icon _icoIdle;
@@ -1849,12 +1961,12 @@ namespace BC160Updater
 
         // Top nav controls
         private Panel _header;
-        private Label _lblBrand, _tabUpdates, _tabReady, _tabTools, _tabBackups, _tabVerify, _tabSystem, _tabSendLog;
+        private Label _lblBrand, _tabUpdates, _tabReady, _tabTools, _tabBackups, _tabVerify, _tabSystem, _tabSendLog, _tabLang;
         private Panel _tabUnderline;
         private Button _btnMin, _btnClose;
 
         // Pages
-        private Panel _pageUpdates, _pageReady, _pageTools, _pageBackups, _pageVerify, _pageSystem, _pageSendLog;
+        private Panel _pageUpdates, _pageReady, _pageTools, _pageBackups, _pageVerify, _pageSystem, _pageSendLog, _pageLang;
 
         // Readiness tab controls
         private ReadinessReport _readyReport;
@@ -1884,7 +1996,7 @@ namespace BC160Updater
         // Tools tab controls
         private AdrenalinToggle _dtHybrid, _dtMpo, _dtBootWake;
         private Label _stHybrid, _stMpo, _stBootWake, _lblFsrHeader, _lblToolsStatus;
-        private FlatButton _btnToolFsrLite, _btnToolFsrFull, _btnToolFsrStock;
+        private FlatButton _btnToolFsrLite, _btnToolFsrFull, _btnToolFsrStock, _btnToolScanGames, _btnToolAddGame;
         private TextBox _txtToolsLog;
 
         // Verify tab controls
@@ -1909,9 +2021,12 @@ namespace BC160Updater
         private bool _isBusy;
         private string _lastNotifiedVer = "";
 
-        public MainForm(bool startInTray)
+        public MainForm(bool startInTray, EventWaitHandle wakeEvent = null)
         {
             _startInTray = startInTray;
+            _allowVisible = !startInTray;
+            _wakeEvent = wakeEvent;
+            _wmWake = RegisterWindowMessage("BC160_UPDATER_WAKE_V4");
 
             FormBorderStyle = FormBorderStyle.None;
             StartPosition   = FormStartPosition.CenterScreen;
@@ -1919,7 +2034,7 @@ namespace BC160Updater
             BackColor       = Theme.BgWindow;
             ForeColor       = Theme.TextPrimary;
             Font            = Theme.FontBody;
-            Text            = "AMD BC-160 — Центр обновлений и резервных копий";
+            Text            = "AMD BC-160 Software";
             DoubleBuffered  = true;
 
             _icoIdle   = CreateSharpIcon(Theme.BgHeader, Theme.AmdRed, "BC");
@@ -1935,7 +2050,9 @@ namespace BC160Updater
             BuildVerifyPage();
             BuildSystemPage();
             BuildSendLogPage();
+            BuildLanguagePage();
 
+            SetLanguage(Loc.Current);
             SwitchTab(0);
             RefreshLocalState();
             RefreshBackupList();
@@ -1960,10 +2077,52 @@ namespace BC160Updater
             if (startInTray)
             {
                 ShowInTaskbar = false;
-                WindowState = FormWindowState.Minimized;
-                Opacity = 0;
-                Load += (s, e) => { Hide(); Opacity = 1; };
             }
+
+            if (_wakeEvent != null)
+            {
+                var wakeThread = new Thread(() =>
+                {
+                    WaitHandle[] handles = { _wakeEvent, _exitEvent };
+                    while (true)
+                    {
+                        int signaled = WaitHandle.WaitAny(handles);
+                        if (signaled == 1) break;
+                        try
+                        {
+                            if (!IsDisposed && IsHandleCreated)
+                                BeginInvoke(new Action(BringToFrontWindow));
+                        }
+                        catch { }
+                    }
+                }) { IsBackground = true, Name = "BC160_WakeListener" };
+                wakeThread.Start();
+            }
+        }
+
+        protected override void SetVisibleCore(bool value)
+        {
+            if (!_allowVisible && value)
+            {
+                if (!IsHandleCreated) CreateHandle();
+                value = false;
+            }
+            base.SetVisibleCore(value);
+        }
+
+        protected override void WndProc(ref Message m)
+        {
+            if (_wmWake != 0 && (uint)m.Msg == _wmWake)
+            {
+                BringToFrontWindow();
+                return;
+            }
+            if (m.Msg == WM_SHOWWINDOW && m.WParam != IntPtr.Zero && !_allowVisible)
+            {
+                _allowVisible = true;
+                BeginInvoke(new Action(BringToFrontWindow));
+            }
+            base.WndProc(ref m);
         }
 
         protected override void OnPaint(PaintEventArgs e)
@@ -2000,24 +2159,26 @@ namespace BC160Updater
             menu.ForeColor = Theme.TextPrimary;
             menu.ShowImageMargin = false;
 
-            var miOpen   = new ToolStripMenuItem("Открыть AMD BC-160 Software", null, (s, e) => BringToFrontWindow());
-            var miCheck  = new ToolStripMenuItem("Проверить обновления", null, async (s, e) => { BringToFrontWindow(); SwitchTab(0); await CheckForUpdatesAsync(false); });
-            var miReady  = new ToolStripMenuItem("Совместимость платформы", null, (s, e) => { BringToFrontWindow(); SwitchTab(1); });
-            var miTools  = new ToolStripMenuItem("Инструменты и анлокер звука", null, (s, e) => { BringToFrontWindow(); SwitchTab(2); });
-            var miBackup = new ToolStripMenuItem("Резервные копии и откат", null, (s, e) => { BringToFrontWindow(); SwitchTab(3); });
-            var miVerify = new ToolStripMenuItem("Проверка подписей и античитов", null, (s, e) => { BringToFrontWindow(); SwitchTab(4); });
-            var miLog    = new ToolStripMenuItem("Отправить лог ошибки", null, (s, e) => { BringToFrontWindow(); SwitchTab(6); });
-            var miExit   = new ToolStripMenuItem("Выход", null, (s, e) => { _forceExit = true; _tray.Visible = false; Application.Exit(); });
+            _miOpen   = new ToolStripMenuItem(Loc.T("tray_open"), null, (s, e) => BringToFrontWindow());
+            _miCheck  = new ToolStripMenuItem(Loc.T("tray_check"), null, async (s, e) => { BringToFrontWindow(); SwitchTab(0); await CheckForUpdatesAsync(false); });
+            _miReady  = new ToolStripMenuItem(Loc.T("tab_ready"), null, (s, e) => { BringToFrontWindow(); SwitchTab(1); });
+            _miTools  = new ToolStripMenuItem(Loc.T("tab_tools"), null, (s, e) => { BringToFrontWindow(); SwitchTab(2); });
+            _miBackup = new ToolStripMenuItem(Loc.T("tab_backups"), null, (s, e) => { BringToFrontWindow(); SwitchTab(3); });
+            _miVerify = new ToolStripMenuItem(Loc.T("tab_verify"), null, (s, e) => { BringToFrontWindow(); SwitchTab(4); });
+            _miLog    = new ToolStripMenuItem(Loc.T("tab_sendlog"), null, (s, e) => { BringToFrontWindow(); SwitchTab(6); });
+            _miLang   = new ToolStripMenuItem(Loc.T("tab_lang"), null, (s, e) => { BringToFrontWindow(); SwitchTab(7); });
+            _miExit   = new ToolStripMenuItem(Loc.T("tray_exit"), null, (s, e) => { _forceExit = true; _tray.Visible = false; Application.Exit(); });
 
-            menu.Items.Add(miOpen);
-            menu.Items.Add(miCheck);
-            menu.Items.Add(miReady);
-            menu.Items.Add(miTools);
-            menu.Items.Add(miBackup);
-            menu.Items.Add(miVerify);
-            menu.Items.Add(miLog);
+            menu.Items.Add(_miOpen);
+            menu.Items.Add(_miCheck);
+            menu.Items.Add(_miReady);
+            menu.Items.Add(_miTools);
+            menu.Items.Add(_miBackup);
+            menu.Items.Add(_miVerify);
+            menu.Items.Add(_miLog);
+            menu.Items.Add(_miLang);
             menu.Items.Add(new ToolStripSeparator());
-            menu.Items.Add(miExit);
+            menu.Items.Add(_miExit);
 
             _tray = new NotifyIcon
             {
@@ -2032,11 +2193,32 @@ namespace BC160Updater
 
         public void BringToFrontWindow()
         {
+            if (InvokeRequired) { BeginInvoke(new Action(BringToFrontWindow)); return; }
+            _allowVisible = true;
             ShowInTaskbar = true;
-            Show();
-            WindowState = FormWindowState.Normal;
-            Activate();
+            Opacity = 1.0;
+            if (WindowState == FormWindowState.Minimized)
+                WindowState = FormWindowState.Normal;
+            if (!Visible)
+            {
+                if (!_shownOnce) { _shownOnce = true; CenterToScreen(); }
+                Show();
+            }
+            else
+            {
+                _shownOnce = true;
+                ShowWindow(Handle, 9);
+            }
+            TopMost = true;
             BringToFront();
+            Activate();
+            SetForegroundWindow(Handle);
+            TopMost = false;
+            RefreshLocalState();
+            SwitchTab(_activeTab);
+            PerformLayout();
+            Invalidate(true);
+            Update();
         }
 
         protected override void OnFormClosing(FormClosingEventArgs e)
@@ -2044,13 +2226,16 @@ namespace BC160Updater
             if (!_forceExit && e.CloseReason == CloseReason.UserClosing && Engine.GetBoolPref("AutostartTray", Engine.IsAutostartEnabled()))
             {
                 e.Cancel = true;
+                _allowVisible = false;
                 Hide();
                 ShowInTaskbar = false;
                 return;
             }
+            try { _exitEvent.Set(); } catch { }
             if (_tray != null) { _tray.Visible = false; _tray.Dispose(); }
             if (_icoIdle != null) _icoIdle.Dispose();
             if (_icoUpdate != null) _icoUpdate.Dispose();
+            try { _exitEvent.Dispose(); } catch { }
             base.OnFormClosing(e);
         }
 
@@ -2095,13 +2280,14 @@ namespace BC160Updater
             };
             _lblBrand.MouseDown += (s, e) => { if (e.Button == MouseButtons.Left) { ReleaseCapture(); SendMessage(Handle, WM_NCLBUTTONDOWN, HT_CAPTION, 0); } };
 
-            _tabUpdates  = MakeTabLabel("ОБНОВЛЕНИЯ", 136, 0);
-            _tabReady    = MakeTabLabel("СОВМЕСТИМОСТЬ", 240, 1);
-            _tabTools    = MakeTabLabel("ИНСТРУМЕНТЫ", 372, 2);
-            _tabBackups  = MakeTabLabel("БЭКАПЫ", 488, 3);
-            _tabVerify   = MakeTabLabel("ПРОВЕРКА", 564, 4);
-            _tabSystem   = MakeTabLabel("СИСТЕМА", 654, 5);
-            _tabSendLog  = MakeTabLabel("ОТПРАВИТЬ ЛОГ", 734, 6);
+            _tabUpdates  = K(MakeTabLabel("ОБНОВЛЕНИЯ", 136, 0), "tab_updates");
+            _tabReady    = K(MakeTabLabel("ПРОВЕРКА ПК", 240, 1), "tab_ready");
+            _tabTools    = K(MakeTabLabel("ИНСТРУМЕНТЫ", 372, 2), "tab_tools");
+            _tabBackups  = K(MakeTabLabel("БЭКАПЫ", 488, 3), "tab_backups");
+            _tabVerify   = K(MakeTabLabel("АУДИТ", 564, 4), "tab_verify");
+            _tabSystem   = K(MakeTabLabel("СИСТЕМА", 654, 5), "tab_system");
+            _tabSendLog  = K(MakeTabLabel("ЛОГ", 734, 6), "tab_sendlog");
+            _tabLang     = K(MakeTabLabel("ЯЗЫКИ", 790, 7), "tab_lang");
 
             _tabUnderline = new Panel
             {
@@ -2119,7 +2305,7 @@ namespace BC160Updater
             _btnClose.MouseLeave += (s, e) => _btnClose.BackColor = Theme.BgHeader;
             _btnClose.Click += (s, e) => Close();
 
-            _header.Controls.AddRange(new Control[] { _lblBrand, _tabUpdates, _tabReady, _tabTools, _tabBackups, _tabVerify, _tabSystem, _tabSendLog, _tabUnderline, _btnMin, _btnClose });
+            _header.Controls.AddRange(new Control[] { _lblBrand, _tabUpdates, _tabReady, _tabTools, _tabBackups, _tabVerify, _tabSystem, _tabSendLog, _tabLang, _tabUnderline, _btnMin, _btnClose });
             Controls.Add(_header);
             LayoutHeaderTabs();
         }
@@ -2127,20 +2313,22 @@ namespace BC160Updater
         private void LayoutHeaderTabs()
         {
             if (_lblBrand == null || _tabUpdates == null) return;
-            int x = _lblBrand.Left + _lblBrand.PreferredWidth + 20;
-            Label[] tabs = { _tabUpdates, _tabReady, _tabTools, _tabBackups, _tabVerify, _tabSystem, _tabSendLog };
-            int maxRight = Width - 102;
-            int gap = 16;
+            int x = _lblBrand.Left + _lblBrand.PreferredWidth + 18;
+            Label[] tabs = { _tabUpdates, _tabReady, _tabTools, _tabBackups, _tabVerify, _tabSystem, _tabSendLog, _tabLang };
+            int maxRight = Width - 100;
+            foreach (var tb in tabs) tb.Font = Theme.FontTab;
+            int gap = 15;
             int totalW = 0;
             foreach (var tb in tabs) totalW += tb.PreferredWidth;
             if (x + totalW + gap * (tabs.Length - 1) > maxRight) gap = 11;
             if (x + totalW + gap * (tabs.Length - 1) > maxRight)
             {
-                _tabSendLog.Text = "ОТПР. ЛОГ";
+                foreach (var tb in tabs) tb.Font = Theme.FontSection;
                 totalW = 0;
                 foreach (var tb in tabs) totalW += tb.PreferredWidth;
+                gap = 10;
             }
-            if (x + totalW + gap * (tabs.Length - 1) > maxRight) gap = 8;
+            if (x + totalW + gap * (tabs.Length - 1) > maxRight) gap = 7;
             foreach (var tb in tabs)
             {
                 tb.Location = new Point(x, 16);
@@ -2149,6 +2337,48 @@ namespace BC160Updater
             Label cur = tabs[Math.Max(0, Math.Min(tabs.Length - 1, _activeTab))];
             _tabUnderline.Location = new Point(cur.Left, 46);
             _tabUnderline.Width = cur.PreferredWidth;
+        }
+
+        private void SetLanguage(string code)
+        {
+            Loc.SetLanguage(code);
+            foreach (var a in _i18n) a();
+            if (_miOpen   != null) _miOpen.Text   = Loc.T("tray_open");
+            if (_miCheck  != null) _miCheck.Text  = Loc.T("tray_check");
+            if (_miReady  != null) _miReady.Text  = Loc.T("tab_ready");
+            if (_miTools  != null) _miTools.Text  = Loc.T("tab_tools");
+            if (_miBackup != null) _miBackup.Text = Loc.T("tab_backups");
+            if (_miVerify != null) _miVerify.Text = Loc.T("tab_verify");
+            if (_miLog    != null) _miLog.Text    = Loc.T("tab_sendlog");
+            if (_miLang   != null) _miLang.Text   = Loc.T("tab_lang");
+            if (_miExit   != null) _miExit.Text   = Loc.T("tray_exit");
+            if (_lvBackups != null && _lvBackups.Columns.Count >= 6)
+            {
+                _lvBackups.Columns[0].Text = Loc.T("col_date");
+                _lvBackups.Columns[1].Text = Loc.T("col_desc");
+                _lvBackups.Columns[2].Text = Loc.T("col_kmd");
+                _lvBackups.Columns[5].Text = Loc.T("col_size");
+                _lvBackups.Invalidate();
+            }
+            if (_cmbCategory != null)
+            {
+                int prevIdx = Math.Max(0, _cmbCategory.SelectedIndex);
+                _cmbCategory.Items.Clear();
+                for (int ci = 0; ci < 8; ci++) _cmbCategory.Items.Add(RLoc.T("cat_" + ci));
+                _cmbCategory.SelectedIndex = Math.Min(prevIdx, _cmbCategory.Items.Count - 1);
+            }
+            if (_lblMaxBackupsVal != null && Engine.GetMaxBackups() <= 0)
+                _lblMaxBackupsVal.Text = RLoc.T("no_limit");
+            UpdateLangButtons();
+            LayoutHeaderTabs();
+            if (_local != null) RefreshLocalState();
+            if (_readyReport != null) RenderReadinessReport();
+            if (_remote != null && string.IsNullOrEmpty(_remote.ErrorMessage))
+            {
+                string chg = IsRu ? (_remote.ChangelogRu ?? _remote.ChangelogEn ?? "") : (_remote.ChangelogEn ?? _remote.ChangelogRu ?? "");
+                _txtChangelog.Text = chg.Replace("\\r\\n", "\n").Replace("\\n", "\n").Replace("\r\n", "\n").Replace("\n", "\r\n");
+            }
+            SwitchTab(_activeTab);
         }
 
         private Label MakeTabLabel(string text, int x, int idx)
@@ -2193,13 +2423,21 @@ namespace BC160Updater
         private void SwitchTab(int idx)
         {
             _activeTab = idx;
-            _pageUpdates.Visible   = (idx == 0);
-            _pageReady.Visible     = (idx == 1);
-            _pageTools.Visible     = (idx == 2);
-            _pageBackups.Visible   = (idx == 3);
-            _pageVerify.Visible    = (idx == 4);
-            _pageSystem.Visible    = (idx == 5);
-            _pageSendLog.Visible   = (idx == 6);
+            Panel[] pages = { _pageUpdates, _pageReady, _pageTools, _pageBackups, _pageVerify, _pageSystem, _pageSendLog, _pageLang };
+            SuspendLayout();
+            for (int i = 0; i < pages.Length; i++)
+            {
+                if (pages[i] != null) pages[i].Visible = (i == idx);
+            }
+            ResumeLayout(true);
+
+            Panel activePage = pages[Math.Max(0, Math.Min(pages.Length - 1, idx))];
+            if (activePage != null)
+            {
+                activePage.BringToFront();
+                activePage.PerformLayout();
+                activePage.Invalidate(true);
+            }
 
             _tabUpdates.ForeColor = idx == 0 ? Color.White : Theme.TextSecondary;
             _tabReady.ForeColor   = idx == 1 ? Color.White : Theme.TextSecondary;
@@ -2208,8 +2446,9 @@ namespace BC160Updater
             _tabVerify.ForeColor  = idx == 4 ? Color.White : Theme.TextSecondary;
             _tabSystem.ForeColor  = idx == 5 ? Color.White : Theme.TextSecondary;
             _tabSendLog.ForeColor = idx == 6 ? Color.White : Theme.TextSecondary;
+            _tabLang.ForeColor    = idx == 7 ? Color.White : Theme.TextSecondary;
 
-            Label[] tabs = { _tabUpdates, _tabReady, _tabTools, _tabBackups, _tabVerify, _tabSystem, _tabSendLog };
+            Label[] tabs = { _tabUpdates, _tabReady, _tabTools, _tabBackups, _tabVerify, _tabSystem, _tabSendLog, _tabLang };
             Label cur = tabs[Math.Max(0, Math.Min(tabs.Length - 1, idx))];
             _tabUnderline.Location = new Point(cur.Left, 46);
             _tabUnderline.Width    = cur.PreferredWidth;
@@ -2228,29 +2467,29 @@ namespace BC160Updater
 
             // Left column: Current config + Settings (height total: 18 + 332 + 12 + 198 = 560)
             var cardCfg = new SharpPanel { Location = new Point(20, 18), Size = new Size(305, 332) };
-            var hdrCfg = new Label { Text = "УСТАНОВЛЕННЫЙ ДРАЙВЕР", Font = Theme.FontSection, ForeColor = Theme.TextSecondary, Location = new Point(14, 12), AutoSize = true };
+            var hdrCfg = K(new Label { Font = Theme.FontSection, ForeColor = Theme.TextSecondary, Location = new Point(14, 12), AutoSize = true }, "card_inst_drv");
             _kvConfigPanel = new Panel { Location = new Point(14, 38), Size = new Size(277, 282), BackColor = Theme.BgPanel };
             cardCfg.Controls.Add(hdrCfg);
             cardCfg.Controls.Add(_kvConfigPanel);
 
             var cardPrefs = new SharpPanel { Location = new Point(20, 362), Size = new Size(305, 198) };
-            var hdrPrefs = new Label { Text = "ПАРАМЕТРЫ", Font = Theme.FontSection, ForeColor = Theme.TextSecondary, Location = new Point(14, 12), AutoSize = true };
+            var hdrPrefs = K(new Label { Font = Theme.FontSection, ForeColor = Theme.TextSecondary, Location = new Point(14, 12), AutoSize = true }, "card_prefs");
             cardPrefs.Controls.Add(hdrPrefs);
 
-            _togAutostart = AddToggleRow(cardPrefs, "Запуск в трее с Windows", 42, Engine.IsAutostartEnabled());
+            _togAutostart = AddToggleRowK(cardPrefs, "pref_autostart", 42, Engine.IsAutostartEnabled());
             _togAutostart.CheckedChanged += (s, e) =>
             {
                 Engine.SetAutostart(_togAutostart.Checked);
                 Engine.SetBoolPref("AutostartTray", _togAutostart.Checked);
             };
 
-            _togNotify = AddToggleRow(cardPrefs, "Уведомления Windows", 80, Engine.GetBoolPref("WinNotify", true));
+            _togNotify = AddToggleRowK(cardPrefs, "pref_notify", 80, Engine.GetBoolPref("WinNotify", true));
             _togNotify.CheckedChanged += (s, e) => Engine.SetBoolPref("WinNotify", _togNotify.Checked);
 
-            _togAutoBackup = AddToggleRow(cardPrefs, "Авто-бэкап перед обновлением", 118, Engine.GetBoolPref("AutoBackup", true));
+            _togAutoBackup = AddToggleRowK(cardPrefs, "pref_autobak", 118, Engine.GetBoolPref("AutoBackup", true));
             _togAutoBackup.CheckedChanged += (s, e) => Engine.SetBoolPref("AutoBackup", _togAutoBackup.Checked);
 
-            _togDesktopMenu = AddToggleRow(cardPrefs, "Меню ПКМ на Рабочем столе", 156, Engine.IsDesktopMenuEnabled());
+            _togDesktopMenu = AddToggleRowK(cardPrefs, "pref_deskmenu", 156, Engine.IsDesktopMenuEnabled());
             _togDesktopMenu.CheckedChanged += (s, e) => Engine.SetDesktopMenu(_togDesktopMenu.Checked);
 
             // Right column: Update card (340 + 618 = 958)
@@ -2258,7 +2497,7 @@ namespace BC160Updater
 
             _lblUpdBannerTitle = new Label
             {
-                Text      = "Проверка обновлений...",
+                Text      = Loc.T("upd_checking"),
                 Font      = Theme.FontTitle,
                 ForeColor = Theme.TextPrimary,
                 Location  = new Point(20, 18),
@@ -2266,21 +2505,20 @@ namespace BC160Updater
             };
             _lblUpdBannerSub = new Label
             {
-                Text      = "Источник: github.com/" + Engine.RepoSlug,
+                Text      = "github.com/" + Engine.RepoSlug,
                 Font      = Theme.FontSmall,
                 ForeColor = Theme.TextSecondary,
                 Location  = new Point(20, 48),
                 Size      = new Size(578, 20)
             };
 
-            var lblChgHdr = new Label
+            var lblChgHdr = K(new Label
             {
-                Text      = "СПИСОК ИЗМЕНЕНИЙ",
                 Font      = Theme.FontSection,
                 ForeColor = Theme.TextSecondary,
                 Location  = new Point(20, 82),
                 AutoSize  = true
-            };
+            }, "lbl_changelog");
 
             var chgBox = new SharpPanel { Location = new Point(20, 104), Size = new Size(578, 250), BackColor = Theme.BgInput };
             _txtChangelog = new TextBox
@@ -2294,19 +2532,18 @@ namespace BC160Updater
                 ForeColor   = Color.FromArgb(216, 216, 216),
                 BorderStyle = BorderStyle.None,
                 Font        = Theme.FontBody,
-                Text        = "Нажмите «Проверить сейчас» для получения информации о последнем релизе."
+                Text        = ""
             };
             ApplyDarkTheme(_txtChangelog);
             chgBox.Controls.Add(_txtChangelog);
 
-            var lblDirHdr = new Label
+            var lblDirHdr = K(new Label
             {
-                Text      = "ПАПКА УСТАНОВКИ ПАКЕТА",
                 Font      = Theme.FontSection,
                 ForeColor = Theme.TextSecondary,
                 Location  = new Point(20, 364),
                 AutoSize  = true
-            };
+            }, "lbl_instdir");
             var dirBox = new SharpPanel { Location = new Point(20, 384), Size = new Size(468, 30), BackColor = Theme.BgInput };
             _txtInstallDir = new TextBox
             {
@@ -2321,10 +2558,10 @@ namespace BC160Updater
             };
             dirBox.Controls.Add(_txtInstallDir);
 
-            _btnBrowseDir = new FlatButton { Text = "ВЫБРАТЬ", IsPrimary = false, Location = new Point(496, 384), Size = new Size(102, 30) };
+            _btnBrowseDir = K(new FlatButton { IsPrimary = false, Location = new Point(496, 384), Size = new Size(102, 30) }, "btn_browse");
             _btnBrowseDir.Click += (s, e) =>
             {
-                using (var fbd = new FolderBrowserDialog { Description = "Выберите папку для загрузки и установки пакета драйвера BC-160", SelectedPath = GetTargetInstallDir() })
+                using (var fbd = new FolderBrowserDialog { SelectedPath = GetTargetInstallDir() })
                 {
                     if (fbd.ShowDialog(this) == DialogResult.OK && !string.IsNullOrWhiteSpace(fbd.SelectedPath))
                     {
@@ -2335,31 +2572,28 @@ namespace BC160Updater
             };
 
             _pbDownload = new FlatProgressBar { Location = new Point(20, 428), Size = new Size(578, 6), Value = 0 };
-            _lblUpdProgress = new Label
+            _lblUpdProgress = K(new Label
             {
-                Text      = "Готов к проверке.",
                 Font      = Theme.FontMono,
                 ForeColor = Theme.TextSecondary,
                 Location  = new Point(20, 440),
                 Size      = new Size(578, 22)
-            };
+            }, "upd_ready");
 
-            _btnPrimaryAction = new FlatButton
+            _btnPrimaryAction = K(new FlatButton
             {
-                Text      = "ПРОВЕРИТЬ ОБНОВЛЕНИЯ",
                 IsPrimary = true,
                 Location  = new Point(20, 480),
                 Size      = new Size(275, 36)
-            };
+            }, "btn_check_upd");
             _btnPrimaryAction.Click += async (s, e) => await OnPrimaryUpdateClickAsync();
 
-            _btnCheckNow = new FlatButton
+            _btnCheckNow = K(new FlatButton
             {
-                Text      = "ПРОВЕРИТЬ СЕЙЧАС",
                 IsPrimary = false,
                 Location  = new Point(307, 480),
                 Size      = new Size(165, 36)
-            };
+            }, "btn_check_now");
             _btnCheckNow.Click += async (s, e) =>
             {
                 if (_isBusy && _dlCts != null) { _dlCts.Cancel(); return; }
@@ -2391,6 +2625,15 @@ namespace BC160Updater
             _pageUpdates.Controls.Add(cardPrefs);
             _pageUpdates.Controls.Add(_cardUpdate);
             Controls.Add(_pageUpdates);
+        }
+
+        private AdrenalinToggle AddToggleRowK(Control parent, string key, int y, bool init)
+        {
+            var lbl = K(new Label { Font = Theme.FontBody, ForeColor = Theme.TextPrimary, Location = new Point(14, y), Size = new Size(230, 22) }, key);
+            var tog = new AdrenalinToggle { Location = new Point(252, y + 1), Checked = init };
+            parent.Controls.Add(lbl);
+            parent.Controls.Add(tog);
+            return tog;
         }
 
         private AdrenalinToggle AddToggleRow(Control parent, string label, int y, bool init)
@@ -2425,31 +2668,31 @@ namespace BC160Updater
             {
                 Location = new Point(18, 12), Size = new Size(510, 26),
                 Font = Theme.FontTitle, ForeColor = Theme.TextPrimary,
-                Text = "Проверка совместимости платформы...",
+                Text = Loc.T("ready_scanning"),
                 UseMnemonic = false
             };
             _lblReadyStats = new Label
             {
                 Location = new Point(18, 41), Size = new Size(510, 18),
                 Font = Theme.FontMono, ForeColor = Theme.TextSecondary,
-                Text = "Оценка видеокарты вывода, WDDM, PCIe, ОЗУ, файла подкачки, BIOS и драйверов...",
+                Text = Loc.T("ready_sub"),
                 UseMnemonic = false
             };
 
-            _btnReadyFix = new FlatButton { Text = "ИСПРАВИТЬ НАСТРОЙКИ", IsPrimary = true, Location = new Point(538, 18), Size = new Size(166, 34), Enabled = false };
+            _btnReadyFix = K(new FlatButton { IsPrimary = true, Location = new Point(538, 18), Size = new Size(166, 34), Enabled = false }, "btn_fix");
             _btnReadyFix.Click += async (s, e) => await FixReadinessSettingsAsync();
 
-            _btnReadyRecheck = new FlatButton { Text = "ПРОВЕРИТЬ", IsPrimary = false, Location = new Point(712, 18), Size = new Size(116, 34) };
+            _btnReadyRecheck = K(new FlatButton { IsPrimary = false, Location = new Point(712, 18), Size = new Size(116, 34) }, "btn_recheck");
             _btnReadyRecheck.Click += async (s, e) => await RunReadinessCheckAsync();
 
-            _btnReadyCopy = new FlatButton { Text = "КОПИЯ", IsPrimary = false, Location = new Point(836, 18), Size = new Size(88, 34) };
+            _btnReadyCopy = K(new FlatButton { IsPrimary = false, Location = new Point(836, 18), Size = new Size(88, 34) }, "btn_copy");
             _btnReadyCopy.Click += (s, e) =>
             {
                 if (_readyReport == null) return;
                 try
                 {
-                    Clipboard.SetText(_readyReport.BuildTextReport(true));
-                    _lblReadyStats.Text = "[OK] Отчёт скопирован в буфер обмена.";
+                    Clipboard.SetText(_readyReport.BuildTextReport(IsRu));
+                    _lblReadyStats.Text = Loc.T("copied_ok");
                 }
                 catch { }
             };
@@ -2473,7 +2716,7 @@ namespace BC160Updater
                 var it = _lbReady.Items[e.Index] as CheckItem;
                 if (it == null) { e.ItemHeight = 48; return; }
                 int availW = Math.Max(260, _lbReady.ClientSize.Width - 96);
-                string det = it.Detail(true) ?? "";
+                string det = it.Detail(IsRu) ?? "";
                 Size sz = TextRenderer.MeasureText(e.Graphics, det, Theme.FontSmall, new Size(availW, 500), TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix);
                 e.ItemHeight = Math.Max(50, 32 + sz.Height + 8);
             };
@@ -2503,15 +2746,15 @@ namespace BC160Updater
                 int tx = e.Bounds.X + 70;
                 int rightW = 295;
                 int titleMaxW = Math.Max(140, e.Bounds.Width - 78 - rightW - 8);
-                string titleStr = "[" + it.Category + "] " + it.Title(true);
+                string titleStr = "[" + it.Category + "] " + it.Title(IsRu);
                 TextRenderer.DrawText(g, titleStr, Theme.FontBodyBold, new Rectangle(tx, e.Bounds.Y + 8, titleMaxW, 20), Theme.TextPrimary, TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
 
-                string curStr = it.Current(true) ?? "";
-                if (it.CanAutoFix) curStr = "[авто] " + curStr;
+                string curStr = it.Current(IsRu) ?? "";
+                if (it.CanAutoFix) curStr = RLoc.T("r_auto_tag") + curStr;
                 var valRect = new Rectangle(e.Bounds.Right - rightW - 14, e.Bounds.Y + 8, rightW, 20);
                 TextRenderer.DrawText(g, curStr, Theme.FontBodyBold, valRect, accent, TextFormatFlags.Right | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
 
-                string det = it.Detail(true) ?? "";
+                string det = it.Detail(IsRu) ?? "";
                 var detRect = new Rectangle(tx, e.Bounds.Y + 30, Math.Max(220, e.Bounds.Width - 88), e.Bounds.Height - 34);
                 TextRenderer.DrawText(g, det, Theme.FontSmall, detRect, Color.FromArgb(182, 182, 182), TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix);
 
@@ -2535,7 +2778,7 @@ namespace BC160Updater
             _readyLoading = true;
             if (_btnReadyRecheck != null) _btnReadyRecheck.Enabled = false;
             if (_btnReadyFix != null) _btnReadyFix.Enabled = false;
-            if (_lblReadyVerdict != null) { _lblReadyVerdict.ForeColor = Theme.TextPrimary; _lblReadyVerdict.Text = "Выполняется проверка платформы..."; }
+            if (_lblReadyVerdict != null) { _lblReadyVerdict.ForeColor = Theme.TextPrimary; _lblReadyVerdict.Text = Loc.T("ready_scanning"); }
             try
             {
                 _readyReport = await Task.Run(() => ReadinessChecker.RunLiveCheck());
@@ -2543,7 +2786,7 @@ namespace BC160Updater
             }
             catch (Exception ex)
             {
-                if (_lblReadyVerdict != null) { _lblReadyVerdict.ForeColor = Theme.WarnAmber; _lblReadyVerdict.Text = "Ошибка проверки"; }
+                if (_lblReadyVerdict != null) { _lblReadyVerdict.ForeColor = Theme.WarnAmber; _lblReadyVerdict.Text = RLoc.T("st_ready_err"); }
                 if (_lblReadyStats != null) _lblReadyStats.Text = ex.Message;
             }
             finally
@@ -2556,14 +2799,15 @@ namespace BC160Updater
         private void RenderReadinessReport()
         {
             if (_readyReport == null || _lbReady == null) return;
+            if (_readyReport.Snapshot != null) _readyReport = ReadinessChecker.Evaluate(_readyReport.Snapshot);
             Color vc = _readyReport.FailCount > 0 ? Theme.AmdRed : (_readyReport.WarnCount > 0 ? Theme.WarnAmber : Theme.OkGreen);
             _readyBanner.LeftAccent = vc;
             _readyBanner.Invalidate();
             _lblReadyVerdict.ForeColor = vc;
-            _lblReadyVerdict.Text = _readyReport.VerdictRu();
+            _lblReadyVerdict.Text = _readyReport.Verdict();
             _lblReadyStats.ForeColor = Theme.TextSecondary;
-            _lblReadyStats.Text = string.Format("OK: {0}  |  WARN: {1}  |  FAIL: {2}  |  Авто-исправление: {3}",
-                _readyReport.OkCount, _readyReport.WarnCount, _readyReport.FailCount, _readyReport.FixableCount);
+            _lblReadyStats.Text = string.Format("OK: {0}  |  WARN: {1}  |  FAIL: {2}  |  {3}: {4}",
+                _readyReport.OkCount, _readyReport.WarnCount, _readyReport.FailCount, RLoc.T("r_autofix"), _readyReport.FixableCount);
             string ps1 = Engine.FindInstallerScript(_local);
             _btnReadyFix.Enabled = !_isBusy && _readyReport.FixableCount > 0 && !string.IsNullOrEmpty(ps1);
 
@@ -2589,10 +2833,10 @@ namespace BC160Updater
                 MessageBox.Show("Не найден скрипт Install_BC160_WHQL_v3.0.ps1.\nУкажите папку пакета на вкладке «ОБНОВЛЕНИЯ» или переустановите пакет.", "Скрипт не найден", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
-            _lblReadyStats.Text = "Применяются настройки реестра, Fast Startup, ASPM и стабильности...";
+            _lblReadyStats.Text = RLoc.T("st_ready_fix");
             _btnReadyFix.Enabled = false;
             _btnReadyRecheck.Enabled = false;
-            await RunPsIntoBoxAsync("-NoProfile -ExecutionPolicy Bypass -File \"" + ps1 + "\" -Lang ru -GuiAction ApplyHotfix", Path.GetDirectoryName(ps1), _txtToolsLog);
+            await RunPsIntoBoxAsync("-NoProfile -ExecutionPolicy Bypass -File \"" + ps1 + "\" -Lang " + PsLang + " -GuiAction ApplyHotfix", Path.GetDirectoryName(ps1), _txtToolsLog);
             RefreshLocalState();
             await RunReadinessCheckAsync();
         }
@@ -2606,57 +2850,55 @@ namespace BC160Updater
 
             // Left card: Maintenance & Utilities (424 x 268)
             var c1 = new SharpPanel { Location = new Point(20, 18), Size = new Size(424, 268) };
-            c1.Controls.Add(new Label { Text = "ОБСЛУЖИВАНИЕ И УТИЛИТЫ", Font = Theme.FontSection, ForeColor = Theme.TextSecondary, Location = new Point(16, 12), AutoSize = true, UseMnemonic = false });
+            c1.Controls.Add(K(new Label { Font = Theme.FontSection, ForeColor = Theme.TextSecondary, Location = new Point(16, 12), AutoSize = true }, "card_maint"));
 
-            AddToolRow(c1, "Включить звук по Mini-DP / HDMI\r\n(UEFI Audio Unlocker, Secure Boot ON)", "АНЛОКЕР ЗВУКА", 44, true, () => LaunchAudioTool());
-            AddToolRow(c1, "Починить панель и ползунки разгона\r\n(Adrenalin 26.11.2 / Tuning / OpenCL)", "ПОЧИНИТЬ ADRENALIN", 100, false, async () => await RunToolActionAsync("RepairAdrenalin"));
-            AddToolRow(c1, "Открыть установщик драйвера\r\n(Ядро WHQL / SPPT / переустановка)", "УСТАНОВЩИК", 156, false, () => LaunchInstallerExe());
-            AddToolRow(c1, "Удалить все видеодрайверы AMD\r\n(Полная очистка без переустановки)", "УДАЛИТЬ ДРАЙВЕРЫ", 212, false, async () =>
+            AddToolRowK(c1, "tool_audio_desc",  "tool_audio_btn",  44,  true,  () => LaunchAudioTool());
+            AddToolRowK(c1, "tool_repair_desc", "tool_repair_btn", 100, false, async () => await RunToolActionAsync("RepairAdrenalin"));
+            AddToolRowK(c1, "tool_inst_desc",   "tool_inst_btn",   156, false, () => LaunchInstallerExe());
+            AddToolRowK(c1, "tool_wipe_desc",   "tool_wipe_btn",   212, false, async () =>
             {
-                if (MessageBox.Show(
-                    "Удалить все видеодрайверы AMD, Adrenalin и кэш шейдеров?\n(Intel, NVIDIA и чипсет AMD не затрагиваются.)",
-                    "Полная очистка AMD", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) == DialogResult.Yes)
+                if (MessageBox.Show(RLoc.T("msg_wipe_q"), Loc.T("tool_wipe_btn"), MessageBoxButtons.YesNo, MessageBoxIcon.Warning) == DialogResult.Yes)
                     await RunToolActionAsync("CleanAmdOnly");
             });
 
             // Right card: Dynamic Live Mode Switches (500 x 268)
             var c2 = new SharpPanel { Location = new Point(458, 18), Size = new Size(500, 268) };
-            c2.Controls.Add(new Label { Text = "ДИНАМИЧЕСКИЕ ПЕРЕКЛЮЧАТЕЛИ РЕЖИМОВ", Font = Theme.FontSection, ForeColor = Theme.TextSecondary, Location = new Point(16, 12), AutoSize = true, UseMnemonic = false });
+            c2.Controls.Add(K(new Label { Font = Theme.FontSection, ForeColor = Theme.TextSecondary, Location = new Point(16, 12), AutoSize = true }, "card_toggles"));
 
-            AddDynToggleRow(c2, "Режим слепой карты без монитора в BC-160", "(Hybrid Mode)", 64, out _dtHybrid, out _stHybrid,
+            AddDynToggleRowK(c2, "tog_hybrid", "(Hybrid Mode)", 64, out _dtHybrid, out _stHybrid,
                 async on => await RunToolActionAsync(on ? "ToggleHybridOn" : "ToggleHybridOff"));
-            AddDynToggleRow(c2, "Фикс полос и зависаний 2D-окон на AM5", "(Откл. Windows MPO)", 128, out _dtMpo, out _stMpo,
+            AddDynToggleRowK(c2, "tog_mpo", "(Windows MPO)", 128, out _dtMpo, out _stMpo,
                 async on => await RunToolActionAsync(on ? "ToggleMpoOff" : "ToggleMpoOn"));
-            AddDynToggleRow(c2, "Авто-снятие Кода 43 при старте ПК на AM5", "(AM5 BootWake)", 192, out _dtBootWake, out _stBootWake,
+            AddDynToggleRowK(c2, "tog_bootwake", "(AM5 BootWake)", 192, out _dtBootWake, out _stBootWake,
                 async on => await RunToolActionAsync(on ? "InstallBootWake" : "RemoveBootWake"));
 
-            // Middle strip: FSR 4 switcher
+            // Middle strip: Auto-FSR 4 controls
             var c3 = new SharpPanel { Location = new Point(20, 298), Size = new Size(938, 96) };
-            _lblFsrHeader = new Label { Text = "МАСШТАБИРОВАНИЕ FSR 4.1.2 / АНТИЧИТ", Font = Theme.FontSection, ForeColor = Theme.TextSecondary, Location = new Point(16, 12), AutoSize = true, UseMnemonic = false };
+            _lblFsrHeader = new Label { Text = Loc.T("fsr_hdr"), Font = Theme.FontSection, ForeColor = Theme.TextSecondary, Location = new Point(16, 12), AutoSize = true, UseMnemonic = false };
             c3.Controls.Add(_lblFsrHeader);
 
-            _btnToolFsrLite  = new FlatButton { Text = "FSR 4.1.2 LITE (4L)", Location = new Point(16, 42), Size = new Size(195, 36) };
-            _btnToolFsrLite.Click  += async (s, e) => await RunToolActionAsync("SetFsr4Lite");
-            _btnToolFsrFull  = new FlatButton { Text = "FSR 4.1.2 FULL (4F)", Location = new Point(223, 42), Size = new Size(195, 36) };
-            _btnToolFsrFull.Click  += async (s, e) => await RunToolActionAsync("SetFsr4Full");
-            _btnToolFsrStock = new FlatButton { Text = "STOCK AMD (АНТИЧИТ)", Location = new Point(430, 42), Size = new Size(215, 36) };
+            _btnToolFsrLite  = new FlatButton { Text = "FSR 4.1.2 LITE", Location = new Point(16, 42), Size = new Size(160, 36) };
+            _btnToolFsrLite.Click  += async (s, e) => await SwitchFsr4AutoModeAsync("lite", "SetFsr4Lite");
+            _btnToolFsrFull  = new FlatButton { Text = "FSR 4.1.2 FULL", Location = new Point(186, 42), Size = new Size(160, 36) };
+            _btnToolFsrFull.Click  += async (s, e) => await SwitchFsr4AutoModeAsync("full", "SetFsr4Full");
+            _btnToolFsrStock = K(new FlatButton { Location = new Point(356, 42), Size = new Size(145, 36) }, "btn_fsr_off");
             _btnToolFsrStock.Click += async (s, e) => await RunToolActionAsync("SetFsr4Stock");
-            var btnTrayFsr = new FlatButton { Text = "ОТКРЫТЬ ТРЕЙ FSR 4", Location = new Point(657, 42), Size = new Size(265, 36) };
-            btnTrayFsr.Click += (s, e) => LaunchFsrTrayExe();
-            c3.Controls.AddRange(new Control[] { _btnToolFsrLite, _btnToolFsrFull, _btnToolFsrStock, btnTrayFsr });
+            _btnToolScanGames = K(new FlatButton { Location = new Point(511, 42), Size = new Size(205, 36) }, "btn_scan_games");
+            _btnToolScanGames.Click += async (s, e) => await RunFsr4AutoCmdAsync("--scan", "ScanFsr4Games");
+            _btnToolAddGame = K(new FlatButton { Location = new Point(726, 42), Size = new Size(196, 36) }, "btn_add_game");
+            _btnToolAddGame.Click += async (s, e) => await AddManualFsr4GameAsync();
+            c3.Controls.AddRange(new Control[] { _btnToolFsrLite, _btnToolFsrFull, _btnToolFsrStock, _btnToolScanGames, _btnToolAddGame });
 
             // Bottom live log for Tools
-            _lblToolsStatus = new Label
+            _lblToolsStatus = K(new Label
             {
-                Text      = "Переключатели показывают текущее состояние системы. После смены UMD, Hybrid или MPO перезагрузите ПК.",
                 Font      = Theme.FontMono,
                 ForeColor = Theme.TextSecondary,
                 Location  = new Point(20, 404),
-                Size      = new Size(938, 20),
-                UseMnemonic = false
-            };
+                Size      = new Size(938, 20)
+            }, "tools_log_ready");
             var logBox = new SharpPanel { Location = new Point(20, 428), Size = new Size(938, 132), BackColor = Theme.BgInput };
-            _txtToolsLog = new TextBox
+            _txtToolsLog = K(new TextBox
             {
                 Location    = new Point(10, 8),
                 Size        = new Size(918, 116),
@@ -2666,9 +2908,8 @@ namespace BC160Updater
                 BackColor   = Theme.BgInput,
                 ForeColor   = Color.FromArgb(205, 205, 205),
                 BorderStyle = BorderStyle.None,
-                Font        = Theme.FontMono,
-                Text        = "Журнал инструментов готов. Выберите действие или переключите нужный режим выше."
-            };
+                Font        = Theme.FontMono
+            }, "tools_log_ready");
             ApplyDarkTheme(_txtToolsLog);
             logBox.Controls.Add(_txtToolsLog);
 
@@ -2676,19 +2917,19 @@ namespace BC160Updater
             Controls.Add(_pageTools);
         }
 
-        private void AddToolRow(Control parent, string desc, string btnText, int y, bool primary, Action onClick)
+        private void AddToolRowK(Control parent, string descKey, string btnKey, int y, bool primary, Action onClick)
         {
-            parent.Controls.Add(new Label { Text = desc, Font = Theme.FontSmall, ForeColor = Theme.TextPrimary, Location = new Point(16, y + 4), Size = new Size(232, 36), UseMnemonic = false });
-            var b = new FlatButton { Text = btnText, IsPrimary = primary, Location = new Point(252, y + 4), Size = new Size(156, 34) };
+            parent.Controls.Add(K(new Label { Font = Theme.FontSmall, ForeColor = Theme.TextPrimary, Location = new Point(16, y + 4), Size = new Size(232, 36) }, descKey));
+            var b = K(new FlatButton { IsPrimary = primary, Location = new Point(252, y + 4), Size = new Size(156, 34) }, btnKey);
             b.Click += (s, e) => onClick();
             parent.Controls.Add(b);
             if (y < 200)
                 parent.Controls.Add(new Panel { Location = new Point(16, y + 46), Size = new Size(392, 1), BackColor = Theme.Divider });
         }
 
-        private void AddDynToggleRow(Control parent, string funcLabel, string techLabel, int y, out AdrenalinToggle tog, out Label stLbl, Action<bool> onToggle)
+        private void AddDynToggleRowK(Control parent, string key, string techLabel, int y, out AdrenalinToggle tog, out Label stLbl, Action<bool> onToggle)
         {
-            parent.Controls.Add(new Label { Text = funcLabel, Font = Theme.FontBody, ForeColor = Theme.TextPrimary, Location = new Point(16, y), Size = new Size(346, 18), UseMnemonic = false });
+            parent.Controls.Add(K(new Label { Font = Theme.FontBody, ForeColor = Theme.TextPrimary, Location = new Point(16, y), Size = new Size(346, 18) }, key));
             parent.Controls.Add(new Label { Text = techLabel, Font = Theme.FontSmall, ForeColor = Theme.TextMuted, Location = new Point(16, y + 18), Size = new Size(280, 16), UseMnemonic = false });
             stLbl = new Label { Text = "OFF", Font = Theme.FontSmall, ForeColor = Theme.TextSecondary, Location = new Point(366, y + 10), Size = new Size(72, 16), TextAlign = ContentAlignment.MiddleRight, UseMnemonic = false };
             tog = new AdrenalinToggle { Location = new Point(444, y + 9) };
@@ -2703,14 +2944,14 @@ namespace BC160Updater
         private void SyncToolStates()
         {
             if (_local == null || _dtHybrid == null) return;
-            SetDynVisual(_dtHybrid,   _stHybrid,   _local.HybridModeActive, "ВКЛ", "ВЫКЛ");
-            SetDynVisual(_dtMpo,      _stMpo,      _local.MpoDisabled,      "ВЫКЛ MPO", "СТОК");
-            SetDynVisual(_dtBootWake, _stBootWake, _local.BootWakeActive,   "ВКЛ", "ВЫКЛ");
+            SetDynVisual(_dtHybrid,   _stHybrid,   _local.HybridModeActive, Loc.T("on"), Loc.T("off"));
+            SetDynVisual(_dtMpo,      _stMpo,      _local.MpoDisabled,      Loc.T("val_mpo_off"), Loc.T("val_stock"));
+            SetDynVisual(_dtBootWake, _stBootWake, _local.BootWakeActive,   Loc.T("on"), Loc.T("off"));
 
             if (_lblToolsStatus != null && !string.IsNullOrEmpty(_local.LegacyNvidia))
             {
                 _lblToolsStatus.ForeColor = Theme.WarnAmber;
-                _lblToolsStatus.Text = "[!] Старая NVIDIA (" + _local.LegacyNvidia + "): драйвер < 470.00 (Tesla/Fermi) ограничивает выбор BC-160 в Настройках Windows!";
+                _lblToolsStatus.Text = "[!] Legacy NVIDIA (" + _local.LegacyNvidia + ") < 470.00";
             }
 
             if (_togDesktopMenu != null)
@@ -2722,7 +2963,7 @@ namespace BC160Updater
                 _btnToolFsrLite.IsPrimary  = (m == "lite");  _btnToolFsrLite.Invalidate();
                 _btnToolFsrFull.IsPrimary  = (m == "full");  _btnToolFsrFull.Invalidate();
                 _btnToolFsrStock.IsPrimary = (m == "stock"); _btnToolFsrStock.Invalidate();
-                _lblFsrHeader.Text = "МАСШТАБИРОВАНИЕ FSR 4.1.2 / АНТИЧИТ  —  АКТИВНО: " + (_local.Fsr4Mode ?? "OFF");
+                _lblFsrHeader.Text = Loc.T("fsr_hdr") + (_local.Fsr4Mode ?? Loc.T("off"));
             }
         }
 
@@ -2738,7 +2979,7 @@ namespace BC160Updater
         {
             foreach (var t in new[] { _dtHybrid, _dtMpo, _dtBootWake })
                 if (t != null) t.Enabled = en;
-            foreach (var b in new[] { _btnToolFsrLite, _btnToolFsrFull, _btnToolFsrStock, _btnVerifyEac, _btnVerifyDiag })
+            foreach (var b in new[] { _btnToolFsrLite, _btnToolFsrFull, _btnToolFsrStock, _btnToolScanGames, _btnToolAddGame, _btnVerifyEac, _btnVerifyDiag })
                 if (b != null) b.Enabled = en;
         }
 
@@ -2754,13 +2995,11 @@ namespace BC160Updater
             }
             _txtToolsLog.Clear();
             _lblToolsStatus.ForeColor = Theme.WarnAmber;
-            _lblToolsStatus.Text = "Выполняется: " + actionName + "...";
-            int code = await RunPsIntoBoxAsync("-NoProfile -ExecutionPolicy Bypass -File \"" + ps1 + "\" -Lang ru -GuiAction " + actionName, Path.GetDirectoryName(ps1), _txtToolsLog);
+            _lblToolsStatus.Text = RLoc.F("st_running", actionName);
+            int code = await RunPsIntoBoxAsync("-NoProfile -ExecutionPolicy Bypass -File \"" + ps1 + "\" -Lang " + PsLang + " -GuiAction " + actionName, Path.GetDirectoryName(ps1), _txtToolsLog);
             RefreshLocalState();
             _lblToolsStatus.ForeColor = (code == 0) ? Theme.OkGreen : Theme.WarnAmber;
-            _lblToolsStatus.Text = (code == 0)
-                ? ("[OK] Выполнено (" + actionName + "). При смене UMD / Hybrid / MPO перезагрузите ПК.")
-                : ("[ВНИМАНИЕ] Завершено с кодом " + code + ".");
+            _lblToolsStatus.Text = (code == 0) ? RLoc.F("st_applied", actionName) : RLoc.F("st_exit_code", code);
         }
 
         private async Task RunVerifyIntoBoxAsync(string actionName)
@@ -2784,8 +3023,8 @@ namespace BC160Updater
                 return;
             }
             _txtVerifyLog.Clear();
-            _txtVerifyLog.AppendText(actionName == "VerifyEac" ? "Запуск проверки подписей WHQL и совместимости с античитами...\r\n\r\n" : "Сбор полной диагностики системы (.txt)...\r\n\r\n");
-            await RunPsIntoBoxAsync("-NoProfile -ExecutionPolicy Bypass -File \"" + ps1 + "\" -Lang ru -GuiAction " + actionName, Path.GetDirectoryName(ps1), _txtVerifyLog);
+            _txtVerifyLog.AppendText(RLoc.T("st_audit_run") + "\r\n\r\n");
+            await RunPsIntoBoxAsync("-NoProfile -ExecutionPolicy Bypass -File \"" + ps1 + "\" -Lang " + PsLang + " -GuiAction " + actionName, Path.GetDirectoryName(ps1), _txtVerifyLog);
         }
 
         private async Task<int> RunPsIntoBoxAsync(string psArgs, string workDir, TextBox targetBox)
@@ -2869,19 +3108,103 @@ namespace BC160Updater
             }
         }
 
-        private void LaunchFsrTrayExe()
+        private string FindFsr4AutoExe()
         {
-            string trayExe = Path.Combine(Engine.CustomRoot, "BC160_FSR4_Tray.exe");
-            if (!File.Exists(trayExe) && _local != null && !string.IsNullOrEmpty(_local.InstallDir))
-                trayExe = Path.Combine(_local.InstallDir, "BC160_FSR4_Tray.exe");
-            if (File.Exists(trayExe))
+            string c1 = Path.Combine(Engine.CustomRoot, "BC160_FSR4_Auto.exe");
+            if (File.Exists(c1)) return c1;
+            string c2 = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, @"Data\FSR4_Lite\BC160_FSR4_Auto.exe");
+            if (File.Exists(c2)) return c2;
+            if (_local != null && !string.IsNullOrEmpty(_local.InstallDir))
             {
-                try { Process.Start(new ProcessStartInfo(trayExe) { WorkingDirectory = Path.GetDirectoryName(trayExe), UseShellExecute = true, Verb = "runas" }); }
-                catch { }
+                string c3 = Path.Combine(_local.InstallDir, @"Data\FSR4_Lite\BC160_FSR4_Auto.exe");
+                if (File.Exists(c3)) return c3;
             }
-            else
+            return null;
+        }
+
+        private async Task SwitchFsr4AutoModeAsync(string modeArg, string fallbackPsAction)
+        {
+            if (_isBusy) return;
+            string autoExe = FindFsr4AutoExe();
+            if (_local != null && _local.Fsr4AutoMode && !string.IsNullOrEmpty(autoExe) && _local.Fsr4ShortMode != "stock")
             {
-                MessageBox.Show("BC160_FSR4_Tray.exe не найден (FSR 4 не установлен).", "Трей FSR 4", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                await RunFsr4AutoCmdAsync("--set-mode " + modeArg, fallbackPsAction);
+                return;
+            }
+            await RunToolActionAsync(fallbackPsAction);
+        }
+
+        private async Task RunFsr4AutoCmdAsync(string autoArgs, string fallbackPsAction)
+        {
+            if (_isBusy) return;
+            string autoExe = FindFsr4AutoExe();
+            if (string.IsNullOrEmpty(autoExe))
+            {
+                if (!string.IsNullOrEmpty(fallbackPsAction)) { await RunToolActionAsync(fallbackPsAction); return; }
+                MessageBox.Show("BC160_FSR4_Auto.exe не найден. Переустановите пакет драйвера.", "FSR 4 Авто-прокси", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+            _isBusy = true;
+            SetToolsUiEnabled(false);
+            _txtToolsLog.Clear();
+            _lblToolsStatus.ForeColor = Theme.WarnAmber;
+            _lblToolsStatus.Text = "Выполняется: BC160_FSR4_Auto " + autoArgs + "...";
+            int code = -1;
+            try
+            {
+                code = await Task.Run(() =>
+                {
+                    var psi = new ProcessStartInfo(autoExe, autoArgs)
+                    {
+                        WorkingDirectory       = Path.GetDirectoryName(autoExe),
+                        UseShellExecute        = false,
+                        CreateNoWindow         = true,
+                        RedirectStandardOutput = true,
+                        RedirectStandardError  = true,
+                        StandardOutputEncoding = Encoding.UTF8,
+                        StandardErrorEncoding  = Encoding.UTF8
+                    };
+                    using (var p = Process.Start(psi))
+                    {
+                        Action<string> onLine = line =>
+                        {
+                            if (line == null) return;
+                            BeginInvoke(new Action(() =>
+                            {
+                                _txtToolsLog.AppendText(line + "\r\n");
+                                _txtToolsLog.SelectionStart = _txtToolsLog.TextLength;
+                                _txtToolsLog.ScrollToCaret();
+                            }));
+                        };
+                        p.OutputDataReceived += (s, e) => onLine(e.Data);
+                        p.ErrorDataReceived  += (s, e) => { if (!string.IsNullOrEmpty(e.Data)) onLine("[ERR] " + e.Data); };
+                        p.BeginOutputReadLine();
+                        p.BeginErrorReadLine();
+                        p.WaitForExit(45000);
+                        return p.ExitCode;
+                    }
+                });
+            }
+            catch (Exception ex) { _txtToolsLog.AppendText("[ERROR] " + ex.Message + "\r\n"); }
+            finally
+            {
+                _isBusy = false;
+                SetToolsUiEnabled(true);
+            }
+            RefreshLocalState();
+            _lblToolsStatus.ForeColor = (code == 0) ? Theme.OkGreen : Theme.WarnAmber;
+            _lblToolsStatus.Text = (code == 0) ? "[OK]" : ("[WARN] Exit " + code);
+        }
+
+        private async Task AddManualFsr4GameAsync()
+        {
+            if (_isBusy) return;
+            using (var fbd = new FolderBrowserDialog { Description = "Выберите папку с .exe одиночной игры (для ручного включения FSR 4 / фикса UE5)" })
+            {
+                if (fbd.ShowDialog(this) == DialogResult.OK && !string.IsNullOrWhiteSpace(fbd.SelectedPath))
+                {
+                    await RunFsr4AutoCmdAsync("--enable-game \"" + fbd.SelectedPath + "\"", null);
+                }
             }
         }
 
@@ -2894,16 +3217,16 @@ namespace BC160Updater
 
             // Top action bar (938 x 54)
             var bar = new SharpPanel { Location = new Point(20, 18), Size = new Size(938, 54) };
-            _btnCreateBackup = new FlatButton { Text = "СОЗДАТЬ БЭКАП", IsPrimary = true, Location = new Point(12, 10), Size = new Size(165, 34) };
-            _btnCreateBackup.Click += async (s, e) => await RunCreateBackupAsync("Ручная точка восстановления");
+            _btnCreateBackup = K(new FlatButton { IsPrimary = true, Location = new Point(12, 10), Size = new Size(165, 34) }, "btn_create_bak");
+            _btnCreateBackup.Click += async (s, e) => await RunCreateBackupAsync("Manual backup");
 
-            _btnRestoreBackup = new FlatButton { Text = "ОТКАТИТЬ ВЫБРАННЫЙ", IsPrimary = false, Location = new Point(189, 10), Size = new Size(185, 34) };
+            _btnRestoreBackup = K(new FlatButton { IsPrimary = false, Location = new Point(189, 10), Size = new Size(185, 34) }, "btn_restore_bak");
             _btnRestoreBackup.Click += async (s, e) => await RunRestoreSelectedAsync();
 
-            _btnDeleteBackup = new FlatButton { Text = "УДАЛИТЬ", IsPrimary = false, Location = new Point(386, 10), Size = new Size(105, 34) };
+            _btnDeleteBackup = K(new FlatButton { IsPrimary = false, Location = new Point(386, 10), Size = new Size(105, 34) }, "btn_del_bak");
             _btnDeleteBackup.Click += (s, e) => DeleteSelectedBackup();
 
-            _btnOpenBackupDir = new FlatButton { Text = "ОТКРЫТЬ ПАПКУ", IsPrimary = false, Location = new Point(784, 10), Size = new Size(142, 34) };
+            _btnOpenBackupDir = K(new FlatButton { IsPrimary = false, Location = new Point(784, 10), Size = new Size(142, 34) }, "btn_open_dir");
             _btnOpenBackupDir.Click += (s, e) =>
             {
                 string root = Engine.GetBackupsRoot();
@@ -2913,9 +3236,9 @@ namespace BC160Updater
 
             bar.Controls.AddRange(new Control[] { _btnCreateBackup, _btnRestoreBackup, _btnDeleteBackup, _btnOpenBackupDir });
 
-            // Backup Storage Settings Bar (Folder picker + Max backup count)
+            // Backup Storage Settings Bar
             var cfgBar = new SharpPanel { Location = new Point(20, 82), Size = new Size(938, 52) };
-            cfgBar.Controls.Add(new Label { Text = "ПАПКА БЭКАПОВ:", Font = Theme.FontSection, ForeColor = Theme.TextSecondary, Location = new Point(14, 18), AutoSize = true, UseMnemonic = false });
+            cfgBar.Controls.Add(K(new Label { Font = Theme.FontSection, ForeColor = Theme.TextSecondary, Location = new Point(14, 18), AutoSize = true }, "lbl_bakdir"));
 
             var bdirBox = new SharpPanel { Location = new Point(136, 11), Size = new Size(410, 30), BackColor = Theme.BgInput };
             _txtBackupDir = new TextBox
@@ -2931,22 +3254,22 @@ namespace BC160Updater
             };
             bdirBox.Controls.Add(_txtBackupDir);
 
-            _btnBrowseBackupDir = new FlatButton { Text = "ВЫБРАТЬ", IsPrimary = false, Location = new Point(554, 11), Size = new Size(92, 30) };
+            _btnBrowseBackupDir = K(new FlatButton { IsPrimary = false, Location = new Point(554, 11), Size = new Size(92, 30) }, "btn_browse");
             _btnBrowseBackupDir.Click += (s, e) =>
             {
-                using (var fbd = new FolderBrowserDialog { Description = "Выберите папку для сохранения резервных копий драйвера BC-160", SelectedPath = Engine.GetBackupsRoot() })
+                using (var fbd = new FolderBrowserDialog { SelectedPath = Engine.GetBackupsRoot() })
                 {
                     if (fbd.ShowDialog(this) == DialogResult.OK && !string.IsNullOrWhiteSpace(fbd.SelectedPath))
                     {
                         Engine.SetBackupsRoot(fbd.SelectedPath);
                         _txtBackupDir.Text = fbd.SelectedPath;
-                        AppendBackupLog("Папка резервных копий изменена: " + fbd.SelectedPath);
+                        AppendBackupLog(fbd.SelectedPath);
                         RefreshBackupList();
                     }
                 }
             };
 
-            cfgBar.Controls.Add(new Label { Text = "МАКС. КОПИЙ:", Font = Theme.FontSection, ForeColor = Theme.TextSecondary, Location = new Point(666, 18), AutoSize = true, UseMnemonic = false });
+            cfgBar.Controls.Add(K(new Label { Font = Theme.FontSection, ForeColor = Theme.TextSecondary, Location = new Point(666, 18), AutoSize = true }, "lbl_maxbak"));
 
             _btnMaxBakMinus = new FlatButton { Text = "-", IsPrimary = false, Location = new Point(772, 11), Size = new Size(32, 30) };
             var valBox = new SharpPanel { Location = new Point(808, 11), Size = new Size(80, 30), BackColor = Theme.BgInput };
@@ -2965,7 +3288,7 @@ namespace BC160Updater
             Action updateMaxLabel = () =>
             {
                 int v = Engine.GetMaxBackups();
-                _lblMaxBackupsVal.Text = (v <= 0) ? "Без лим." : v.ToString();
+                _lblMaxBackupsVal.Text = (v <= 0) ? RLoc.T("no_limit") : v.ToString();
                 _lblMaxBackupsVal.ForeColor = (v <= 0) ? Theme.WarnAmber : Theme.TextPrimary;
             };
             updateMaxLabel();
@@ -3034,7 +3357,7 @@ namespace BC160Updater
             };
             listHost.Controls.Add(_lvBackups);
 
-            var lblLog = new Label { Text = "ЖУРНАЛ ОПЕРАЦИЙ БЭКАПА И ОТКАТА", Font = Theme.FontSection, ForeColor = Theme.TextSecondary, Location = new Point(20, 412), AutoSize = true };
+            var lblLog = K(new Label { Font = Theme.FontSection, ForeColor = Theme.TextSecondary, Location = new Point(20, 412), AutoSize = true }, "lbl_backup_log");
             var logBox = new SharpPanel { Location = new Point(20, 434), Size = new Size(938, 126), BackColor = Theme.BgInput };
             _txtBackupLog = new TextBox
             {
@@ -3047,7 +3370,7 @@ namespace BC160Updater
                 ForeColor   = Color.FromArgb(200, 200, 200),
                 BorderStyle = BorderStyle.None,
                 Font        = Theme.FontMono,
-                Text        = "Папка хранения: " + Engine.GetBackupsRoot() + "  |  При превышении лимита самые старые копии удаляются автоматически.\r\nСохраняются: реестр BC-160 (SPPT, UMD, DCEVM, Hybrid), amdgcf.dat, UMD 26.11.2, FSR 4, CNext OD8 Bridge, System32 ADL и путь WHQL INF."
+                Text        = Engine.GetBackupsRoot()
             };
             ApplyDarkTheme(_txtBackupLog);
             logBox.Controls.Add(_txtBackupLog);
@@ -3057,23 +3380,23 @@ namespace BC160Updater
         }
 
         // =====================================================================
-        // TAB 3: ПРОВЕРКА ПОДПИСЕЙ, АНТИЧИТОВ И ЛОГОВ
+        // TAB 4: АУДИТ
         // =====================================================================
         private void BuildVerifyPage()
         {
             _pageVerify = new Panel { Location = new Point(1, 49), Size = new Size(Width - 2, Height - 50), BackColor = Theme.BgWindow, Visible = false };
 
             var bar = new SharpPanel { Location = new Point(20, 18), Size = new Size(938, 56) };
-            _btnVerifyEac = new FlatButton { Text = "ПРОВЕРИТЬ ПОДПИСИ И EAC", IsPrimary = true, Location = new Point(12, 11), Size = new Size(225, 34) };
+            _btnVerifyEac = K(new FlatButton { IsPrimary = true, Location = new Point(12, 11), Size = new Size(225, 34) }, "btn_verify_eac");
             _btnVerifyEac.Click += async (s, e) => await RunVerifyIntoBoxAsync("VerifyEac");
 
-            _btnVerifyDiag = new FlatButton { Text = "СОБРАТЬ ДИАГНОСТИКУ (.TXT)", IsPrimary = false, Location = new Point(249, 11), Size = new Size(230, 34) };
+            _btnVerifyDiag = K(new FlatButton { IsPrimary = false, Location = new Point(249, 11), Size = new Size(230, 34) }, "btn_diag");
             _btnVerifyDiag.Click += async (s, e) => await RunVerifyIntoBoxAsync("CollectDiag");
 
-            var btnToSend = new FlatButton { Text = "ОТПРАВИТЬ ЛОГ", IsPrimary = false, Location = new Point(491, 11), Size = new Size(155, 34) };
+            var btnToSend = K(new FlatButton { IsPrimary = false, Location = new Point(491, 11), Size = new Size(155, 34) }, "btn_send_log");
             btnToSend.Click += (s, e) => SwitchTab(6);
 
-            var btnOpenLogs = new FlatButton { Text = "ОТКРЫТЬ ПАПКУ ЛОГОВ", IsPrimary = false, Location = new Point(740, 11), Size = new Size(186, 34) };
+            var btnOpenLogs = K(new FlatButton { IsPrimary = false, Location = new Point(740, 11), Size = new Size(186, 34) }, "btn_open_logs");
             btnOpenLogs.Click += (s, e) =>
             {
                 string ld = Path.Combine(Engine.CustomRoot, "Logs");
@@ -3083,7 +3406,7 @@ namespace BC160Updater
             bar.Controls.AddRange(new Control[] { _btnVerifyEac, _btnVerifyDiag, btnToSend, btnOpenLogs });
 
             var box = new SharpPanel { Location = new Point(20, 86), Size = new Size(938, 474), BackColor = Theme.BgInput };
-            _txtVerifyLog = new TextBox
+            _txtVerifyLog = K(new TextBox
             {
                 Location    = new Point(12, 10),
                 Size        = new Size(914, 454),
@@ -3093,9 +3416,8 @@ namespace BC160Updater
                 BackColor   = Theme.BgInput,
                 ForeColor   = Theme.TextPrimary,
                 BorderStyle = BorderStyle.None,
-                Font        = Theme.FontMono,
-                Text        = "Нажмите «ПРОВЕРИТЬ ПОДПИСИ И EAC» для аудита WHQL-подписей драйвера, Secure Boot, TestSigning и совместимости с античитами (EAC / BattlEye / Vanguard / Faceit),\r\nили «СОБРАТЬ ДИАГНОСТИКУ (.TXT)» для сохранения полного отчёта по системе."
-            };
+                Font        = Theme.FontMono
+            }, "verify_hint");
             ApplyDarkTheme(_txtVerifyLog);
             box.Controls.Add(_txtVerifyLog);
 
@@ -3104,14 +3426,14 @@ namespace BC160Updater
         }
 
         // =====================================================================
-        // TAB 4: СИСТЕМА
+        // TAB 5: СИСТЕМА
         // =====================================================================
         private void BuildSystemPage()
         {
             _pageSystem = new Panel { Location = new Point(1, 49), Size = new Size(Width - 2, Height - 50), BackColor = Theme.BgWindow, Visible = false };
 
             var card = new SharpPanel { Location = new Point(20, 18), Size = new Size(938, 486) };
-            var lbl = new Label { Text = "ТЕКУЩЕЕ СОСТОЯНИЕ ДРАЙВЕРА BC-160", Font = Theme.FontSection, ForeColor = Theme.TextSecondary, Location = new Point(16, 14), AutoSize = true };
+            var lbl = K(new Label { Font = Theme.FontSection, ForeColor = Theme.TextSecondary, Location = new Point(16, 14), AutoSize = true }, "lbl_sys_hdr");
             var sysBox = new SharpPanel { Location = new Point(16, 40), Size = new Size(906, 430), BackColor = Theme.BgInput };
             _txtSysInfo = new TextBox
             {
@@ -3130,10 +3452,10 @@ namespace BC160Updater
             card.Controls.Add(lbl);
             card.Controls.Add(sysBox);
 
-            _btnRefreshSys = new FlatButton { Text = "ОБНОВИТЬ ДАННЫЕ", IsPrimary = true, Location = new Point(20, 518), Size = new Size(180, 36) };
+            _btnRefreshSys = K(new FlatButton { IsPrimary = true, Location = new Point(20, 518), Size = new Size(180, 36) }, "btn_refresh");
             _btnRefreshSys.Click += (s, e) => RefreshLocalState();
 
-            _btnOpenCustomDir = new FlatButton { Text = "ОТКРЫТЬ C:\\AMD_UMD_CUSTOM", IsPrimary = false, Location = new Point(212, 518), Size = new Size(235, 36) };
+            _btnOpenCustomDir = new FlatButton { Text = @"C:\AMD_UMD_CUSTOM", IsPrimary = false, Location = new Point(212, 518), Size = new Size(210, 36) };
             _btnOpenCustomDir.Click += (s, e) =>
             {
                 Directory.CreateDirectory(Engine.CustomRoot);
@@ -3145,16 +3467,16 @@ namespace BC160Updater
         }
 
         // =====================================================================
-        // TAB 5: ОТПРАВИТЬ ЛОГ
+        // TAB 6: ОТПРАВИТЬ ЛОГ
         // =====================================================================
         private void BuildSendLogPage()
         {
             _pageSendLog = new Panel { Location = new Point(1, 49), Size = new Size(Width - 2, Height - 50), BackColor = Theme.BgWindow, Visible = false };
 
-            // Left column: Category, Contact, Privacy toggles
+            // Left column
             var cardLeft = new SharpPanel { Location = new Point(20, 18), Size = new Size(305, 542) };
 
-            var lblCat = new Label { Text = "КАТЕГОРИЯ ПРОБЛЕМЫ", Font = Theme.FontSection, ForeColor = Theme.TextSecondary, Location = new Point(14, 14), AutoSize = true };
+            var lblCat = K(new Label { Font = Theme.FontSection, ForeColor = Theme.TextSecondary, Location = new Point(14, 14), AutoSize = true }, "lbl_cat");
             _cmbCategory = new ComboBox
             {
                 Location      = new Point(14, 38),
@@ -3166,18 +3488,18 @@ namespace BC160Updater
                 Font          = Theme.FontBody
             };
             _cmbCategory.Items.AddRange(new object[] {
-                "Вылеты / TDR / моргание экрана",
-                "Белый или чёрный экран (Mini-DP)",
-                "Ошибка Код 43 / Код 31 (AM5 / AM4)",
-                "Не работает разгон / SPPT / кулер",
-                "Проблемы с FSR 4 / античитом",
-                "Звук по Mini-DP / HDMI (1002:AB38)",
-                "Зависание / вылет в игре",
-                "Другое"
+                "TDR / Crash",
+                "White / Black Screen (Mini-DP)",
+                "Code 43 / Code 31 (AM5 / AM4)",
+                "SPPT / Tuning / Fan",
+                "FSR 4 / Anti-Cheat",
+                "Mini-DP Audio (1002:AB38)",
+                "Game Crash / Hang",
+                "Other"
             });
             _cmbCategory.SelectedIndex = 0;
 
-            var lblTg = new Label { Text = "ВАШ TELEGRAM (НЕОБЯЗАТЕЛЬНО)", Font = Theme.FontSection, ForeColor = Theme.TextSecondary, Location = new Point(14, 82), AutoSize = true };
+            var lblTg = K(new Label { Font = Theme.FontSection, ForeColor = Theme.TextSecondary, Location = new Point(14, 82), AutoSize = true }, "lbl_tg");
             var tgBox = new SharpPanel { Location = new Point(14, 104), Size = new Size(277, 30), BackColor = Theme.BgInput };
             _txtContact = new TextBox
             {
@@ -3190,30 +3512,29 @@ namespace BC160Updater
                 Text        = ""
             };
             tgBox.Controls.Add(_txtContact);
-            var lblTgHint = new Label { Text = "Например: @username — чтобы мы могли ответить", Font = Theme.FontSmall, ForeColor = Theme.TextMuted, Location = new Point(14, 138), Size = new Size(277, 18) };
+            var lblTgHint = K(new Label { Font = Theme.FontSmall, ForeColor = Theme.TextMuted, Location = new Point(14, 138), Size = new Size(277, 18) }, "tg_hint");
 
             var sep1 = new Panel { Location = new Point(14, 168), Size = new Size(277, 1), BackColor = Theme.Divider };
-            var lblInc = new Label { Text = "СОСТАВ ДИАГНОСТИКИ", Font = Theme.FontSection, ForeColor = Theme.TextSecondary, Location = new Point(14, 182), AutoSize = true };
+            var lblInc = K(new Label { Font = Theme.FontSection, ForeColor = Theme.TextSecondary, Location = new Point(14, 182), AutoSize = true }, "lbl_inc_diag");
 
-            _togIncInstallLog = AddToggleRow(cardLeft, "Приложить лог установки", 214, true);
-            _togIncEvents     = AddToggleRow(cardLeft, "Ошибки Windows (4101 / 1000)", 254, true);
+            _togIncInstallLog = AddToggleRowK(cardLeft, "opt_inc_inst", 214, true);
+            _togIncEvents     = AddToggleRowK(cardLeft, "opt_inc_evt",  254, true);
 
             var sep2 = new Panel { Location = new Point(14, 296), Size = new Size(277, 1), BackColor = Theme.Divider };
-            var lblPriv = new Label
+            var lblPriv = K(new Label
             {
-                Text      = "КОНФИДЕНЦИАЛЬНОСТЬ:\r\n\r\nОтправляется только текстовый отчёт (.txt): версия драйвера, железо, ветка реестра BC-160 и ошибки дисплея.\r\n\r\nИмя пользователя Windows автоматически заменяется на <USER>. Личные файлы не собираются.",
                 Font      = Theme.FontSmall,
                 ForeColor = Theme.TextSecondary,
                 Location  = new Point(14, 312),
                 Size      = new Size(277, 190)
-            };
+            }, "lbl_priv");
 
             cardLeft.Controls.AddRange(new Control[] { lblCat, _cmbCategory, lblTg, tgBox, lblTgHint, sep1, lblInc, sep2, lblPriv });
 
-            // Right column: Problem description + Preview + Buttons (340 + 618 = 958)
+            // Right column
             var cardRight = new SharpPanel { Location = new Point(340, 18), Size = new Size(618, 542) };
 
-            var lblDesc = new Label { Text = "ОПИСАНИЕ ПРОБЛЕМЫ (ПЛАТА / ИГРА / ЧТО СЛУЧИЛОСЬ)", Font = Theme.FontSection, ForeColor = Theme.TextSecondary, Location = new Point(20, 14), AutoSize = true };
+            var lblDesc = K(new Label { Font = Theme.FontSection, ForeColor = Theme.TextSecondary, Location = new Point(20, 14), AutoSize = true }, "lbl_desc");
             var descBox = new SharpPanel { Location = new Point(20, 36), Size = new Size(578, 108), BackColor = Theme.BgInput };
             _txtProblemDesc = new TextBox
             {
@@ -3229,9 +3550,9 @@ namespace BC160Updater
             ApplyDarkTheme(_txtProblemDesc);
             descBox.Controls.Add(_txtProblemDesc);
 
-            var lblPrev = new Label { Text = "ПРЕДПРОСМОТР ОТЧЁТА (.TXT)", Font = Theme.FontSection, ForeColor = Theme.TextSecondary, Location = new Point(20, 158), AutoSize = true };
+            var lblPrev = K(new Label { Font = Theme.FontSection, ForeColor = Theme.TextSecondary, Location = new Point(20, 158), AutoSize = true }, "lbl_prev");
             var prevBox = new SharpPanel { Location = new Point(20, 180), Size = new Size(578, 248), BackColor = Theme.BgInput };
-            _txtLogPreview = new TextBox
+            _txtLogPreview = K(new TextBox
             {
                 Location    = new Point(10, 8),
                 Size        = new Size(558, 232),
@@ -3241,28 +3562,26 @@ namespace BC160Updater
                 BackColor   = Theme.BgInput,
                 ForeColor   = Color.FromArgb(195, 195, 195),
                 BorderStyle = BorderStyle.None,
-                Font        = Theme.FontMono,
-                Text        = "Нажмите «СОБРАТЬ И ОТПРАВИТЬ ЛОГ» для автоматического сбора и отправки в поддержку,\r\nили «ПРЕДПРОСМОТР», чтобы сначала просмотреть содержимое файла."
-            };
+                Font        = Theme.FontMono
+            }, "send_hint");
             ApplyDarkTheme(_txtLogPreview);
             prevBox.Controls.Add(_txtLogPreview);
 
-            _lblSendStatus = new Label
+            _lblSendStatus = K(new Label
             {
-                Text      = "Готов к сбору диагностики.",
                 Font      = Theme.FontMono,
                 ForeColor = Theme.TextSecondary,
                 Location  = new Point(20, 440),
                 Size      = new Size(578, 22)
-            };
+            }, "send_ready");
 
-            _btnSendLog = new FlatButton { Text = "СОБРАТЬ И ОТПРАВИТЬ ЛОГ", IsPrimary = true, Location = new Point(20, 480), Size = new Size(255, 36) };
+            _btnSendLog = K(new FlatButton { IsPrimary = true, Location = new Point(20, 480), Size = new Size(255, 36) }, "btn_send_log");
             _btnSendLog.Click += async (s, e) => await RunSendLogAsync(upload: true);
 
-            _btnBuildPreview = new FlatButton { Text = "ПРЕДПРОСМОТР", IsPrimary = false, Location = new Point(287, 480), Size = new Size(148, 36) };
+            _btnBuildPreview = K(new FlatButton { IsPrimary = false, Location = new Point(287, 480), Size = new Size(148, 36) }, "btn_preview");
             _btnBuildPreview.Click += async (s, e) => await RunSendLogAsync(upload: false, saveOnly: false);
 
-            _btnSaveLog = new FlatButton { Text = "СОХРАНИТЬ .TXT", IsPrimary = false, Location = new Point(447, 480), Size = new Size(151, 36) };
+            _btnSaveLog = K(new FlatButton { IsPrimary = false, Location = new Point(447, 480), Size = new Size(151, 36) }, "btn_save_txt");
             _btnSaveLog.Click += async (s, e) => await RunSendLogAsync(upload: false, saveOnly: true);
 
             cardRight.Controls.AddRange(new Control[] { lblDesc, descBox, lblPrev, prevBox, _lblSendStatus, _btnSendLog, _btnBuildPreview, _btnSaveLog });
@@ -3270,6 +3589,68 @@ namespace BC160Updater
             _pageSendLog.Controls.Add(cardLeft);
             _pageSendLog.Controls.Add(cardRight);
             Controls.Add(_pageSendLog);
+        }
+
+        // =====================================================================
+        // TAB 7: ЯЗЫКИ / LANGUAGES
+        // =====================================================================
+        private void BuildLanguagePage()
+        {
+            _pageLang = new Panel { Location = new Point(1, 49), Size = new Size(Width - 2, Height - 50), BackColor = Theme.BgWindow, Visible = false };
+
+            var card = new SharpPanel { Location = new Point(20, 18), Size = new Size(938, 542) };
+            card.Controls.Add(K(new Label { Font = Theme.FontSection, ForeColor = Theme.TextSecondary, Location = new Point(20, 18), AutoSize = true }, "lang_header"));
+            card.Controls.Add(K(new Label { Font = Theme.FontBody, ForeColor = Theme.TextSecondary, Location = new Point(20, 42), Size = new Size(898, 22) }, "lang_sub"));
+
+            _lblLangActive = new Label { Font = Theme.FontBodyBold, ForeColor = Theme.OkGreen, Location = new Point(20, 72), Size = new Size(898, 22), UseMnemonic = false };
+            card.Controls.Add(_lblLangActive);
+            card.Controls.Add(new Panel { Location = new Point(20, 102), Size = new Size(898, 1), BackColor = Theme.Divider });
+
+            int cols = 3;
+            int btnW = 286;
+            int btnH = 54;
+            int gapX = 20;
+            int gapY = 14;
+            int startX = 20;
+            int startY = 120;
+
+            _langBtns.Clear();
+            for (int i = 0; i < Loc.Languages.Length; i++)
+            {
+                var opt = Loc.Languages[i];
+                int r = i / cols;
+                int c = i % cols;
+                var b = new FlatButton
+                {
+                    Text     = opt.Native + "  (" + opt.Code.ToUpperInvariant() + ")",
+                    Tag      = opt.Code,
+                    Location = new Point(startX + c * (btnW + gapX), startY + r * (btnH + gapY)),
+                    Size     = new Size(btnW, btnH),
+                    Font     = Theme.FontBodyBold
+                };
+                string code = opt.Code;
+                b.Click += (s, e) => SetLanguage(code);
+                _langBtns.Add(b);
+                card.Controls.Add(b);
+            }
+
+            _pageLang.Controls.Add(card);
+            Controls.Add(_pageLang);
+        }
+
+        private void UpdateLangButtons()
+        {
+            string activeLabel = Loc.Current.ToUpperInvariant();
+            foreach (var opt in Loc.Languages)
+                if (opt.Code == Loc.Current) { activeLabel = opt.Native + " — " + opt.English; break; }
+            if (_lblLangActive != null)
+                _lblLangActive.Text = Loc.T("lang_active") + ": " + activeLabel;
+            foreach (var b in _langBtns)
+            {
+                bool sel = string.Equals(b.Tag as string, Loc.Current, StringComparison.OrdinalIgnoreCase);
+                b.IsSelected = sel;
+                b.Invalidate();
+            }
         }
 
         private async Task RunSendLogAsync(bool upload, bool saveOnly = false)
@@ -3289,7 +3670,7 @@ namespace BC160Updater
             try
             {
                 _lblSendStatus.ForeColor = Theme.TextSecondary;
-                _lblSendStatus.Text = "Сбор диагностики системы (может занять 10-30 сек)...";
+                _lblSendStatus.Text = RLoc.T("send_collecting");
 
                 string report = await Task.Run(() => Engine.BuildDiagnosticReport(cat, tg, desc, incInst, incEvt));
                 _lastBuiltLogText = report;
@@ -3308,13 +3689,13 @@ namespace BC160Updater
                         string deskPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), fileName);
                         try { File.Copy(filePath, deskPath, true); filePath = deskPath; } catch { }
                         _lblSendStatus.ForeColor = Theme.OkGreen;
-                        _lblSendStatus.Text = "[OK] Сохранено: " + filePath;
+                        _lblSendStatus.Text = RLoc.F("send_saved", filePath);
                         Process.Start("explorer.exe", "/select,\"" + filePath + "\"");
                     }
                     else
                     {
                         _lblSendStatus.ForeColor = Theme.OkGreen;
-                        _lblSendStatus.Text = string.Format("[OK] Предпросмотр готов ({0:N1} КБ). Можно нажать «СОБРАТЬ И ОТПРАВИТЬ ЛОГ».", report.Length / 1024.0);
+                        _lblSendStatus.Text = RLoc.F("send_preview_ok", report.Length / 1024.0);
                     }
                     return;
                 }
@@ -3337,15 +3718,13 @@ namespace BC160Updater
                     return;
                 }
 
-                _lblSendStatus.Text = "Отправка отчёта в поддержку...";
+                _lblSendStatus.Text = RLoc.T("send_uploading");
                 await Task.Run(() => Engine.UploadLogToRelay(relayUrls, cat, tg, desc, filePath));
 
                 _lblSendStatus.ForeColor = Theme.OkGreen;
-                _lblSendStatus.Text = "[OK] Отчёт успешно отправлен! Копия сохранена в " + filePath;
-                _tray.ShowBalloonTip(4000, "Лог BC-160 отправлен", "Диагностический отчёт успешно доставлен в поддержку.", ToolTipIcon.Info);
-                MessageBox.Show(
-                    "Диагностический отчёт успешно отправлен!\n\nЛокальная копия сохранена:\n" + filePath,
-                    "Отправлено", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                _lblSendStatus.Text = RLoc.T("send_sent");
+                _tray.ShowBalloonTip(4000, "AMD BC-160 Software", RLoc.T("send_sent"), ToolTipIcon.Info);
+                MessageBox.Show(RLoc.T("send_sent") + "\n\n" + filePath, "AMD BC-160 Software", MessageBoxButtons.OK, MessageBoxIcon.Information);
             }
             catch (Exception ex)
             {
@@ -3375,39 +3754,41 @@ namespace BC160Updater
 
         private void RefreshLocalState()
         {
-            _local = Engine.CollectLocalStatus();
+            try { _local = Engine.CollectLocalStatus(); }
+            catch { if (_local == null) _local = new LocalStatus(); }
             if (_txtInstallDir != null) _txtInstallDir.Text = GetTargetInstallDir();
 
+            _kvConfigPanel.SuspendLayout();
             _kvConfigPanel.Controls.Clear();
-            AddKvRow(_kvConfigPanel, "Версия пакета", "v" + _local.PackageVersion, 0);
-            AddKvRow(_kvConfigPanel, "Редакция", _local.Edition, 1);
-            AddKvRow(_kvConfigPanel, "Ядро WHQL", _local.KernelLabel, 2);
-            AddKvRow(_kvConfigPanel, "Стек UMD", _local.UmdVersion, 3);
-            AddKvRow(_kvConfigPanel, "Режим FSR 4", _local.Fsr4Mode, 4, _local.Fsr4Mode.Contains("FSR 4") ? Theme.OkGreen : Theme.TextPrimary);
-            AddKvRow(_kvConfigPanel, "Ключ адаптера", string.IsNullOrEmpty(_local.BcKeyIndex) ? "Не найден" : ("BC-160 [" + _local.BcKeyIndex + "]"), 5);
-            AddKvRow(_kvConfigPanel, "SPPT профиль", _local.SpptBytes >= 1000 ? ("Активен (" + _local.SpptBytes + " Б)") : "Сток VBIOS", 6);
-            AddKvRow(_kvConfigPanel, "Mini-DP фикс", _local.DceVm == 1 ? "DCE VM = 1 (OK)" : "Выкл", 7, _local.DceVm == 1 ? Theme.OkGreen : Theme.WarnAmber);
+            AddKvRow(_kvConfigPanel, Loc.T("ver_pkg"),  "v" + _local.PackageVersion, 0);
+            AddKvRow(_kvConfigPanel, Loc.T("ver_ed"),   _local.Edition, 1);
+            AddKvRow(_kvConfigPanel, Loc.T("ver_kmd"),  _local.KernelLabel, 2);
+            AddKvRow(_kvConfigPanel, Loc.T("ver_umd"),  _local.UmdVersion, 3);
+            AddKvRow(_kvConfigPanel, Loc.T("ver_fsr"),  _local.Fsr4Mode, 4, _local.Fsr4Mode.Contains("FSR 4") ? Theme.OkGreen : Theme.TextPrimary);
+            AddKvRow(_kvConfigPanel, Loc.T("ver_key"),  string.IsNullOrEmpty(_local.BcKeyIndex) ? Loc.T("val_notinst") : ("BC-160 [" + _local.BcKeyIndex + "]"), 5);
+            AddKvRow(_kvConfigPanel, Loc.T("ver_sppt"), _local.SpptBytes >= 1000 ? (_local.SpptBytes + " B") : "VBIOS", 6);
+            AddKvRow(_kvConfigPanel, Loc.T("ver_dp"),   _local.HybridModeActive ? "Hybrid" : (_local.DceVm == 1 ? "Mini-DP (DCEVM)" : "Standard"), 7, Theme.OkGreen);
+            _kvConfigPanel.ResumeLayout(true);
+            _kvConfigPanel.Invalidate(true);
 
             var sb = new StringBuilder();
-            sb.AppendLine("  Видеокарта       : " + _local.DriverDesc);
-            sb.AppendLine("  Ключ реестра     : HKLM\\" + _local.BcKeyPath);
-            sb.AppendLine("  Версия WHQL KMD  : " + _local.DriverVer + " (" + _local.KernelLabel + ")");
-            sb.AppendLine("  INF пакет        : " + _local.InfPath);
+            sb.AppendLine("  GPU              : " + _local.DriverDesc);
+            sb.AppendLine("  Registry         : HKLM\\" + _local.BcKeyPath);
+            sb.AppendLine("  WHQL KMD         : " + _local.DriverVer + " (" + _local.KernelLabel + ")");
+            sb.AppendLine("  INF              : " + _local.InfPath);
             sb.AppendLine("  DriverStore      : " + _local.DriverStoreDir);
-            sb.AppendLine("  Версия пакета    : v" + _local.PackageVersion + " (" + _local.Edition + ")");
-            sb.AppendLine("  Стек UMD         : " + _local.UmdVersion);
-            sb.AppendLine("  Режим FSR 4      : " + _local.Fsr4Mode);
-            sb.AppendLine("  OD8 Tuning Bridge: " + (_local.IsNative26 ? "Нативный WHQL ADL 7.25.10.1590 (мост не нужен)" : (_local.HasOd8Bridge ? "Активен (CNext\\atiadlxx_od8.dll)" : "Отключён")));
-            sb.AppendLine("  SPPT таблица     : " + (_local.SpptBytes >= 1000 ? (_local.SpptBytes + " байт (активна)") : "Отсутствует (сток VBIOS)"));
-            sb.AppendLine("  DCE VM / BACO    : KMD_EnableDceVmSupport=" + (_local.DceVm >= 0 ? _local.DceVm.ToString() : "-") + " | BACO=" + (_local.BacoSupport >= 0 ? _local.BacoSupport.ToString() : "-") + " | GfxOff=" + (_local.GfxOffControl >= 0 ? _local.GfxOffControl.ToString() : "-") + " | BackStore=" + (_local.BackingStore >= 0 ? _local.BackingStore.ToString() : "-") + " | KMD_Tdr=" + (_local.KmdTdrDelay >= 0 ? _local.KmdTdrDelay.ToString() : "-"));
+            sb.AppendLine("  Package          : v" + _local.PackageVersion + " (" + _local.Edition + ")");
+            sb.AppendLine("  UMD              : " + _local.UmdVersion);
+            sb.AppendLine("  FSR 4            : " + _local.Fsr4Mode);
+            sb.AppendLine("  SPPT             : " + (_local.SpptBytes >= 1000 ? (_local.SpptBytes + " B") : "VBIOS"));
+            sb.AppendLine("  Flags            : DceVm=" + (_local.DceVm >= 0 ? _local.DceVm.ToString() : "-") + " | BACO=" + (_local.BacoSupport >= 0 ? _local.BacoSupport.ToString() : "-") + " | GfxOff=" + (_local.GfxOffControl >= 0 ? _local.GfxOffControl.ToString() : "-") + " | BackStore=" + (_local.BackingStore >= 0 ? _local.BackingStore.ToString() : "-") + " | KMD_Tdr=" + (_local.KmdTdrDelay >= 0 ? _local.KmdTdrDelay.ToString() : "-"));
             if (!string.IsNullOrEmpty(_local.LegacyNvidia))
-                sb.AppendLine("  [!] NVIDIA <470  : " + _local.LegacyNvidia + " (Tesla/Fermi < 470.00 — ограниченная поддержка Hybrid Mode!)");
-            sb.AppendLine("  DisableWorkst.   : " + (_local.DisableWs >= 0 ? _local.DisableWs.ToString() : "(не задан)"));
-            sb.AppendLine("  Звук Mini-DP     : " + _local.DpAudioStatus);
-            sb.AppendLine("  Меню ПКМ стола   : " + (Engine.IsDesktopMenuEnabled() ? "Включено (AMD BC-160 Software)" : "Отключено"));
-            sb.AppendLine("  Папка бэкапов    : " + Engine.GetBackupsRoot() + " (лимит: " + (Engine.GetMaxBackups() == 0 ? "без ограничений" : Engine.GetMaxBackups() + " шт.") + ")");
-            sb.AppendLine("  Автозапуск трея  : " + (Engine.IsAutostartEnabled() ? "Включён (Task Scheduler, без UAC)" : "Отключён"));
-            sb.AppendLine("  7-Zip            : " + (Engine.Find7zExe() ?? "Не найден (для .7z архивов рекомендуется 7-Zip)"));
+                sb.AppendLine("  [!] NVIDIA <470  : " + _local.LegacyNvidia);
+            sb.AppendLine("  Mini-DP Audio    : " + (_local.DpAudioUnlocked ? Loc.T("val_unlocked") : Loc.T("val_hidden")));
+            sb.AppendLine("  Desktop Menu     : " + (Engine.IsDesktopMenuEnabled() ? Loc.T("on") : Loc.T("off")));
+            sb.AppendLine("  Backups          : " + Engine.GetBackupsRoot() + " (" + (Engine.GetMaxBackups() == 0 ? RLoc.T("no_limit") : Engine.GetMaxBackups().ToString()) + ")");
+            sb.AppendLine("  Autostart        : " + (Engine.IsAutostartEnabled() ? Loc.T("on") : Loc.T("off")));
+            sb.AppendLine("  7-Zip            : " + (Engine.Find7zExe() ?? "-"));
             _txtSysInfo.Text = sb.ToString();
             SyncToolStates();
         }
@@ -3442,8 +3823,8 @@ namespace BC160Updater
             _local = Engine.CollectLocalStatus();
             if (!fromBackground)
             {
-                _lblUpdBannerTitle.Text = "Проверка обновлений...";
-                _lblUpdProgress.Text = "Запрос update_manifest.json с GitHub...";
+                _lblUpdBannerTitle.Text = Loc.T("upd_checking");
+                _lblUpdProgress.Text = "update_manifest.json...";
             }
 
             var manifest = await Task.Run(() => Engine.FetchManifest(_local));
@@ -3455,47 +3836,42 @@ namespace BC160Updater
                 {
                     _cardUpdate.LeftAccent = Theme.WarnAmber;
                     _cardUpdate.Invalidate();
-                    _lblUpdBannerTitle.Text = "Не удалось проверить обновления";
+                    _lblUpdBannerTitle.Text = Loc.T("upd_err");
                     _lblUpdBannerSub.Text = manifest.ErrorMessage;
-                    _lblUpdProgress.Text = "Проверьте подключение к интернету.";
+                    _lblUpdProgress.Text = "";
                 }
                 return;
             }
 
             bool hasNew = Engine.CompareVersions(manifest.LatestVersion, _local.PackageVersion) > 0;
             string sizeStr = manifest.ExpectedSize > 0
-                ? (manifest.ExpectedSize >= 1048576 ? string.Format("{0:N1} МБ", manifest.ExpectedSize / 1048576.0) : string.Format("{0:N0} КБ", manifest.ExpectedSize / 1024.0))
-                : "неизвестно";
+                ? (manifest.ExpectedSize >= 1048576 ? string.Format("{0:N1} MB", manifest.ExpectedSize / 1048576.0) : string.Format("{0:N0} KB", manifest.ExpectedSize / 1024.0))
+                : "?";
             string kindStr = manifest.ForceCleanInstall
-                ? "КРУПНЫЙ РЕЛИЗ — ЧИСТАЯ ПЕРЕУСТАНОВКА (.7z)"
-                : (manifest.IsDelta ? "Хотфикс (.zip)" : "Полный пакет (.7z)");
+                ? "Clean Install (.7z)"
+                : (manifest.IsDelta ? "Hotfix (.zip)" : "Full (.7z)");
 
-            _txtChangelog.Text = (manifest.ChangelogRu ?? "").Replace("\\r\\n", "\n").Replace("\\n", "\n").Replace("\r\n", "\n").Replace("\n", "\r\n");
+            string chgRaw = IsRu ? (manifest.ChangelogRu ?? manifest.ChangelogEn ?? "") : (manifest.ChangelogEn ?? manifest.ChangelogRu ?? "");
+            _txtChangelog.Text = chgRaw.Replace("\\r\\n", "\n").Replace("\\n", "\n").Replace("\r\n", "\n").Replace("\n", "\r\n");
 
             if (hasNew)
             {
                 _cardUpdate.LeftAccent = Theme.AmdRed;
                 _cardUpdate.Invalidate();
-                _lblUpdBannerTitle.Text = (manifest.ForceCleanInstall ? "[КРУПНЫЙ РЕЛИЗ] " : "") + "Доступно обновление v" + manifest.LatestVersion;
+                _lblUpdBannerTitle.Text = Loc.T("upd_avail") + " v" + manifest.LatestVersion;
                 _lblUpdBannerSub.Text = string.Format("v{0} -> v{1}  |  {2} ({3})  |  {4}",
                     _local.PackageVersion, manifest.LatestVersion, kindStr, sizeStr, manifest.KmdVersions);
-                _btnPrimaryAction.Text = manifest.ForceCleanInstall
-                    ? ("ЧИСТАЯ ПЕРЕУСТАНОВКА v" + manifest.LatestVersion)
-                    : ("СКАЧАТЬ И УСТАНОВИТЬ v" + manifest.LatestVersion);
-                _lblUpdProgress.Text = manifest.ForceCleanInstall
-                    ? "Крупный релиз: старый драйвер удалится подчистую (бэкап создастся)."
-                    : (manifest.IsDelta
-                        ? "Хотфикс: обновит только изменённые файлы без переустановки драйвера."
-                        : "Готово к загрузке (установка только по вашему нажатию).");
+                _btnPrimaryAction.Text = Loc.T("btn_download_upd") + " v" + manifest.LatestVersion;
+                _lblUpdProgress.Text = Loc.T("upd_ready");
                 _tray.Icon = _icoUpdate;
-                _tray.Text = "BC-160: доступно обновление v" + manifest.LatestVersion;
+                _tray.Text = "BC-160: v" + manifest.LatestVersion;
 
                 if (Engine.GetBoolPref("WinNotify", true) && _lastNotifiedVer != manifest.LatestVersion)
                 {
                     _lastNotifiedVer = manifest.LatestVersion;
                     _tray.ShowBalloonTip(7000,
-                        (manifest.ForceCleanInstall ? "Крупное обновление AMD BC-160 v" : "Доступно обновление AMD BC-160 v") + manifest.LatestVersion,
-                        kindStr + " (" + sizeStr + "). Нажмите на уведомление, чтобы посмотреть изменения и обновить.",
+                        "AMD BC-160 v" + manifest.LatestVersion,
+                        kindStr + " (" + sizeStr + ")",
                         manifest.ForceCleanInstall ? ToolTipIcon.Warning : ToolTipIcon.Info);
                 }
             }
@@ -3503,13 +3879,13 @@ namespace BC160Updater
             {
                 _cardUpdate.LeftAccent = Theme.OkGreen;
                 _cardUpdate.Invalidate();
-                _lblUpdBannerTitle.Text = "Установлена актуальная версия (v" + _local.PackageVersion + ")";
-                _lblUpdBannerSub.Text = string.Format("Последний релиз на GitHub: v{0}  |  UMD {1}  |  {2}",
+                _lblUpdBannerTitle.Text = Loc.T("upd_uptodate") + " (v" + _local.PackageVersion + ")";
+                _lblUpdBannerSub.Text = string.Format("GitHub: v{0}  |  UMD {1}  |  {2}",
                     manifest.LatestVersion, manifest.UmdVersion, manifest.KmdVersions);
-                _btnPrimaryAction.Text = "ПЕРЕУСТАНОВИТЬ / СКАЧАТЬ v" + manifest.LatestVersion;
-                _lblUpdProgress.Text = "Обновлений не требуется.";
+                _btnPrimaryAction.Text = Loc.T("btn_reinstall_upd") + " v" + manifest.LatestVersion;
+                _lblUpdProgress.Text = Loc.T("upd_ready");
                 _tray.Icon = _icoIdle;
-                _tray.Text = "AMD BC-160 Updater (v" + _local.PackageVersion + ")";
+                _tray.Text = "AMD BC-160 Software (v" + _local.PackageVersion + ")";
             }
         }
 
@@ -3528,19 +3904,13 @@ namespace BC160Updater
 
             if (_remote.RequiresOffline || _remote.ForceCleanInstall)
             {
-                string szTxt = _remote.ExpectedSize > 0 ? string.Format("{0:N1} МБ", _remote.ExpectedSize / 1048576.0) : "";
+                string szTxt = _remote.ExpectedSize > 0 ? string.Format("{0:N1} MB", _remote.ExpectedSize / 1048576.0) : "";
                 string msg = _remote.ForceCleanInstall
-                    ? ("ВНИМАНИЕ: v" + _remote.LatestVersion + " — КРУПНЫЙ РЕЛИЗ (полное изменение драйвера, " + szTxt + ").\n\n" +
-                       "Что произойдёт:\n" +
-                       "• Создастся автоматический бэкап текущей версии.\n" +
-                       "• Полный пакет (.7z) распакуется в чистую папку (старый пакет " + (_remote.WipeOldPackage ? "будет удалён" : "сохранится") + ").\n" +
-                       "• Откроется новый установщик с ЗАБЛОКИРОВАННОЙ чистой переустановкой (Clean Install): старые драйверы AMD и кэш шейдеров будут удалены подчистую.\n" +
-                       (!_remote.PreserveSppt ? "• Профиль SPPT будет сброшен на Safe Stock 1570 МГц.\n" : "") +
-                       "\nПеред запуском установки рекомендуется отключить интернет. Начать загрузку?")
-                    : ("Будет скачан архив обновления v" + _remote.LatestVersion + " (" + szTxt + ").\n\n" +
-                       "Перед запуском установщика создастся автоматическая точка восстановления (бэкап), после чего откроется установщик — перед нажатием «УСТАНОВИТЬ» отключите интернет, чтобы Windows Update не перебил драйвер.\n\nНачать загрузку?");
-                var ask = MessageBox.Show(msg,
-                    _remote.ForceCleanInstall ? "AMD BC-160 — Крупный релиз (чистая переустановка)" : "AMD BC-160 — Подтверждение обновления",
+                    ? (IsRu ? ("v" + _remote.LatestVersion + " (" + szTxt + ") требует чистой переустановки (авто-бэкап создастся перед стартом).\n\nНачать загрузку?")
+                            : ("v" + _remote.LatestVersion + " (" + szTxt + ") requires Clean Install (auto-backup will be created first).\n\nStart download?"))
+                    : (IsRu ? ("Скачать пакет v" + _remote.LatestVersion + " (" + szTxt + ") и открыть установщик?")
+                            : ("Download package v" + _remote.LatestVersion + " (" + szTxt + ") and launch installer?"));
+                var ask = MessageBox.Show(msg, "AMD BC-160 Software",
                     MessageBoxButtons.YesNo, _remote.ForceCleanInstall ? MessageBoxIcon.Warning : MessageBoxIcon.Question);
                 if (ask != DialogResult.Yes) return;
             }
@@ -3578,7 +3948,7 @@ namespace BC160Updater
             _isBusy = true;
             _dlCts = new CancellationTokenSource();
             _btnPrimaryAction.Enabled = false;
-            _btnCheckNow.Text = "ОТМЕНИТЬ";
+            _btnCheckNow.Text = Loc.T("btn_cancel");
             _pbDownload.Value = 0;
 
             string fileName = Path.GetFileName(new Uri(_remote.DownloadUrl).LocalPath);
@@ -3589,8 +3959,8 @@ namespace BC160Updater
                 // Step 1: Auto-Backup (always forced ON for major breaking releases!)
                 if (_togAutoBackup.Checked || _remote.ForceCleanInstall)
                 {
-                    _lblUpdProgress.Text = "Создание автоматической точки восстановления...";
-                    await Task.Run(() => Engine.CreateBackup("Авто-бэкап перед v" + _remote.LatestVersion, AppendBackupLog));
+                    _lblUpdProgress.Text = RLoc.T("upd_creating_bak");
+                    await Task.Run(() => Engine.CreateBackup("Auto backup before v" + _remote.LatestVersion, AppendBackupLog));
                     RefreshBackupList();
                 }
 
@@ -3600,19 +3970,19 @@ namespace BC160Updater
                 // Step 3: SHA-256 verification
                 if (!string.IsNullOrEmpty(_remote.ExpectedSha256))
                 {
-                    _lblUpdProgress.Text = "Проверка контрольной суммы SHA-256...";
+                    _lblUpdProgress.Text = RLoc.T("upd_checking_sha");
                     string actual = await Task.Run(() => Engine.ComputeSha256(dstFile));
                     if (!string.Equals(actual, _remote.ExpectedSha256.Trim(), StringComparison.OrdinalIgnoreCase))
-                        throw new Exception("Контрольная сумма SHA-256 не совпала! Файл повреждён.\nОжидалось: " + _remote.ExpectedSha256 + "\nПолучено: " + actual);
+                        throw new Exception("SHA-256 mismatch!\nExpected: " + _remote.ExpectedSha256 + "\nActual: " + actual);
                 }
 
-                // Step 4: Extract & apply or launch installer (clean isolated subfolder for full/major releases!)
+                // Step 4: Extract & apply or launch installer
                 if (dstFile.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
                 {
                     string extractDir = Path.Combine(dlDir, "Extracted");
                     if (Directory.Exists(extractDir)) try { Directory.Delete(extractDir, true); } catch { }
                     Directory.CreateDirectory(extractDir);
-                    _lblUpdProgress.Text = "Распаковка обновления...";
+                    _lblUpdProgress.Text = RLoc.T("upd_extracting");
                     await Task.Run(() => ZipFile.ExtractToDirectory(dstFile, extractDir));
                     ApplyOrLaunchExtracted(extractDir, isDelta: _remote.IsDelta, remote: _remote);
                     try { File.Delete(dstFile); } catch { }
@@ -3646,7 +4016,7 @@ namespace BC160Updater
             }
             catch (OperationCanceledException)
             {
-                _lblUpdProgress.Text = "Загрузка отменена пользователем.";
+                _lblUpdProgress.Text = RLoc.T("upd_dl_cancel");
                 try { if (File.Exists(dstFile)) File.Delete(dstFile); } catch { }
             }
             catch (Exception ex)
@@ -3658,7 +4028,7 @@ namespace BC160Updater
             {
                 _isBusy = false;
                 _btnPrimaryAction.Enabled = true;
-                _btnCheckNow.Text = "ПРОВЕРИТЬ СЕЙЧАС";
+                _btnCheckNow.Text = Loc.T("btn_check_now");
                 if (_dlCts != null) { _dlCts.Dispose(); _dlCts = null; }
             }
         }
@@ -3691,8 +4061,8 @@ namespace BC160Updater
                         double sec = Math.Max(sw.Elapsed.TotalSeconds, 0.05);
                         double mbps = (got / 1048576.0) / sec;
                         int pct = total > 0 ? (int)Math.Min(100, (got * 100) / total) : 0;
-                        string eta = (total > 0 && mbps > 0.01) ? string.Format("~{0:N0} сек", ((total - got) / 1048576.0) / mbps) : "...";
-                        string status = string.Format("Загрузка: {0:N1} / {1:N1} МБ  |  {2:N2} МБ/с ({3:N0} Мбит/с)  |  Осталось {4}",
+                        string eta = (total > 0 && mbps > 0.01) ? string.Format("~{0:N0}s", ((total - got) / 1048576.0) / mbps) : "...";
+                        string status = string.Format("{0:N1} / {1:N1} MB  |  {2:N2} MB/s ({3:N0} Mbps)  |  ETA {4}",
                             got / 1048576.0, total / 1048576.0, mbps, mbps * 8.0, eta);
                         Invoke(new Action(() => { _pbDownload.Value = pct; _lblUpdProgress.Text = status; }));
                     }
@@ -3752,8 +4122,10 @@ namespace BC160Updater
                     try { SafeFileOverwrite(f, dst); } catch { }
 
                     string fn = Path.GetFileName(f);
-                    if (fn.Equals("BC160_FSR4_Tray.exe", StringComparison.OrdinalIgnoreCase) && File.Exists(Path.Combine(Engine.CustomRoot, fn)))
+                    if (fn.Equals("BC160_FSR4_Auto.exe", StringComparison.OrdinalIgnoreCase))
                         try { SafeFileOverwrite(f, Path.Combine(Engine.CustomRoot, fn)); } catch { }
+                    else if (fn.Equals("BC160_dxgi_proxy.dll", StringComparison.OrdinalIgnoreCase) || fn.Equals("BC160_version_proxy.dll", StringComparison.OrdinalIgnoreCase))
+                        try { SafeFileOverwrite(f, Path.Combine(Engine.CustomRoot, "FSR4_Proxy", fn)); } catch { }
                     else if (fn.Equals("BC160_Updater.exe", StringComparison.OrdinalIgnoreCase))
                     {
                         updaterSelfUpdated = true;
@@ -3766,9 +4138,9 @@ namespace BC160Updater
                 string ps1 = Path.Combine(destPackDir, @"Data\Install_BC160_WHQL_v3.0.ps1");
                 if (File.Exists(ps1))
                 {
-                    _lblUpdProgress.Text = "Установка обновления v" + _remote.LatestVersion + "...";
+                    _lblUpdProgress.Text = "v" + _remote.LatestVersion + "...";
                     Application.DoEvents();
-                    var psi = new ProcessStartInfo("powershell.exe", "-NoProfile -ExecutionPolicy Bypass -File \"" + ps1 + "\" -Lang ru -GuiAction ApplyHotfix")
+                    var psi = new ProcessStartInfo("powershell.exe", "-NoProfile -ExecutionPolicy Bypass -File \"" + ps1 + "\" -Lang " + PsLang + " -GuiAction ApplyHotfix")
                     {
                         WorkingDirectory = destPackDir,
                         UseShellExecute  = false,
@@ -3784,21 +4156,20 @@ namespace BC160Updater
                 RefreshLocalState();
                 _pbDownload.Value = 100;
                 _lblUpdProgress.Text = updaterSelfUpdated
-                    ? ("Обновление v" + _remote.LatestVersion + " установлено. Перезапустите апдейтер для нового интерфейса.")
-                    : ("Обновление v" + _remote.LatestVersion + " установлено.");
+                    ? RLoc.F("upd_done_restart", _remote.LatestVersion)
+                    : RLoc.F("upd_done", _remote.LatestVersion);
                 if (_remote != null && Engine.CompareVersions(_remote.LatestVersion, _local.PackageVersion) <= 0)
                 {
                     _cardUpdate.LeftAccent = Theme.OkGreen;
-                    _lblUpdBannerTitle.Text = "Установлена актуальная версия (v" + _local.PackageVersion + ")";
-                    _lblUpdBannerSub.Text = string.Format("Последний релиз на GitHub: v{0}  |  UMD {1}  |  {2}",
+                    _lblUpdBannerTitle.Text = Loc.T("upd_uptodate") + " (v" + _local.PackageVersion + ")";
+                    _lblUpdBannerSub.Text = string.Format("GitHub: v{0}  |  UMD {1}  |  {2}",
                         _remote.LatestVersion, _remote.UmdVersion, _remote.KmdVersions);
-                    _btnPrimaryAction.Text = "ПЕРЕУСТАНОВИТЬ / СКАЧАТЬ v" + _remote.LatestVersion;
+                    _btnPrimaryAction.Text = Loc.T("btn_reinstall_upd") + " v" + _remote.LatestVersion;
                     _tray.Icon = _icoIdle;
-                    _tray.Text = "AMD BC-160 Updater (v" + _local.PackageVersion + ")";
+                    _tray.Text = "AMD BC-160 Software (v" + _local.PackageVersion + ")";
                     _cardUpdate.Invalidate();
                 }
-                _tray.ShowBalloonTip(3500, "Обновление v" + _remote.LatestVersion + " установлено",
-                    "Компоненты и настройки драйвера BC-160 обновлены.", ToolTipIcon.Info);
+                _tray.ShowBalloonTip(3500, "AMD BC-160 v" + _remote.LatestVersion, RLoc.F("upd_done", _remote.LatestVersion), ToolTipIcon.Info);
                 return;
             }
 
@@ -3873,18 +4244,15 @@ namespace BC160Updater
             if (_isBusy) return;
             if (_lvBackups.SelectedItems.Count == 0)
             {
-                MessageBox.Show("Выберите точку восстановления в списке.", "Откат BC-160", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                MessageBox.Show(RLoc.T("bak_select_first"), "AMD BC-160 Software", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
             var meta = _lvBackups.SelectedItems[0].Tag as BackupMeta;
             if (meta == null) return;
 
             var ask = MessageBox.Show(
-                "Откатить драйвер BC-160 к точке:\n\n" +
-                meta.CreatedAt + " — " + meta.Label + "\n" +
-                "Ядро: " + meta.DriverVer + " | UMD: " + meta.UmdVersion + " | FSR 4: " + meta.Fsr4Mode + "\n\n" +
-                "Будут восстановлены реестр BC-160 (SPPT, UMD, DCEVM), файлы UMD, OD8 Bridge и системные ADL. После отката потребуется перезагрузка ПК.",
-                "Подтверждение отката", MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
+                RLoc.F("bak_confirm_res", meta.CreatedAt, meta.Label),
+                Loc.T("btn_restore_bak"), MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
             if (ask != DialogResult.Yes) return;
 
             _isBusy = true;
@@ -3894,14 +4262,14 @@ namespace BC160Updater
             {
                 await Task.Run(() => Engine.RestoreBackup(meta, AppendBackupLog));
                 RefreshLocalState();
-                var reb = MessageBox.Show("Откат успешно выполнен! Перезагрузить ПК сейчас?", "Откат завершён", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
+                var reb = MessageBox.Show(RLoc.T("bak_done_reboot"), Loc.T("btn_restore_bak"), MessageBoxButtons.YesNo, MessageBoxIcon.Question);
                 if (reb == DialogResult.Yes)
                     Process.Start("shutdown.exe", "/r /t 3");
             }
             catch (Exception ex)
             {
-                AppendBackupLog("[ОШИБКА] " + ex.Message);
-                MessageBox.Show(ex.Message, "Ошибка отката", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                AppendBackupLog("[ERR] " + ex.Message);
+                MessageBox.Show(ex.Message, "AMD BC-160 Software", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
             finally
             {
@@ -3916,7 +4284,7 @@ namespace BC160Updater
             if (_lvBackups.SelectedItems.Count == 0) return;
             var meta = _lvBackups.SelectedItems[0].Tag as BackupMeta;
             if (meta == null) return;
-            if (MessageBox.Show("Удалить точку восстановления '" + meta.Label + "' (" + meta.CreatedAt + ")?", "Удаление бэкапа", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
+            if (MessageBox.Show(RLoc.F("bak_confirm_del", meta.Label, meta.CreatedAt), Loc.T("btn_del_bak"), MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
                 return;
             try
             {
@@ -3931,13 +4299,14 @@ namespace BC160Updater
     internal static class Program
     {
         private const string MutexName = "Global\\BC160_Adrenalin_Updater_SingleInstance_v3";
+        private const string WakeEventName = "Global\\BC160_Adrenalin_Updater_Wake_v4";
 
         [DllImport("user32.dll", CharSet = CharSet.Unicode)]
         static extern IntPtr FindWindow(string cls, string title);
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+        static extern uint RegisterWindowMessage(string lpString);
         [DllImport("user32.dll")]
-        static extern bool ShowWindow(IntPtr hWnd, int cmd);
-        [DllImport("user32.dll")]
-        static extern bool SetForegroundWindow(IntPtr hWnd);
+        static extern bool PostMessage(IntPtr hWnd, uint msg, IntPtr wp, IntPtr lp);
 
         [STAThread]
         static void Main(string[] args)
@@ -3969,19 +4338,33 @@ namespace BC160Updater
                 {
                     if (!trayMode)
                     {
-                        IntPtr existing = FindWindow(null, "AMD BC-160 — Центр обновлений и резервных копий");
-                        if (existing != IntPtr.Zero)
+                        bool signaled = false;
+                        try
                         {
-                            ShowWindow(existing, 9);
-                            SetForegroundWindow(existing);
+                            using (var ev = EventWaitHandle.OpenExisting(WakeEventName))
+                            {
+                                signaled = ev.Set();
+                            }
+                        }
+                        catch { }
+
+                        if (!signaled)
+                        {
+                            uint wmWake = RegisterWindowMessage("BC160_UPDATER_WAKE_V4");
+                            IntPtr existing = FindWindow(null, "AMD BC-160 Software");
+                            if (existing != IntPtr.Zero && wmWake != 0)
+                                PostMessage(existing, wmWake, IntPtr.Zero, IntPtr.Zero);
                         }
                     }
                     return;
                 }
 
-                Application.EnableVisualStyles();
-                Application.SetCompatibleTextRenderingDefault(false);
-                Application.Run(new MainForm(trayMode));
+                using (var wakeEvent = new EventWaitHandle(false, EventResetMode.AutoReset, WakeEventName))
+                {
+                    Application.EnableVisualStyles();
+                    Application.SetCompatibleTextRenderingDefault(false);
+                    Application.Run(new MainForm(trayMode, wakeEvent));
+                }
             }
         }
     }
