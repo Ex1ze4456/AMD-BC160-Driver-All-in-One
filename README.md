@@ -12,14 +12,14 @@
 
 ## Русский
 
-### Скачать (`v4.1.0`)
+### Скачать (`v4.1.1`)
 
-**[BC160-WHQL-AllInOne-26.12.1-Native-v4.1.0.7z](https://github.com/Ex1ze4456/AMD-BC160-Driver-All-in-One/releases/download/v4.1.0/BC160-WHQL-AllInOne-26.12.1-Native-v4.1.0.7z)** *(~976 МБ — всё в одном архиве)*
+**[BC160-WHQL-AllInOne-26.12.1-Native-v4.1.1.7z](https://github.com/Ex1ze4456/AMD-BC160-Driver-All-in-One/releases/download/v4.1.1/BC160-WHQL-AllInOne-26.12.1-Native-v4.1.1.7z)** *(~982 МБ — всё в одном архиве)*
 
 Что внутри:
-- **AMD Adrenalin 26.12.1 (WHQL)** — без тестового режима и Radeon.ID, рабочая панель Adrenalin, разгон, нативный статус **FSR 4 (`UPSCALE UPGRADE`)** и поддержка задержки **Anti-Lag 2** в оверлее, фиксы DX12-игр (UE5, Phantom Blade Zero, CONTROL Resonant, Resident Evil Requiem). Карта отображается как **AMD BC-160**.
+- **AMD Adrenalin 26.12.1 (WHQL)** — без тестового режима и Radeon.ID, рабочая панель Adrenalin, разгон, полный **OpenCL / HIP / Vulkan**, стабильные частоты в нагрузке, поддержка **ReBAR (SAM)** на совместимых платах, нативный статус **FSR 4 (`UPSCALE UPGRADE`)** и задержка **Anti-Lag 2** в оверлее, фиксы DX12-игр (UE5, Phantom Blade Zero, CONTROL Resonant, Resident Evil Requiem). Карта отображается как **AMD BC-160**.
 - **Вторая карта или встройка AMD** — AM5 (Ryzen 7000/9000) и RDNA 1/2 работают сразу; для AM4 Vega (2200G–5700G), RX Vega, RX 400/500, R7/R9/HD 7000, AM5 8000G и RX 7000/9000 установщик сам докачивает официальный WHQL-драйвер из Microsoft Catalog и ставит его параллельно.
-- **Авто-FSR 4.1.2 (без трея)** — фоновый сканер подключает FSR 4 только в одиночных играх (обновлён под `26.12.1`, с защитой от конфликта с OptiScaler); онлайн-игры с античитами пропускаются, системный WHQL-драйвер не меняется.
+- **Авто-FSR 4.1.2 (без трея)** — новый режим **FSR 4.1.2 Navi 12** (оптимизирован под BC-160, быстрее стокового Lite на ~0.4 мс в 1080p и ~1.3 мс в 4K без пропуска кадров) + переключение на стоковые **Lite / Full** в установщике и AMD BC-160 Software. Онлайн-игры с античитами пропускаются, системный WHQL-драйвер не меняется.
 - **Установщик (`BC160_Installer.exe`) и AMD BC-160 Software (`BC160_Updater.exe`)** — 11 языков (RU, EN, UK, ZH, JA, KO, ES, PT-BR, TR, DE, FR), проверка ПК, обновления, бэкапы с откатом в 1 клик, аудит подписей и отправка логов.
 - **Утилиты** — пропатченный **MorePowerTool** и UEFI-анлокер звука Mini-DP (работает с Secure Boot).
 
@@ -58,14 +58,14 @@ sudo reboot
 
 ## English
 
-### Download (`v4.1.0`)
+### Download (`v4.1.1`)
 
-**[BC160-WHQL-AllInOne-26.12.1-Native-v4.1.0.7z](https://github.com/Ex1ze4456/AMD-BC160-Driver-All-in-One/releases/download/v4.1.0/BC160-WHQL-AllInOne-26.12.1-Native-v4.1.0.7z)** *(~976 MB — all-in-one archive)*
+**[BC160-WHQL-AllInOne-26.12.1-Native-v4.1.1.7z](https://github.com/Ex1ze4456/AMD-BC160-Driver-All-in-One/releases/download/v4.1.1/BC160-WHQL-AllInOne-26.12.1-Native-v4.1.1.7z)** *(~982 MB — all-in-one archive)*
 
 Included:
-- **AMD Adrenalin 26.12.1 (WHQL)** — no Test Signing, no Radeon.ID, working Adrenalin panel, tuning, native **FSR 4 (`UPSCALE UPGRADE`)** status and **Anti-Lag 2** latency support in overlay, and DX12 game stability fixes (UE5, Phantom Blade Zero, CONTROL Resonant, Resident Evil Requiem). Adapter name: **AMD BC-160**.
+- **AMD Adrenalin 26.12.1 (WHQL)** — no Test Signing, no Radeon.ID, working Adrenalin panel, tuning, full **OpenCL / HIP / Vulkan**, stable clocks under load, **ReBAR (SAM)** support on compatible boards, native **FSR 4 (`UPSCALE UPGRADE`)** status and **Anti-Lag 2** latency in overlay, and DX12 game stability fixes (UE5, Phantom Blade Zero, CONTROL Resonant, Resident Evil Requiem). Adapter name: **AMD BC-160**.
 - **Secondary AMD GPU / iGPU** — AM5 Ryzen 7000/9000 and RDNA 1/2 work out of the box; for AM4 Vega (2200G–5700G), RX Vega, RX 400/500, R7/R9/HD 7000, AM5 8000G, and RX 7000/9000 the installer fetches the matching official WHQL driver from Microsoft Update Catalog side-by-side.
-- **Zero-Tray Auto-FSR 4.1.2** — background scanner attaches a local proxy only to single-player titles (updated for `26.12.1`, with OptiScaler conflict guard); online anti-cheat titles are skipped and system WHQL DriverStore files stay unmodified.
+- **Zero-Tray Auto-FSR 4.1.2** — new **FSR 4.1.2 Navi 12** mode (optimized for BC-160, ~0.4 ms faster at 1080p and ~1.3 ms faster at 4K with zero frame-skip) plus instant switching to stock **Lite / Full** in the installer and AMD BC-160 Software. Online anti-cheat titles are skipped and system WHQL DriverStore files stay unmodified.
 - **Installer (`BC160_Installer.exe`) & AMD BC-160 Software (`BC160_Updater.exe`)** — 11 languages (RU, EN, UK, ZH, JA, KO, ES, PT-BR, TR, DE, FR), system readiness check, updates, 1-click backups, signature audit, and log upload.
 - **Tools** — patched **MorePowerTool** and UEFI Mini-DP Audio Unlocker (Secure Boot compatible).
 
@@ -95,17 +95,20 @@ Standalone tools:
 ## Технические подробности / Technical Details
 
 <details>
-<summary>Развернуть технические детали v4.1.0 (RU)</summary>
+<summary>Развернуть технические детали v4.1.1 (RU)</summary>
 
-- **Драйвер:** официальный пакет **Adrenalin `26.12.1`** (`32.0.21045.35002`, `u0206915.inf`, `u0206915.cat`). `amdkmdag.sys` и все DLL в `DriverStore` остаются оригинальными с подписью Microsoft WHQL (`Status = Valid`). Для обхода Code 43 (`VerifyAmdGcf`) в `B026884\amdgcf.dat` добавляются ревизии `(0x7360, 0xC0..0xC7)` с пересчётом `MetroHash64` (BE, `seed = 0`).
-- **Чистая установка и телеметрия:**
+- **Драйвер:** официальный пакет **Adrenalin `26.12.1`** (`32.0.21045.35002`, `u0206915.inf`, `u0206915.cat`). `amdkmdag.sys` и все DLL в `DriverStore` остаются оригинальными с подписью Microsoft WHQL (`Status = Valid`). Перед `DiInstallDevice` восстанавливается стоковый `amdgcf.dat` (убирает предупреждение Windows «драйвер не подписан»), а патч `B026884\amdgcf.dat` (`0x7360`, ревизии `0xC0..0xC7`, `MetroHash64` BE `seed = 0`) применяется строго после `DiInstallDevice`.
+- **Чистая установка, OpenCL/Vulkan, частоты и ReBAR:**
   - Флаг `DI_NEEDREBOOT` в `DiInstallDevice` откладывает запуск `amdkmdag.sys` до записи SPPT и флагов стабильности — исключает чёрный экран и 100% кулер на Mini-DP при Clean Install.
-  - Автоматическая очистка `PP_EnableAllPMLogSensors` на BC-160 — возвращает отображение реального энергопотребления ГП (`ASIC_POWER`) в Adrenalin вместо `0 Вт` и убирает пустые строки `UVD/VCE` в GPU-Z.
-  - Включён нативный статус **FSR 4 (`UPSCALE UPGRADE`)** и флаг поддержки задержки **Anti-Lag 2** (`MlsrSupportOverride=1`, `forceDelagNextSupport=1`).
-- **Авто-FSR 4.1.2 без трея (`BC160_FSR4_Auto.exe` + `BC160_dxgi_proxy.dll` / `BC160_version_proxy.dll`):**
-  - Фоновый мониторинг NTFS MFT/USN Journal определяет одиночные игры с `amd_fidelityfx_*.dll` и размещает рядом минимальный прокси (`13 КБ`, резервный `version.dll` если `dxgi.dll` занят OptiScaler/ReShade, с защитой от двойного хука с OptiScaler).
+  - Полное развёртывание подписанных компонентов `[OCL.System32]` / `[OCL.Syswow64]` (`amd_comgr_2.dll`, `amd_comgr32.dll`, `amdhip64_6.dll`, `amdmmcl*.dll`, `hiprt*`, `clinfo.exe`), привязка `OpenCLDriverName(Wow)` и страховочная проверка `vulkan-1.dll` / `VulkanDriverName` для чистых установок после DDU.
+  - `PP_SclkDeepSleepDisable=1`, `PP_DisableVoltageIsland=1`, `PP_DisableULV=1`, `PP_DisableGfxOffPerWorkload=1` (стабильные частоты и MCLK под нагрузкой без перегрева в простое), `KMD_RebarControlSupport=1` + `KMD_EnableReBarForLegacyASIC=1` (поддержка SAM/ReBAR на платах с ReBAR в BIOS), авто-проверка записи SPPT.
+  - Автоматическая очистка `PP_EnableAllPMLogSensors` на BC-160 — возвращает реальное энергопотребление ГП (`ASIC_POWER`) в Adrenalin вместо `0 Вт` и убирает пустые строки `UVD/VCE` в GPU-Z.
+  - Включён нативный статус **FSR 4 (`UPSCALE UPGRADE`)** и флаг задержки **Anti-Lag 2** (`MlsrSupportOverride=1`, `forceDelagNextSupport=1`).
+- **Авто-FSR 4.1.2 без трея (`BC160_FSR4_Auto.exe` + `BC160_dxgi_proxy.dll` / `BC160_version_proxy.dll` + `FSR4_Navi12`):**
+  - **Режим `FSR 4.1.2 Navi 12` (по умолчанию):** оптимизированный INT8-конвейер под RDNA 1 / `gfx1011` (`Skip=0`, сетка `Grid=3.0` кратная 128, FP16 pre-tonemap, `GatherRed` depth dilation, VGPR-streamed heads) — `~0.87 мс` @ 1080p (−29%) и `~3.20 мс` @ 4K (−30%) против стокового Lite, без пропуска кадров. Подключается в памяти через перехват `UpdateFfxApiProviderEx`; в любой момент переключается обратно на стоковые **Lite** или **Full**.
+  - Фоновый мониторинг NTFS MFT/USN Journal определяет одиночные игры с `amd_fidelityfx_*.dll` и размещает рядом прокси (`~26 КБ`, резервный `version.dll` если `dxgi.dll` занят OptiScaler/ReShade, с защитой от двойного хука с OptiScaler).
   - Онлайн-игры с античитами (EAC, BattlEye, Vanguard, Faceit, ACE, nProtect, XIGNCODE, HoYoKProtect и др.) пропускаются.
-  - Внутри процесса игры через `LdrRegisterDllNotification` патчатся `amdxc64.dll` (gate FSR 4 под `26.12.1`/`26.11.2` + фикс зависания компилятора `pass 0x37` в UE5) и `amdxcffx64.dll` (`Lite` / `Full`), файлы в Windows `DriverStore` остаются нетронутыми.
+  - Внутри процесса игры через `LdrRegisterDllNotification` патчатся `amdxc64.dll` (gate FSR 4 под `26.12.1`/`26.11.2` + фикс зависания компилятора `pass 0x37` в UE5) и `amdxcffx64.dll` (`Navi 12` / `Lite` / `Full`), файлы в Windows `DriverStore` остаются нетронутыми.
 - **Гибридные системы (Intel / AMD / NVIDIA):**
   - Для слепой BC-160 на WDDM 3.0+ (Intel UHD/Arc, AMD 5600G, AM5): `KMD_HybridGraphicsLocalDisplaySupport=0`, `KMD_BackingStoreMgrEnabled=1`, без `KMD_EnableDceVmSupport` и с `HighPerfAdapter=1002&7360&A341002;` — убирает зависания DWM при Alt-Tab/подключении ТВ и выбор встройки вместо BC-160.
   - Для старых NVIDIA `<470` (Win10 GT 610 и др.) сохраняются `KMD_EnableDceVmSupport=1` и `KMD_BackingStoreMgrEnabled=0`.
@@ -119,15 +122,18 @@ Standalone tools:
 </details>
 
 <details>
-<summary>Expand Technical Details v4.1.0 (EN)</summary>
+<summary>Expand Technical Details v4.1.1 (EN)</summary>
 
-- **Driver stack:** official **Adrenalin `26.12.1`** (`32.0.21045.35002`, `u0206915.inf`, `u0206915.cat`). `amdkmdag.sys` and all DriverStore DLLs stay unmodified Microsoft WHQL signed (`Status = Valid`). Code 43 (`VerifyAmdGcf`) is resolved by appending BC-160 revisions `(0x7360, 0xC0..0xC7)` to `B026884\amdgcf.dat` with recalculated `MetroHash64` (BE, `seed = 0`).
-- **Clean Install & telemetry:**
+- **Driver stack:** official **Adrenalin `26.12.1`** (`32.0.21045.35002`, `u0206915.inf`, `u0206915.cat`). `amdkmdag.sys` and all DriverStore DLLs stay unmodified Microsoft WHQL signed (`Status = Valid`). Stock `amdgcf.dat` is ensured before `DiInstallDevice` so catalog verification passes with zero unsigned driver warnings; BC-160 revisions `(0x7360, 0xC0..0xC7)` with recalculated `MetroHash64` (BE, `seed = 0`) are applied strictly after `DiInstallDevice`.
+- **Clean Install, OpenCL/Vulkan, clocks & ReBAR:**
   - `DI_NEEDREBOOT` in `DiInstallDevice` defers `amdkmdag.sys` start until SPPT and stability flags are written — eliminates Clean Install black-screen / 100% fan lockups on direct Mini-DP.
+  - Full deployment of signed `[OCL.System32]` / `[OCL.Syswow64]` components (`amd_comgr_2.dll`, `amd_comgr32.dll`, `amdhip64_6.dll`, `amdmmcl*.dll`, `hiprt*`, `clinfo.exe`), `OpenCLDriverName(Wow)` registration, and fail-safe `vulkan-1.dll` / `VulkanDriverName` verification for clean DDU installs.
+  - `PP_SclkDeepSleepDisable=1`, `PP_DisableVoltageIsland=1`, `PP_DisableULV=1`, `PP_DisableGfxOffPerWorkload=1` for stable clocks/MCLK under load without raising idle temps, `KMD_RebarControlSupport=1` + `KMD_EnableReBarForLegacyASIC=1` for SAM/ReBAR on compatible motherboards, plus SPPT write verification.
   - Automatic cleanup of `PP_EnableAllPMLogSensors` on BC-160 — restores real GPU power telemetry (`ASIC_POWER`) in Adrenalin instead of `0 W` and removes phantom `UVD/VCE` entries in GPU-Z.
   - Native **FSR 4 (`UPSCALE UPGRADE`)** overlay status and **Anti-Lag 2** latency flag enabled (`MlsrSupportOverride=1`, `forceDelagNextSupport=1`).
-- **Zero-Tray Auto-FSR 4.1.2 (`BC160_FSR4_Auto.exe` + `BC160_dxgi_proxy.dll` / `BC160_version_proxy.dll`):**
-  - Low-overhead NTFS MFT/USN scanner detects single-player titles using `amd_fidelityfx_*.dll` and deploys a 13 KB proxy (`version.dll` fallback when `dxgi.dll` is occupied by OptiScaler/ReShade, with OptiScaler conflict guard).
+- **Zero-Tray Auto-FSR 4.1.2 (`BC160_FSR4_Auto.exe` + `BC160_dxgi_proxy.dll` / `BC160_version_proxy.dll` + `FSR4_Navi12`):**
+  - **`FSR 4.1.2 Navi 12` mode (default):** INT8 pipeline tuned specifically for RDNA 1 / `gfx1011` (`Skip=0`, 128-aligned `Grid=3.0`, FP16 pre-tonemap, `GatherRed` depth dilation, VGPR-streamed heads) — `~0.87 ms` @ 1080p (−29%) and `~3.20 ms` @ 4K (−30%) vs stock Lite, zero frame-skip. Routed in memory via `UpdateFfxApiProviderEx`; switchable back to stock **Lite** or **Full** at any time.
+  - Low-overhead NTFS MFT/USN scanner detects single-player titles using `amd_fidelityfx_*.dll` and deploys a ~26 KB proxy (`version.dll` fallback when `dxgi.dll` is occupied by OptiScaler/ReShade, with OptiScaler conflict guard).
   - Online titles with anti-cheat (EAC, BattlEye, Vanguard, Faceit, ACE, nProtect, XIGNCODE, HoYoKProtect, etc.) are skipped.
   - Inside the game process, `LdrRegisterDllNotification` patches `amdxc64.dll` (FSR 4 gate for `26.12.1`/`26.11.2` + UE5 compiler `pass 0x37` hang fix) and `amdxcffx64.dll` (`Lite` / `Full`) in RAM only, keeping Windows `DriverStore` untouched.
 - **Hybrid setups (Intel / AMD / NVIDIA):**
