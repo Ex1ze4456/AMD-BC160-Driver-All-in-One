@@ -310,7 +310,7 @@ namespace BC160Updater
     // =========================================================================
     internal sealed class LocalStatus
     {
-        public string PackageVersion = "4.1.0";
+        public string PackageVersion = "4.1.1";
         public string Edition        = "FSR4-Auto";
         public string BcKeyIndex     = "";
         public string BcKeyPath      = "";
@@ -900,7 +900,8 @@ namespace BC160Updater
                 }
                 catch { }
                 st.Fsr4ActiveGames = cnt;
-                if (m == 1)      { st.Fsr4Mode = "FSR 4.1.2 Lite (" + cnt + ")"; st.Fsr4ShortMode = "lite"; }
+                if (m == 3)      { st.Fsr4Mode = "FSR 4.1.2 Navi 12 (" + cnt + ")"; st.Fsr4ShortMode = "navi12"; }
+                else if (m == 1) { st.Fsr4Mode = "FSR 4.1.2 Lite (" + cnt + ")"; st.Fsr4ShortMode = "lite"; }
                 else if (m == 2) { st.Fsr4Mode = "FSR 4.1.2 Full (" + cnt + ")"; st.Fsr4ShortMode = "full"; }
                 else             { st.Fsr4Mode = Loc.T("off"); st.Fsr4ShortMode = "stock"; }
             }
@@ -1996,7 +1997,7 @@ namespace BC160Updater
         // Tools tab controls
         private AdrenalinToggle _dtHybrid, _dtMpo, _dtBootWake;
         private Label _stHybrid, _stMpo, _stBootWake, _lblFsrHeader, _lblToolsStatus;
-        private FlatButton _btnToolFsrLite, _btnToolFsrFull, _btnToolFsrStock, _btnToolScanGames, _btnToolAddGame;
+        private FlatButton _btnToolFsrNavi12, _btnToolFsrLite, _btnToolFsrFull, _btnToolFsrStock, _btnToolScanGames, _btnToolAddGame;
         private TextBox _txtToolsLog;
 
         // Verify tab controls
@@ -2877,17 +2878,19 @@ namespace BC160Updater
             _lblFsrHeader = new Label { Text = Loc.T("fsr_hdr"), Font = Theme.FontSection, ForeColor = Theme.TextSecondary, Location = new Point(16, 12), AutoSize = true, UseMnemonic = false };
             c3.Controls.Add(_lblFsrHeader);
 
-            _btnToolFsrLite  = new FlatButton { Text = "FSR 4.1.2 LITE", Location = new Point(16, 42), Size = new Size(160, 36) };
-            _btnToolFsrLite.Click  += async (s, e) => await SwitchFsr4AutoModeAsync("lite", "SetFsr4Lite");
-            _btnToolFsrFull  = new FlatButton { Text = "FSR 4.1.2 FULL", Location = new Point(186, 42), Size = new Size(160, 36) };
-            _btnToolFsrFull.Click  += async (s, e) => await SwitchFsr4AutoModeAsync("full", "SetFsr4Full");
-            _btnToolFsrStock = K(new FlatButton { Location = new Point(356, 42), Size = new Size(145, 36) }, "btn_fsr_off");
-            _btnToolFsrStock.Click += async (s, e) => await RunToolActionAsync("SetFsr4Stock");
-            _btnToolScanGames = K(new FlatButton { Location = new Point(511, 42), Size = new Size(205, 36) }, "btn_scan_games");
+            _btnToolFsrNavi12 = new FlatButton { Text = "FSR 4.1.2 NAVI 12", Location = new Point(16, 42), Size = new Size(152, 36) };
+            _btnToolFsrNavi12.Click += async (s, e) => await SwitchFsr4AutoModeAsync("navi12", "SetFsr4Navi12");
+            _btnToolFsrLite   = new FlatButton { Text = "FSR 4.1.2 LITE", Location = new Point(176, 42), Size = new Size(130, 36) };
+            _btnToolFsrLite.Click   += async (s, e) => await SwitchFsr4AutoModeAsync("lite", "SetFsr4Lite");
+            _btnToolFsrFull   = new FlatButton { Text = "FSR 4.1.2 FULL", Location = new Point(314, 42), Size = new Size(130, 36) };
+            _btnToolFsrFull.Click   += async (s, e) => await SwitchFsr4AutoModeAsync("full", "SetFsr4Full");
+            _btnToolFsrStock  = K(new FlatButton { Location = new Point(452, 42), Size = new Size(114, 36) }, "btn_fsr_off");
+            _btnToolFsrStock.Click  += async (s, e) => await RunToolActionAsync("SetFsr4Stock");
+            _btnToolScanGames = K(new FlatButton { Location = new Point(574, 42), Size = new Size(170, 36) }, "btn_scan_games");
             _btnToolScanGames.Click += async (s, e) => await RunFsr4AutoCmdAsync("--scan", "ScanFsr4Games");
-            _btnToolAddGame = K(new FlatButton { Location = new Point(726, 42), Size = new Size(196, 36) }, "btn_add_game");
-            _btnToolAddGame.Click += async (s, e) => await AddManualFsr4GameAsync();
-            c3.Controls.AddRange(new Control[] { _btnToolFsrLite, _btnToolFsrFull, _btnToolFsrStock, _btnToolScanGames, _btnToolAddGame });
+            _btnToolAddGame   = K(new FlatButton { Location = new Point(752, 42), Size = new Size(170, 36) }, "btn_add_game");
+            _btnToolAddGame.Click   += async (s, e) => await AddManualFsr4GameAsync();
+            c3.Controls.AddRange(new Control[] { _btnToolFsrNavi12, _btnToolFsrLite, _btnToolFsrFull, _btnToolFsrStock, _btnToolScanGames, _btnToolAddGame });
 
             // Bottom live log for Tools
             _lblToolsStatus = K(new Label
@@ -2960,6 +2963,7 @@ namespace BC160Updater
             if (_btnToolFsrLite != null)
             {
                 string m = _local.Fsr4ShortMode ?? "none";
+                if (_btnToolFsrNavi12 != null) { _btnToolFsrNavi12.IsPrimary = (m == "navi12"); _btnToolFsrNavi12.Invalidate(); }
                 _btnToolFsrLite.IsPrimary  = (m == "lite");  _btnToolFsrLite.Invalidate();
                 _btnToolFsrFull.IsPrimary  = (m == "full");  _btnToolFsrFull.Invalidate();
                 _btnToolFsrStock.IsPrimary = (m == "stock"); _btnToolFsrStock.Invalidate();
@@ -2979,7 +2983,7 @@ namespace BC160Updater
         {
             foreach (var t in new[] { _dtHybrid, _dtMpo, _dtBootWake })
                 if (t != null) t.Enabled = en;
-            foreach (var b in new[] { _btnToolFsrLite, _btnToolFsrFull, _btnToolFsrStock, _btnToolScanGames, _btnToolAddGame, _btnVerifyEac, _btnVerifyDiag })
+            foreach (var b in new[] { _btnToolFsrNavi12, _btnToolFsrLite, _btnToolFsrFull, _btnToolFsrStock, _btnToolScanGames, _btnToolAddGame, _btnVerifyEac, _btnVerifyDiag })
                 if (b != null) b.Enabled = en;
         }
 
@@ -4126,6 +4130,8 @@ namespace BC160Updater
                         try { SafeFileOverwrite(f, Path.Combine(Engine.CustomRoot, fn)); } catch { }
                     else if (fn.Equals("BC160_dxgi_proxy.dll", StringComparison.OrdinalIgnoreCase) || fn.Equals("BC160_version_proxy.dll", StringComparison.OrdinalIgnoreCase))
                         try { SafeFileOverwrite(f, Path.Combine(Engine.CustomRoot, "FSR4_Proxy", fn)); } catch { }
+                    else if (fn.Equals("amd_fidelityfx_upscaler_dx12.dll", StringComparison.OrdinalIgnoreCase) || fn.Equals("amd_fidelityfx_upscaler_dx12_lite.dll", StringComparison.OrdinalIgnoreCase) || fn.Equals("cyboman-fsr4.ini", StringComparison.OrdinalIgnoreCase))
+                        try { SafeFileOverwrite(f, Path.Combine(Engine.CustomRoot, "FSR4_Navi12", fn)); } catch { }
                     else if (fn.Equals("BC160_Updater.exe", StringComparison.OrdinalIgnoreCase))
                     {
                         updaterSelfUpdated = true;
