@@ -595,6 +595,7 @@ namespace BC160Installer
                 int m = -1;
                 try { using (var k = Registry.CurrentUser.OpenSubKey(@"Software\BC160_FSR4", false)) if (k != null && k.GetValue("Mode") is int) m = (int)k.GetValue("Mode"); } catch { }
                 if (m < 0) try { using (var k = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\BC160_FSR4", false)) if (k != null && k.GetValue("Mode") is int) m = (int)k.GetValue("Mode"); } catch { }
+                if (m == 3) return "navi12";
                 if (m == 1) return "lite";
                 if (m == 2) return "full";
                 return "stock";
@@ -669,7 +670,7 @@ namespace BC160Installer
         private Panel _kvHwPanel;
         private FlatButton _btnKmd2451, _btnKmd22103;
         private FlatButton _btnSpptSafe, _btnSpptOc;
-        private FlatButton _btnFsrLite, _btnFsrFull, _btnFsrStock;
+        private FlatButton _btnFsrNavi12, _btnFsrLite, _btnFsrFull, _btnFsrStock;
         private AdrenalinToggle _togCleanInstall, _togIgpu, _togUmd, _togAutoReboot;
         private FlatProgressBar _pbInstall;
         private Label _lblStatus;
@@ -681,13 +682,13 @@ namespace BC160Installer
         // Tools tab dynamic controls
         private AdrenalinToggle _dtHybrid, _dtMpo, _dtBootWake;
         private Label _stHybrid, _stMpo, _stBootWake;
-        private FlatButton _btnToolFsrLite, _btnToolFsrFull, _btnToolFsrStock;
+        private FlatButton _btnToolFsrNavi12, _btnToolFsrLite, _btnToolFsrFull, _btnToolFsrStock;
         private Label _lblFsrHeader, _lblToolsStatus;
 
         // Selected options
         private string _selKmd  = "26.12.1";
         private string _selSppt = "safe";
-        private string _selFsr4 = "lite";
+        private string _selFsr4 = "navi12";
         private readonly bool _forceCleanInstall;
         private readonly bool _fromUpdater;
         private readonly bool _resetSppt;
@@ -798,7 +799,7 @@ namespace BC160Installer
 
             _lblBrand = new Label
             {
-                Text = "BC-160  |  v4.1.0",
+                Text = "BC-160  |  v4.1.1",
                 Font = Theme.FontBrand, ForeColor = Theme.TextPrimary, AutoSize = true, Location = new Point(62, 15), BackColor = Color.Transparent
             };
             _lblBrand.MouseDown += (s, e) => { if (e.Button == MouseButtons.Left) { ReleaseCapture(); SendMessage(Handle, WM_NCLBUTTONDOWN, HT_CAPTION, 0); } };
@@ -944,19 +945,21 @@ namespace BC160Installer
             if (_hw.IsFsr4Edition)
             {
                 cardOpt.Controls.Add(K(new Label { Font = Theme.FontSmall, ForeColor = Theme.TextSecondary, Location = new Point(18, 306), AutoSize = true }, "lbl_fsr4"));
-                _btnFsrLite  = K(new FlatButton { Location = new Point(18, 326),  Size = new Size(182, 32), IsSelected = true },  "fsr_lite");
-                _btnFsrFull  = K(new FlatButton { Location = new Point(206, 326), Size = new Size(182, 32), IsSelected = false }, "fsr_full");
-                _btnFsrStock = K(new FlatButton { Location = new Point(394, 326), Size = new Size(182, 32), IsSelected = false }, "fsr_off");
+                _btnFsrNavi12 = new FlatButton { Text = "FSR 4.1.2 Navi 12", Location = new Point(18, 326),  Size = new Size(150, 32), IsSelected = true };
+                _btnFsrLite   = K(new FlatButton { Location = new Point(174, 326), Size = new Size(130, 32), IsSelected = false }, "fsr_lite");
+                _btnFsrFull   = K(new FlatButton { Location = new Point(310, 326), Size = new Size(130, 32), IsSelected = false }, "fsr_full");
+                _btnFsrStock  = K(new FlatButton { Location = new Point(446, 326), Size = new Size(130, 32), IsSelected = false }, "fsr_off");
                 Action<string> setFsr = m =>
                 {
                     _selFsr4 = m;
-                    _btnFsrLite.IsSelected = (m == "lite"); _btnFsrFull.IsSelected = (m == "full"); _btnFsrStock.IsSelected = (m == "off");
-                    _btnFsrLite.Invalidate(); _btnFsrFull.Invalidate(); _btnFsrStock.Invalidate();
+                    _btnFsrNavi12.IsSelected = (m == "navi12"); _btnFsrLite.IsSelected = (m == "lite"); _btnFsrFull.IsSelected = (m == "full"); _btnFsrStock.IsSelected = (m == "off");
+                    _btnFsrNavi12.Invalidate(); _btnFsrLite.Invalidate(); _btnFsrFull.Invalidate(); _btnFsrStock.Invalidate();
                 };
-                _btnFsrLite.Click  += (s, e) => setFsr("lite");
-                _btnFsrFull.Click  += (s, e) => setFsr("full");
-                _btnFsrStock.Click += (s, e) => setFsr("off");
-                cardOpt.Controls.AddRange(new Control[] { _btnFsrLite, _btnFsrFull, _btnFsrStock });
+                _btnFsrNavi12.Click += (s, e) => setFsr("navi12");
+                _btnFsrLite.Click   += (s, e) => setFsr("lite");
+                _btnFsrFull.Click   += (s, e) => setFsr("full");
+                _btnFsrStock.Click  += (s, e) => setFsr("off");
+                cardOpt.Controls.AddRange(new Control[] { _btnFsrNavi12, _btnFsrLite, _btnFsrFull, _btnFsrStock });
             }
 
             // Bottom: Live Log + Progress + Action Buttons
@@ -1258,18 +1261,20 @@ namespace BC160Installer
             int bx = 16;
             if (_hw.IsFsr4Edition)
             {
-                _btnToolFsrLite  = new FlatButton { Text = "FSR 4.1.2 LITE", Location = new Point(bx, 48), Size = new Size(155, 38) };
-                _btnToolFsrLite.Click  += async (s, e) => await RunActionAsync("SetFsr4Lite", switchToInstall: false);
-                _btnToolFsrFull  = new FlatButton { Text = "FSR 4.1.2 FULL", Location = new Point(bx + 165, 48), Size = new Size(155, 38) };
-                _btnToolFsrFull.Click  += async (s, e) => await RunActionAsync("SetFsr4Full", switchToInstall: false);
-                _btnToolFsrStock = K(new FlatButton { Location = new Point(bx + 330, 48), Size = new Size(135, 38) }, "btn_fsr_off");
-                _btnToolFsrStock.Click += async (s, e) => await RunActionAsync("SetFsr4Stock", switchToInstall: false);
-                var bT = K(new FlatButton { Location = new Point(bx + 475, 48), Size = new Size(180, 38) }, "btn_scan_games");
+                _btnToolFsrNavi12 = new FlatButton { Text = "FSR 4.1.2 NAVI 12", Location = new Point(bx, 48), Size = new Size(148, 38) };
+                _btnToolFsrNavi12.Click += async (s, e) => await RunActionAsync("SetFsr4Navi12", switchToInstall: false);
+                _btnToolFsrLite   = new FlatButton { Text = "FSR 4.1.2 LITE", Location = new Point(bx + 156, 48), Size = new Size(128, 38) };
+                _btnToolFsrLite.Click   += async (s, e) => await RunActionAsync("SetFsr4Lite", switchToInstall: false);
+                _btnToolFsrFull   = new FlatButton { Text = "FSR 4.1.2 FULL", Location = new Point(bx + 292, 48), Size = new Size(128, 38) };
+                _btnToolFsrFull.Click   += async (s, e) => await RunActionAsync("SetFsr4Full", switchToInstall: false);
+                _btnToolFsrStock  = K(new FlatButton { Location = new Point(bx + 428, 48), Size = new Size(112, 38) }, "btn_fsr_off");
+                _btnToolFsrStock.Click  += async (s, e) => await RunActionAsync("SetFsr4Stock", switchToInstall: false);
+                var bT = K(new FlatButton { Location = new Point(bx + 548, 48), Size = new Size(158, 38) }, "btn_scan_games");
                 bT.Click += async (s, e) => await RunActionAsync("ScanFsr4Games", switchToInstall: false);
-                c3.Controls.AddRange(new Control[] { _btnToolFsrLite, _btnToolFsrFull, _btnToolFsrStock, bT });
-                bx = 681;
+                c3.Controls.AddRange(new Control[] { _btnToolFsrNavi12, _btnToolFsrLite, _btnToolFsrFull, _btnToolFsrStock, bT });
+                bx = 730;
             }
-            var bUpd = K(new FlatButton { IsPrimary = !_hw.IsFsr4Edition, Location = new Point(bx, 48), Size = new Size(221, 38) }, "btn_updater");
+            var bUpd = K(new FlatButton { IsPrimary = !_hw.IsFsr4Edition, Location = new Point(bx, 48), Size = new Size(_hw.IsFsr4Edition ? 172 : 221, 38) }, "btn_updater");
             bUpd.Click += (s, e) => LaunchUpdater();
             c3.Controls.Add(bUpd);
 
@@ -1318,13 +1323,15 @@ namespace BC160Installer
             if (_hw.IsFsr4Edition && _btnToolFsrLite != null)
             {
                 string m = _hw.Fsr4ActiveMode ?? "none";
+                if (_btnToolFsrNavi12 != null) { _btnToolFsrNavi12.IsPrimary = (m == "navi12"); _btnToolFsrNavi12.IsSelected = false; _btnToolFsrNavi12.Invalidate(); }
                 _btnToolFsrLite.IsPrimary  = (m == "lite");  _btnToolFsrLite.IsSelected  = false; _btnToolFsrLite.Invalidate();
                 _btnToolFsrFull.IsPrimary  = (m == "full");  _btnToolFsrFull.IsSelected  = false; _btnToolFsrFull.Invalidate();
                 _btnToolFsrStock.IsPrimary = (m == "stock"); _btnToolFsrStock.IsSelected = false; _btnToolFsrStock.Invalidate();
 
-                string labelState = m == "lite" ? "FSR 4.1.2 LITE"
+                string labelState = m == "navi12" ? "FSR 4.1.2 NAVI 12"
+                    : (m == "lite" ? "FSR 4.1.2 LITE"
                     : (m == "full" ? "FSR 4.1.2 FULL"
-                    : (m == "stock" ? Loc.T("off") : Loc.T("val_notinst")));
+                    : (m == "stock" ? Loc.T("off") : Loc.T("val_notinst"))));
                 _lblFsrHeader.Text = Loc.T("fsr_hdr") + labelState;
             }
             else if (_lblFsrHeader != null)
@@ -1345,7 +1352,7 @@ namespace BC160Installer
         {
             foreach (var t in new[] { _dtHybrid, _dtMpo, _dtBootWake })
                 if (t != null) t.Enabled = enabled;
-            foreach (var b in new[] { _btnToolFsrLite, _btnToolFsrFull, _btnToolFsrStock })
+            foreach (var b in new[] { _btnToolFsrNavi12, _btnToolFsrLite, _btnToolFsrFull, _btnToolFsrStock })
                 if (b != null) b.Enabled = enabled;
             if (_btnReadyRecheck != null) _btnReadyRecheck.Enabled = enabled && !_readyLoading;
             if (_btnReadyFix != null) _btnReadyFix.Enabled = enabled && _readyReport != null && _readyReport.FixableCount > 0 && File.Exists(_hw.ScriptPath);
