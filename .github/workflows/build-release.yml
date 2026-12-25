@@ -78,11 +78,17 @@ jobs:
           & 7z a -tzip -mx=9 "$hotfixZip" ".\work\hotfix\*" | Out-Null
           if ($LASTEXITCODE -ne 0) { throw "7z zip failed" }
 
-          # 2) Build Full All-in-One 7z
+          # 2) Build Full All-in-One 7z (preserve exact flat or wrapped archive layout of base release)
           & 7z x "work\base\BC160-WHQL-AllInOne-26.12.1-Native-$baseTag.7z" -owork\full -y | Out-Null
           if ($LASTEXITCODE -ne 0) { throw "7z extract failed" }
-          $rootFolder = Get-ChildItem work\full -Directory | Select-Object -First 1
-          if (-not $rootFolder) { $fullDir = (Resolve-Path work\full).Path } else { $fullDir = $rootFolder.FullName }
+          $isFlat = Test-Path 'work\full\Data'
+          if ($isFlat) {
+            $fullDir = (Resolve-Path work\full).Path
+            $rootFolder = $null
+          } else {
+            $rootFolder = Get-ChildItem work\full -Directory | Select-Object -First 1
+            $fullDir = $rootFolder.FullName
+          }
 
           Copy-Item build_out\BC160_Installer.exe (Join-Path $fullDir 'BC160_Installer.exe') -Force
           Copy-Item build_out\BC160_Updater.exe   (Join-Path $fullDir 'BC160_Updater.exe') -Force
@@ -92,12 +98,16 @@ jobs:
           Copy-Item README.txt (Join-Path $fullDir 'README.txt') -Force
 
           $targetDirName = "BC160-WHQL-AllInOne-26.12.1-Native-v$ver"
-          if ($rootFolder -and $rootFolder.Name -ne $targetDirName) {
-            Rename-Item -LiteralPath $rootFolder.FullName -NewName $targetDirName
-          }
           $full7z = (Resolve-Path dist).Path + "\$targetDirName.7z"
           Push-Location work\full
-          & 7z a -t7z -mx=5 -mmt=on "$full7z" "$targetDirName" | Out-Null
+          if ($isFlat) {
+            & 7z a -t7z -mx=5 -mmt=on "$full7z" * | Out-Null
+          } else {
+            if ($rootFolder.Name -ne $targetDirName) {
+              Rename-Item -LiteralPath $rootFolder.FullName -NewName $targetDirName
+            }
+            & 7z a -t7z -mx=5 -mmt=on "$full7z" "$targetDirName" | Out-Null
+          }
           $rc7 = $LASTEXITCODE
           Pop-Location
           if ($rc7 -ne 0) { throw "7z pack failed ($rc7)" }
