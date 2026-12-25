@@ -12,9 +12,9 @@
 
 ## Русский
 
-### Скачать (`v4.1.1`)
+### Скачать (`v4.1.2`)
 
-**[BC160-WHQL-AllInOne-26.12.1-Native-v4.1.1.7z](https://github.com/Ex1ze4456/AMD-BC160-Driver-All-in-One/releases/download/v4.1.1/BC160-WHQL-AllInOne-26.12.1-Native-v4.1.1.7z)** *(~982 МБ — всё в одном архиве)*
+**[BC160-WHQL-AllInOne-26.12.1-Native-v4.1.2.7z](https://github.com/Ex1ze4456/AMD-BC160-Driver-All-in-One/releases/download/v4.1.2/BC160-WHQL-AllInOne-26.12.1-Native-v4.1.2.7z)** *(~982 МБ — всё в одном архиве)*
 
 Что внутри:
 - **AMD Adrenalin 26.12.1 (WHQL)** — без тестового режима и Radeon.ID, рабочая панель Adrenalin, разгон, полный **OpenCL / HIP / Vulkan**, стабильные частоты в нагрузке, поддержка **ReBAR (SAM)** на совместимых платах, нативный статус **FSR 4 (`UPSCALE UPGRADE`)** и задержка **Anti-Lag 2** в оверлее, фиксы DX12-игр (UE5, Phantom Blade Zero, CONTROL Resonant, Resident Evil Requiem). Карта отображается как **AMD BC-160**.
@@ -40,7 +40,7 @@
 | Конфигурация | Поддержка |
 |---|---|
 | **BC-160 с Mini-DP** | DP 1.4: до 4K 120/144 Гц, 2K/FHD 240+ Гц; звук через встроенный анлокер (для сна используйте гибернацию S4) |
-| **Intel iGPU / NVIDIA** | Авто-настройка гибридного режима без фантомного монитора и зависаний DWM |
+| **Intel iGPU / NVIDIA** | Авто-настройка гибридного режима + авто-отключение MPO на Windows 11 (без фантомного монитора и сбоев запуска игр) |
 | **AMD AM5 Ryzen 7000 / 9000** | Работает сразу (в BIOS: Above 4G=ON, CSM=OFF, ReBAR=OFF) |
 | **AMD AM4 Vega (5600G и др.), RX Vega, RX 400/500, R7/R9, AM5 8000G, RX 7000/9000** | Параллельная установка официального WHQL-драйвера из Microsoft Catalog + авто-приоритет BC-160 |
 
@@ -58,9 +58,9 @@ sudo reboot
 
 ## English
 
-### Download (`v4.1.1`)
+### Download (`v4.1.2`)
 
-**[BC160-WHQL-AllInOne-26.12.1-Native-v4.1.1.7z](https://github.com/Ex1ze4456/AMD-BC160-Driver-All-in-One/releases/download/v4.1.1/BC160-WHQL-AllInOne-26.12.1-Native-v4.1.1.7z)** *(~982 MB — all-in-one archive)*
+**[BC160-WHQL-AllInOne-26.12.1-Native-v4.1.2.7z](https://github.com/Ex1ze4456/AMD-BC160-Driver-All-in-One/releases/download/v4.1.2/BC160-WHQL-AllInOne-26.12.1-Native-v4.1.2.7z)** *(~982 MB — all-in-one archive)*
 
 Included:
 - **AMD Adrenalin 26.12.1 (WHQL)** — no Test Signing, no Radeon.ID, working Adrenalin panel, tuning, full **OpenCL / HIP / Vulkan**, stable clocks under load, **ReBAR (SAM)** support on compatible boards, native **FSR 4 (`UPSCALE UPGRADE`)** status and **Anti-Lag 2** latency in overlay, and DX12 game stability fixes (UE5, Phantom Blade Zero, CONTROL Resonant, Resident Evil Requiem). Adapter name: **AMD BC-160**.
@@ -86,7 +86,7 @@ Standalone tools:
 | Setup | Support |
 |---|---|
 | **BC-160 with Mini-DP** | DP 1.4: up to 4K 120/144 Hz, 2K/FHD 240+ Hz; audio via built-in unlocker (use S4 Hibernate instead of S3 Sleep) |
-| **Intel iGPU / NVIDIA** | Automatic render-only hybrid setup without phantom displays or DWM freezes |
+| **Intel iGPU / NVIDIA** | Automatic render-only hybrid setup + Win11 MPO auto-disable (no phantom displays or Win11 game launch failures) |
 | **AMD AM5 Ryzen 7000 / 9000** | Works out of the box (BIOS: Above 4G=ON, CSM=OFF, ReBAR=OFF) |
 | **AMD AM4 Vega (5600G, etc.), RX Vega, RX 400/500, R7/R9, AM5 8000G, RX 7000/9000** | Side-by-side official WHQL install from Microsoft Catalog + automatic BC-160 default GPU priority |
 
@@ -95,7 +95,7 @@ Standalone tools:
 ## Технические подробности / Technical Details
 
 <details>
-<summary>Развернуть технические детали v4.1.1 (RU)</summary>
+<summary>Развернуть технические детали v4.1.2 (RU)</summary>
 
 - **Драйвер:** официальный пакет **Adrenalin `26.12.1`** (`32.0.21045.35002`, `u0206915.inf`, `u0206915.cat`). `amdkmdag.sys` и все DLL в `DriverStore` остаются оригинальными с подписью Microsoft WHQL (`Status = Valid`). Перед `DiInstallDevice` восстанавливается стоковый `amdgcf.dat` (убирает предупреждение Windows «драйвер не подписан»), а патч `B026884\amdgcf.dat` (`0x7360`, ревизии `0xC0..0xC7`, `MetroHash64` BE `seed = 0`) применяется строго после `DiInstallDevice`.
 - **Чистая установка, OpenCL/Vulkan, частоты и ReBAR:**
@@ -109,20 +109,21 @@ Standalone tools:
   - Фоновый мониторинг NTFS MFT/USN Journal определяет одиночные игры с `amd_fidelityfx_*.dll` и размещает рядом прокси (`~26 КБ`, резервный `version.dll` если `dxgi.dll` занят OptiScaler/ReShade, с защитой от двойного хука с OptiScaler).
   - Онлайн-игры с античитами (EAC, BattlEye, Vanguard, Faceit, ACE, nProtect, XIGNCODE, HoYoKProtect и др.) пропускаются.
   - Внутри процесса игры через `LdrRegisterDllNotification` патчатся `amdxc64.dll` (gate FSR 4 под `26.12.1`/`26.11.2` + фикс зависания компилятора `pass 0x37` в UE5) и `amdxcffx64.dll` (`Navi 12` / `Lite` / `Full`), файлы в Windows `DriverStore` остаются нетронутыми.
-- **Гибридные системы (Intel / AMD / NVIDIA):**
-  - Для слепой BC-160 на WDDM 3.0+ (Intel UHD/Arc, AMD 5600G, AM5): `KMD_HybridGraphicsLocalDisplaySupport=0`, `KMD_BackingStoreMgrEnabled=1`, без `KMD_EnableDceVmSupport` и с `HighPerfAdapter=1002&7360&A341002;` — убирает зависания DWM при Alt-Tab/подключении ТВ и выбор встройки вместо BC-160.
+- **Гибридные системы (Intel / AMD / NVIDIA) и Windows 11 MPO:**
+  - Для слепой BC-160 на WDDM 3.0+ (Intel UHD/Arc, AMD 5600G, AM5, NVIDIA): `KMD_HybridGraphicsLocalDisplaySupport=0`, `KMD_BackingStoreMgrEnabled=1`, без `KMD_EnableDceVmSupport`, `HighPerfAdapter=1002&7360&A341002;` и автоматическое отключение Windows MPO (`OverlayTestMode=5`) на Windows 11 — исправляет незапуск игр на Win11 + Intel / Hybrid.
   - Для старых NVIDIA `<470` (Win10 GT 610 и др.) сохраняются `KMD_EnableDceVmSupport=1` и `KMD_BackingStoreMgrEnabled=0`.
+  - Переключение Hybrid OFF в `BC160_Updater` / `BC160_Installer` корректно восстанавливает `KMD_EnableDceVmSupport=1`, `KMD_BackingStoreMgrEnabled=0` и DAL-флаги для Mini-DP; последующие хотфиксы сохраняют выбранный режим.
   - Для второй карты AMD драйвер ставится параллельно (`amduw23g-206915-0f6fb46c` не конфликтует с `amdwddmg` / `amdkmdag` / `amduw23g`).
 - **Mini-DP, звук `1002:AB38` и сон:**
   - Для прямого Mini-DP применяются `KMD_EnableDceVmSupport=1`, `KMD_BackingStoreMgrEnabled=0`, `KMD_EnableSeamlessBoot=0`, `DalDisableBootOptimizations=1`, `DalEnableHblankBorrow=1`.
   - Включается гибернация S4 (`powercfg /hibernate on`, `HiberbootEnabled=0`, `ShowHibernateOption=1`) и задача `BC160_AudioEndpoint_Recover` для восстановления аудио-эндпоинта после перезагрузки.
-- **Resident Evil Requiem (`re9.exe`) и UE5 (`ProjectPBZ` и др.):** автоматическая настройка `config.ini` (`TightFitShaderCache=Enable`, `EcoShaderCache=True`, ограничение потоков при `<= 16 ГБ` ОЗУ), очистка `D3DSCache`, исправление сбоя `BC160_Updater.exe` при выходе из трея.
+- **Диагностика, Resident Evil Requiem (`re9.exe`) и UI:** изолированные пробы DX12/Vulkan/OpenGL/ADL/VR с жёсткими таймаутами (устранён `exit=-2`), UTF-8 Event Log, распознавание `FSR 4.1.2 Navi 12` в проверке готовности, автоматическая настройка `config.ini` для `re9.exe` и защита от отката при запуске из папки хотфикса.
 - **Локализация:** 11 языков, общая настройка в `HKCU\Software\BC160_Software\UiLang` для установщика и `AMD BC-160 Software`.
 
 </details>
 
 <details>
-<summary>Expand Technical Details v4.1.1 (EN)</summary>
+<summary>Expand Technical Details v4.1.2 (EN)</summary>
 
 - **Driver stack:** official **Adrenalin `26.12.1`** (`32.0.21045.35002`, `u0206915.inf`, `u0206915.cat`). `amdkmdag.sys` and all DriverStore DLLs stay unmodified Microsoft WHQL signed (`Status = Valid`). Stock `amdgcf.dat` is ensured before `DiInstallDevice` so catalog verification passes with zero unsigned driver warnings; BC-160 revisions `(0x7360, 0xC0..0xC7)` with recalculated `MetroHash64` (BE, `seed = 0`) are applied strictly after `DiInstallDevice`.
 - **Clean Install, OpenCL/Vulkan, clocks & ReBAR:**
@@ -136,14 +137,15 @@ Standalone tools:
   - Low-overhead NTFS MFT/USN scanner detects single-player titles using `amd_fidelityfx_*.dll` and deploys a ~26 KB proxy (`version.dll` fallback when `dxgi.dll` is occupied by OptiScaler/ReShade, with OptiScaler conflict guard).
   - Online titles with anti-cheat (EAC, BattlEye, Vanguard, Faceit, ACE, nProtect, XIGNCODE, HoYoKProtect, etc.) are skipped.
   - Inside the game process, `LdrRegisterDllNotification` patches `amdxc64.dll` (FSR 4 gate for `26.12.1`/`26.11.2` + UE5 compiler `pass 0x37` hang fix) and `amdxcffx64.dll` (`Lite` / `Full`) in RAM only, keeping Windows `DriverStore` untouched.
-- **Hybrid setups (Intel / AMD / NVIDIA):**
-  - Headless BC-160 on WDDM 3.0+ (Intel UHD/Arc, AMD 5600G, AM5): `KMD_HybridGraphicsLocalDisplaySupport=0`, `KMD_BackingStoreMgrEnabled=1`, `KMD_EnableDceVmSupport` removed, `HighPerfAdapter=1002&7360&A341002;` — resolves DWM Alt-Tab/TV hotplug freezes and ensures games default to BC-160.
+- **Hybrid setups (Intel / AMD / NVIDIA) & Windows 11 MPO:**
+  - Headless BC-160 on WDDM 3.0+ (Intel UHD/Arc, AMD 5600G, AM5, NVIDIA): `KMD_HybridGraphicsLocalDisplaySupport=0`, `KMD_BackingStoreMgrEnabled=1`, `KMD_EnableDceVmSupport` removed, `HighPerfAdapter=1002&7360&A341002;`, plus automatic Windows MPO disable (`OverlayTestMode=5`) on Windows 11 — fixes games failing to launch on Win11 + Intel/Hybrid.
   - Legacy NVIDIA `<470` (Win10 GT 610, etc.) keeps `KMD_EnableDceVmSupport=1` and `KMD_BackingStoreMgrEnabled=0`.
+  - Disabling Hybrid Mode restores `KMD_EnableDceVmSupport=1`, `KMD_BackingStoreMgrEnabled=0`, and Mini-DP DAL flags cleanly and preserves user-pinned Mini-DP across hotfixes.
   - Secondary AMD GPUs install side-by-side (`amduw23g-206915-0f6fb46c` isolated from `amdwddmg` / `amdkmdag` / `amduw23g`).
 - **Mini-DP, `1002:AB38` Audio & Sleep:**
   - Direct Mini-DP sets `KMD_EnableDceVmSupport=1`, `KMD_BackingStoreMgrEnabled=0`, `KMD_EnableSeamlessBoot=0`, `DalDisableBootOptimizations=1`, `DalEnableHblankBorrow=1`.
   - Enables S4 Hibernate (`powercfg /hibernate on`, `HiberbootEnabled=0`, `ShowHibernateOption=1`) and `BC160_AudioEndpoint_Recover` task for ultrawide audio endpoint recovery on logon.
-- **Resident Evil Requiem (`re9.exe`) & UI:** automatic `config.ini` tuning (`TightFitShaderCache=Enable`, `EcoShaderCache=True`, thread cap on `<= 16 GB` RAM), `D3DSCache` cleanup, and fixed `BC160_Updater.exe` tray-restore / blank-tab bug.
+- **Diagnostics, Resident Evil Requiem (`re9.exe`) & UI:** timeout-isolated DX12/Vulkan/OpenGL/ADL/VR probes (fixes `exit=-2`), UTF-8 Event Log, `FSR 4.1.2 Navi 12` Readiness detection, hotfix folder safety, and automatic `re9.exe` `config.ini` tuning.
 - **Localization:** 11 languages, shared setting in `HKCU\Software\BC160_Software\UiLang` for both Installer and `AMD BC-160 Software`.
 
 </details>

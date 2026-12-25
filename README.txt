@@ -1,20 +1,17 @@
-AMD BC-160 Native WHQL 26.11.2 (v4.0.8) — by @Ex1zeQuat
-===============================================================================
+AMD BC-160 Driver All-in-One v4.1.2 (WHQL 26.12.1) — by @Ex1zeQuat
+====================================================================
 
-УСТАНОВКА:
+УСТАНОВКА / INSTALL:
   1. Запустите BC160_Installer.exe от имени администратора.
-  2. Выберите параметры и нажмите «УСТАНОВИТЬ ДРАЙВЕР».
+  2. Нажмите «УСТАНОВИТЬ ДРАЙВЕР» (язык меняется во вкладке «НАСТРОЙКИ»).
   3. Перезагрузите ПК.
 
-СОСТАВ ПАКЕТА:
-  - Официальное ядро Microsoft WHQL 26.11.2 (32.0.21045.29003, WDDM 3.2)
-    для BC-160 (Mini-DP / AM5 / Intel / NVIDIA), DX12 SM 6.8, Vulkan 1.4,
-    OpenGL 4.6, Adrenalin 26.11.2 и ReLive.
-  - Автодокачка WHQL-драйвера с Microsoft Update Catalog для второй видеокарты
-    или встройки AMD (Vega, Polaris, R7/R9, RDNA 3/4) — ставится параллельно.
-  - Встроенный переключатель FSR 4.1.2 (Lite / Full / Stock AMD для античитов)
-    и автоматические фиксы совместимости DX12-игр.
-  - Анлокер звука по Mini-DP/HDMI (Tools\BC160-Audio-Unlocker).
-  - MorePowerTool для BC-160 (Tools\MorePowerTool).
-  - Центр управления и обновлений (BC160_Updater.exe) — также доступен через
-    ПКМ на Рабочем столе («AMD BC-160 Software»).
+СОСТАВ / INCLUDED:
+  - AMD Adrenalin 26.12.1 WHQL (32.0.21045.35002, WDDM 3.2) для AMD BC-160.
+  - Автодокачка WHQL-драйвера с Microsoft Catalog для второй GPU/встройки AMD.
+  - Авто-FSR 4.1.2: быстрый режим Navi 12 + переключение на стоковые Lite / Full (без трея, пропускает античиты и OptiScaler, WHQL не трогается).
+  - Нативные функции Adrenalin: переключатель/метрика FSR 4 и метрика задержки System Lag / Anti-Lag 2 (Alt+Shift+L).
+  - Авто-фикс Windows 11 MPO для гибридных систем (Intel / AM5 / NVIDIA) и корректное переключение Hybrid <-> Mini-DP.
+  - Анлокер звука Mini-DP (Tools\BC160-Audio-Unlocker).
+  - MorePowerTool (Tools\MorePowerTool).
+  - AMD BC-160 Software (BC160_Updater.exe) — обновления, бэкапы, аудит, языки.

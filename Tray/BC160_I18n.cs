@@ -97,7 +97,7 @@ namespace BC160I18n
 
             d["ru"] = new Dictionary<string, string> {
                 // Installer tabs & window
-                {"inst_title", "AMD BC-160 — Установщик драйвера v4.1.1"},
+                {"inst_title", "AMD BC-160 — Установщик драйвера v4.1.2"},
                 {"tab_install", "УСТАНОВКА"},
                 {"tab_ready", "ПРОВЕРКА ПК"},
                 {"tab_tools", "ИНСТРУМЕНТЫ"},
@@ -155,7 +155,7 @@ namespace BC160I18n
                 {"tool_wipe_desc", "Удалить видеодрайверы AMD и кэш"},
                 {"tool_wipe_btn", "УДАЛИТЬ ДРАЙВЕРЫ"},
                 {"tog_hybrid", "Слепая карта без монитора (Hybrid)"},
-                {"tog_mpo", "Отключить Windows MPO (фикс полос AM5)"},
+                {"tog_mpo", "Отключить Windows MPO (фикс Win11 / Intel / AM5)"},
                 {"tog_bootwake", "AM5 BootWake (авто-сброс Кода 43)"},
                 {"fsr_hdr", "FSR 4.1.2 (АВТО-ПРОКСИ) — "},
                 {"btn_fsr_off", "ВЫКЛ FSR 4"},
@@ -224,7 +224,7 @@ namespace BC160I18n
             };
 
             d["en"] = new Dictionary<string, string> {
-                {"inst_title", "AMD BC-160 — Driver Installer v4.1.1"},
+                {"inst_title", "AMD BC-160 — Driver Installer v4.1.2"},
                 {"tab_install", "INSTALL"},
                 {"tab_ready", "READINESS"},
                 {"tab_tools", "TOOLS"},
@@ -277,7 +277,7 @@ namespace BC160I18n
                 {"tool_wipe_desc", "Remove AMD display drivers and cache"},
                 {"tool_wipe_btn", "WIPE DRIVERS"},
                 {"tog_hybrid", "Headless render mode (Hybrid)"},
-                {"tog_mpo", "Disable Windows MPO (AM5 fix)"},
+                {"tog_mpo", "Disable Windows MPO (Win11 / Intel / AM5 fix)"},
                 {"tog_bootwake", "AM5 BootWake (Code 43 fix)"},
                 {"fsr_hdr", "FSR 4.1.2 (AUTO-PROXY) — "},
                 {"btn_fsr_off", "FSR 4 OFF"},
@@ -344,7 +344,7 @@ namespace BC160I18n
             };
 
             d["uk"] = new Dictionary<string, string> {
-                {"inst_title", "AMD BC-160 — Інсталятор драйвера v4.1.1"},
+                {"inst_title", "AMD BC-160 — Інсталятор драйвера v4.1.2"},
                 {"tab_install", "ВСТАНОВЛЕННЯ"}, {"tab_ready", "ПЕРЕВІРКА ПК"}, {"tab_tools", "ІНСТРУМЕНТИ"},
                 {"tab_verify", "АУДИТ"}, {"tab_settings", "НАЛАШТУВАННЯ"}, {"upd_title", "AMD BC-160 Software"},
                 {"tab_updates", "ОНОВЛЕННЯ"}, {"tab_backups", "БЕКАПИ"}, {"tab_system", "СИСТЕМА"},
@@ -374,7 +374,7 @@ namespace BC160I18n
                 {"tool_audio_desc", "Звук по Mini-DP / HDMI (UEFI AB38)"}, {"tool_audio_btn", "АНЛОКЕР ЗВУКУ"},
                 {"tool_inst_desc", "Відкрити інсталятор драйвера"}, {"tool_inst_btn", "ІНСТАЛЯТОР"},
                 {"tool_wipe_desc", "Видалити драйвери AMD і кеш"}, {"tool_wipe_btn", "ВИДАЛИТИ ДРАЙВЕРИ"},
-                {"tog_hybrid", "Режим без монітора (Hybrid)"}, {"tog_mpo", "Вимкнути Windows MPO (AM5)"},
+                {"tog_hybrid", "Режим без монітора (Hybrid)"}, {"tog_mpo", "Вимкнути Windows MPO (Win11 / Intel / AM5)"},
                 {"tog_bootwake", "AM5 BootWake (скидання Коду 43)"},
                 {"fsr_hdr", "FSR 4.1.2 (АВТО-ПРОКСІ) — "}, {"btn_fsr_off", "ВИМК FSR 4"},
                 {"btn_scan_games", "СКАНУВАТИ ІГРИ"}, {"btn_add_game", "ДОДАТИ ГРУ..."}, {"btn_updater", "ОНОВЛЕННЯ ТА БЕКАПИ"},
@@ -407,7 +407,7 @@ namespace BC160I18n
             };
 
             d["zh"] = new Dictionary<string, string> {
-                {"inst_title", "AMD BC-160 — 驱动安装程序 v4.1.1"},
+                {"inst_title", "AMD BC-160 — 驱动安装程序 v4.1.2"},
                 {"tab_install", "安装"}, {"tab_ready", "兼容性"}, {"tab_tools", "工具"},
                 {"tab_verify", "校验"}, {"tab_settings", "设置"}, {"upd_title", "AMD BC-160 Software"},
                 {"tab_updates", "更新"}, {"tab_backups", "备份"}, {"tab_system", "系统"},
@@ -437,7 +437,7 @@ namespace BC160I18n
                 {"tool_audio_desc", "启用 Mini-DP / HDMI 音频 (UEFI AB38)"}, {"tool_audio_btn", "音频解锁"},
                 {"tool_inst_desc", "打开驱动安装程序"}, {"tool_inst_btn", "安装程序"},
                 {"tool_wipe_desc", "清除所有 AMD 显卡驱动与缓存"}, {"tool_wipe_btn", "清除驱动"},
-                {"tog_hybrid", "无显示器副卡渲染模式 (Hybrid)"}, {"tog_mpo", "禁用 Windows MPO (AM5 修复)"},
+                {"tog_hybrid", "无显示器副卡渲染模式 (Hybrid)"}, {"tog_mpo", "禁用 Windows MPO (Win11 / Intel / AM5 修复)"},
                 {"tog_bootwake", "AM5 BootWake（开机清除代码 43）"},
                 {"fsr_hdr", "FSR 4.1.2（自动代理）— "}, {"btn_fsr_off", "关闭 FSR 4"},
                 {"btn_scan_games", "扫描游戏"}, {"btn_add_game", "添加游戏..."}, {"btn_updater", "更新与备份"},
@@ -470,7 +470,7 @@ namespace BC160I18n
             };
 
             d["ja"] = new Dictionary<string, string> {
-                {"inst_title", "AMD BC-160 — ドライバインストーラー v4.1.1"},
+                {"inst_title", "AMD BC-160 — ドライバインストーラー v4.1.2"},
                 {"tab_install", "インストール"}, {"tab_ready", "互換性"}, {"tab_tools", "ツール"},
                 {"tab_verify", "検証"}, {"tab_settings", "設定"}, {"upd_title", "AMD BC-160 Software"},
                 {"tab_updates", "更新"}, {"tab_backups", "バックアップ"}, {"tab_system", "システム"},
@@ -500,7 +500,7 @@ namespace BC160I18n
                 {"tool_audio_desc", "Mini-DP / HDMI 音声を有効化 (UEFI AB38)"}, {"tool_audio_btn", "音声アンロック"},
                 {"tool_inst_desc", "インストーラーを開く"}, {"tool_inst_btn", "インストーラー"},
                 {"tool_wipe_desc", "AMD グラフィックドライバとキャッシュを削除"}, {"tool_wipe_btn", "ドライバ削除"},
-                {"tog_hybrid", "ヘッドレス描画モード (Hybrid)"}, {"tog_mpo", "Windows MPO を無効化 (AM5対策)"},
+                {"tog_hybrid", "ヘッドレス描画モード (Hybrid)"}, {"tog_mpo", "Windows MPO を無効化 (Win11 / Intel / AM5 対策)"},
                 {"tog_bootwake", "AM5 BootWake (コード43対策)"},
                 {"fsr_hdr", "FSR 4.1.2（自動プロキシ）— "}, {"btn_fsr_off", "FSR 4 オフ"},
                 {"btn_scan_games", "ゲームをスキャン"}, {"btn_add_game", "ゲームを追加..."}, {"btn_updater", "更新とバックアップ"},
@@ -533,7 +533,7 @@ namespace BC160I18n
             };
 
             d["ko"] = new Dictionary<string, string> {
-                {"inst_title", "AMD BC-160 — 드라이버 설치 프로그램 v4.1.1"},
+                {"inst_title", "AMD BC-160 — 드라이버 설치 프로그램 v4.1.2"},
                 {"tab_install", "설치"}, {"tab_ready", "호환성"}, {"tab_tools", "도구"},
                 {"tab_verify", "검사"}, {"tab_settings", "설정"}, {"upd_title", "AMD BC-160 Software"},
                 {"tab_updates", "업데이트"}, {"tab_backups", "백업"}, {"tab_system", "시스템"},
@@ -563,7 +563,7 @@ namespace BC160I18n
                 {"tool_audio_desc", "Mini-DP / HDMI 오디오 활성화 (UEFI AB38)"}, {"tool_audio_btn", "오디오 잠금해제"},
                 {"tool_inst_desc", "드라이버 설치 프로그램 열기"}, {"tool_inst_btn", "설치 프로그램"},
                 {"tool_wipe_desc", "AMD 그래픽 드라이버 및 캐시 제거"}, {"tool_wipe_btn", "드라이버 제거"},
-                {"tog_hybrid", "모니터 미연결 렌더 모드 (Hybrid)"}, {"tog_mpo", "Windows MPO 비활성화 (AM5)"},
+                {"tog_hybrid", "모니터 미연결 렌더 모드 (Hybrid)"}, {"tog_mpo", "Windows MPO 비활성화 (Win11 / Intel / AM5)"},
                 {"tog_bootwake", "AM5 BootWake (코드 43 복구)"},
                 {"fsr_hdr", "FSR 4.1.2 (자동 프록시) — "}, {"btn_fsr_off", "FSR 4 끄기"},
                 {"btn_scan_games", "게임 스캔"}, {"btn_add_game", "게임 추가..."}, {"btn_updater", "업데이트 및 백업"},
@@ -596,7 +596,7 @@ namespace BC160I18n
             };
 
             d["es"] = new Dictionary<string, string> {
-                {"inst_title", "AMD BC-160 — Instalador de controlador v4.1.1"},
+                {"inst_title", "AMD BC-160 — Instalador de controlador v4.1.2"},
                 {"tab_install", "INSTALAR"}, {"tab_ready", "SISTEMA"}, {"tab_tools", "HERRAMIENTAS"},
                 {"tab_verify", "AUDITORÍA"}, {"tab_settings", "AJUSTES"}, {"upd_title", "AMD BC-160 Software"},
                 {"tab_updates", "ACTUALIZAR"}, {"tab_backups", "COPIAS"}, {"tab_system", "INFO"},
@@ -626,7 +626,7 @@ namespace BC160I18n
                 {"tool_audio_desc", "Audio Mini-DP / HDMI (UEFI AB38)"}, {"tool_audio_btn", "AUDIO UNLOCK"},
                 {"tool_inst_desc", "Abrir instalador de driver"}, {"tool_inst_btn", "INSTALADOR"},
                 {"tool_wipe_desc", "Eliminar drivers AMD y caché"}, {"tool_wipe_btn", "BORRAR DRIVERS"},
-                {"tog_hybrid", "Modo sin monitor (Hybrid)"}, {"tog_mpo", "Desactivar Windows MPO (AM5)"},
+                {"tog_hybrid", "Modo sin monitor (Hybrid)"}, {"tog_mpo", "Desactivar Windows MPO (Win11 / Intel / AM5)"},
                 {"tog_bootwake", "AM5 BootWake (Código 43)"},
                 {"fsr_hdr", "FSR 4.1.2 (AUTO-PROXY) — "}, {"btn_fsr_off", "FSR 4 OFF"},
                 {"btn_scan_games", "ESCANEAR JUEGOS"}, {"btn_add_game", "AÑADIR JUEGO..."}, {"btn_updater", "ACTUALIZAR Y COPIAS"},
@@ -659,7 +659,7 @@ namespace BC160I18n
             };
 
             d["pt"] = new Dictionary<string, string> {
-                {"inst_title", "AMD BC-160 — Instalador de Driver v4.1.1"},
+                {"inst_title", "AMD BC-160 — Instalador de Driver v4.1.2"},
                 {"tab_install", "INSTALAR"}, {"tab_ready", "SISTEMA"}, {"tab_tools", "FERRAMENTAS"},
                 {"tab_verify", "AUDITORIA"}, {"tab_settings", "AJUSTES"}, {"upd_title", "AMD BC-160 Software"},
                 {"tab_updates", "ATUALIZAR"}, {"tab_backups", "BACKUPS"}, {"tab_system", "INFO"},
@@ -689,7 +689,7 @@ namespace BC160I18n
                 {"tool_audio_desc", "Áudio Mini-DP / HDMI (UEFI AB38)"}, {"tool_audio_btn", "ÁUDIO UNLOCK"},
                 {"tool_inst_desc", "Abrir instalador de driver"}, {"tool_inst_btn", "INSTALADOR"},
                 {"tool_wipe_desc", "Remover drivers AMD e cache"}, {"tool_wipe_btn", "REMOVER DRIVERS"},
-                {"tog_hybrid", "Modo sem monitor (Hybrid)"}, {"tog_mpo", "Desativar Windows MPO (AM5)"},
+                {"tog_hybrid", "Modo sem monitor (Hybrid)"}, {"tog_mpo", "Desativar Windows MPO (Win11 / Intel / AM5)"},
                 {"tog_bootwake", "AM5 BootWake (Código 43)"},
                 {"fsr_hdr", "FSR 4.1.2 (AUTO-PROXY) — "}, {"btn_fsr_off", "FSR 4 OFF"},
                 {"btn_scan_games", "ESCANEAR JOGOS"}, {"btn_add_game", "ADICIONAR JOGO..."}, {"btn_updater", "ATUALIZAR E BACKUPS"},
@@ -722,7 +722,7 @@ namespace BC160I18n
             };
 
             d["tr"] = new Dictionary<string, string> {
-                {"inst_title", "AMD BC-160 — Sürücü Yükleyici v4.1.1"},
+                {"inst_title", "AMD BC-160 — Sürücü Yükleyici v4.1.2"},
                 {"tab_install", "KURULUM"}, {"tab_ready", "UYUMLULUK"}, {"tab_tools", "ARAÇLAR"},
                 {"tab_verify", "DENETİM"}, {"tab_settings", "AYARLAR"}, {"upd_title", "AMD BC-160 Software"},
                 {"tab_updates", "GÜNCELLEME"}, {"tab_backups", "YEDEKLER"}, {"tab_system", "SİSTEM"},
@@ -752,7 +752,7 @@ namespace BC160I18n
                 {"tool_audio_desc", "Mini-DP / HDMI Sesi (UEFI AB38)"}, {"tool_audio_btn", "SES AÇICI"},
                 {"tool_inst_desc", "Sürücü yükleyiciyi aç"}, {"tool_inst_btn", "YÜKLEYİCİ"},
                 {"tool_wipe_desc", "AMD sürücülerini ve önbelleği temizle"}, {"tool_wipe_btn", "SÜRÜCÜLERİ SİL"},
-                {"tog_hybrid", "Monitörsüz render modu (Hybrid)"}, {"tog_mpo", "Windows MPO kapat (AM5)"},
+                {"tog_hybrid", "Monitörsüz render modu (Hybrid)"}, {"tog_mpo", "Windows MPO kapat (Win11 / Intel / AM5)"},
                 {"tog_bootwake", "AM5 BootWake (Kod 43)"},
                 {"fsr_hdr", "FSR 4.1.2 (OTO-PROXY) — "}, {"btn_fsr_off", "FSR 4 KAPAT"},
                 {"btn_scan_games", "OYUNLARI TARA"}, {"btn_add_game", "OYUN EKLE..."}, {"btn_updater", "GÜNCELLEME & YEDEK"},
@@ -785,7 +785,7 @@ namespace BC160I18n
             };
 
             d["de"] = new Dictionary<string, string> {
-                {"inst_title", "AMD BC-160 — Treiber-Installer v4.1.1"},
+                {"inst_title", "AMD BC-160 — Treiber-Installer v4.1.2"},
                 {"tab_install", "INSTALLIEREN"}, {"tab_ready", "SYSTEMCHECK"}, {"tab_tools", "WERKZEUGE"},
                 {"tab_verify", "PRÜFUNG"}, {"tab_settings", "EINSTELLUNGEN"}, {"upd_title", "AMD BC-160 Software"},
                 {"tab_updates", "UPDATES"}, {"tab_backups", "BACKUPS"}, {"tab_system", "SYSTEM"},
@@ -815,7 +815,7 @@ namespace BC160I18n
                 {"tool_audio_desc", "Mini-DP / HDMI Audio (UEFI AB38)"}, {"tool_audio_btn", "AUDIO UNLOCK"},
                 {"tool_inst_desc", "Treiber-Installer öffnen"}, {"tool_inst_btn", "INSTALLER"},
                 {"tool_wipe_desc", "AMD-Grafiktreiber und Cache entfernen"}, {"tool_wipe_btn", "TREIBER LÖSCHEN"},
-                {"tog_hybrid", "Headless-Modus ohne Monitor (Hybrid)"}, {"tog_mpo", "Windows MPO deaktivieren (AM5)"},
+                {"tog_hybrid", "Headless-Modus ohne Monitor (Hybrid)"}, {"tog_mpo", "Windows MPO deaktivieren (Win11 / Intel / AM5)"},
                 {"tog_bootwake", "AM5 BootWake (Code 43)"},
                 {"fsr_hdr", "FSR 4.1.2 (AUTO-PROXY) — "}, {"btn_fsr_off", "FSR 4 AUS"},
                 {"btn_scan_games", "SPIELE SCANNEN"}, {"btn_add_game", "SPIEL HINZUFÜGEN..."}, {"btn_updater", "UPDATES & BACKUPS"},
@@ -848,7 +848,7 @@ namespace BC160I18n
             };
 
             d["fr"] = new Dictionary<string, string> {
-                {"inst_title", "AMD BC-160 — Installateur v4.1.1"},
+                {"inst_title", "AMD BC-160 — Installateur v4.1.2"},
                 {"tab_install", "INSTALLER"}, {"tab_ready", "COMPATIBILITÉ"}, {"tab_tools", "OUTILS"},
                 {"tab_verify", "AUDIT"}, {"tab_settings", "PARAMÈTRES"}, {"upd_title", "AMD BC-160 Software"},
                 {"tab_updates", "MISES À JOUR"}, {"tab_backups", "SAUVEGARDES"}, {"tab_system", "SYSTÈME"},
@@ -878,7 +878,7 @@ namespace BC160I18n
                 {"tool_audio_desc", "Audio Mini-DP / HDMI (UEFI AB38)"}, {"tool_audio_btn", "AUDIO UNLOCK"},
                 {"tool_inst_desc", "Ouvrir l'installateur"}, {"tool_inst_btn", "INSTALLATEUR"},
                 {"tool_wipe_desc", "Supprimer pilotes AMD et cache"}, {"tool_wipe_btn", "SUPPRIMER PILOTES"},
-                {"tog_hybrid", "Mode sans écran (Hybrid)"}, {"tog_mpo", "Désactiver Windows MPO (AM5)"},
+                {"tog_hybrid", "Mode sans écran (Hybrid)"}, {"tog_mpo", "Désactiver Windows MPO (Win11 / Intel / AM5)"},
                 {"tog_bootwake", "AM5 BootWake (Code 43)"},
                 {"fsr_hdr", "FSR 4.1.2 (AUTO-PROXY) — "}, {"btn_fsr_off", "FSR 4 OFF"},
                 {"btn_scan_games", "SCANNER JEUX"}, {"btn_add_game", "AJOUTER JEU..."}, {"btn_updater", "MAJ & SAUVEGARDES"},

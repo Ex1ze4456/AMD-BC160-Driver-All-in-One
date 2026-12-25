@@ -799,7 +799,7 @@ namespace BC160Installer
 
             _lblBrand = new Label
             {
-                Text = "BC-160  |  v4.1.1",
+                Text = "BC-160  |  v4.1.2",
                 Font = Theme.FontBrand, ForeColor = Theme.TextPrimary, AutoSize = true, Location = new Point(62, 15), BackColor = Color.Transparent
             };
             _lblBrand.MouseDown += (s, e) => { if (e.Button == MouseButtons.Left) { ReleaseCapture(); SendMessage(Handle, WM_NCLBUTTONDOWN, HT_CAPTION, 0); } };

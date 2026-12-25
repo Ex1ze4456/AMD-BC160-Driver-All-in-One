@@ -1,0 +1,211 @@
+name: Build & Publish v4.1.2 Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Release version (without v prefix)'
+        required: true
+        default: '4.1.2'
+      base_tag:
+        description: 'Base release tag to inherit WHQL/Adrenalin/FSR4 assets from'
+        required: true
+        default: 'v4.1.1'
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Compile BC160_Installer.exe and BC160_Updater.exe (.NET 4.x x64)
+        shell: pwsh
+        run: |
+          $csc = 'C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe'
+          if (-not (Test-Path $csc)) { throw "csc.exe not found at $csc" }
+          New-Item -ItemType Directory -Path build_out -Force | Out-Null
+
+          & $csc /nologo /target:winexe /platform:x64 /optimize+ `
+            /win32manifest:Tray\app.manifest `
+            /out:build_out\BC160_Installer.exe `
+            /r:System.dll /r:System.Core.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll `
+            /r:System.Management.dll /r:System.Web.Extensions.dll `
+            Tray\BC160_Installer.cs Tray\BC160_I18n.cs Tray\BC160_Readiness.cs Tray\BC160_Readiness_I18n.cs
+          if ($LASTEXITCODE -ne 0) { throw "BC160_Installer.exe compilation failed ($LASTEXITCODE)" }
+
+          & $csc /nologo /target:winexe /platform:x64 /optimize+ `
+            /win32manifest:Tray\app.manifest `
+            /out:build_out\BC160_Updater.exe `
+            /r:System.dll /r:System.Core.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll `
+            /r:System.Management.dll /r:System.Web.Extensions.dll `
+            /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll `
+            Tray\BC160_Updater.cs Tray\BC160_I18n.cs Tray\BC160_Readiness.cs Tray\BC160_Readiness_I18n.cs
+          if ($LASTEXITCODE -ne 0) { throw "BC160_Updater.exe compilation failed ($LASTEXITCODE)" }
+
+          Get-Item build_out\*.exe | Format-Table Name, Length
+
+      - name: Download base release assets & repack v4.1.2 Hotfix ZIP + Full 7z
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ver = '${{ inputs.version }}'
+          $baseTag = '${{ inputs.base_tag }}'
+          $baseVer = $baseTag.TrimStart('v')
+
+          New-Item -ItemType Directory -Path work\base, work\hotfix, work\full, dist -Force | Out-Null
+
+          gh release download $baseTag --pattern "BC160-$baseTag-Hotfix-Patch.zip" --dir work\base
+          gh release download $baseTag --pattern "BC160-WHQL-AllInOne-26.12.1-Native-$baseTag.7z" --dir work\base
+
+          # 1) Build Hotfix Patch ZIP
+          Expand-Archive -Path "work\base\BC160-$baseTag-Hotfix-Patch.zip" -DestinationPath work\hotfix -Force
+          Copy-Item build_out\BC160_Installer.exe work\hotfix\BC160_Installer.exe -Force
+          Copy-Item build_out\BC160_Updater.exe   work\hotfix\BC160_Updater.exe -Force
+          New-Item -ItemType Directory -Path work\hotfix\Data\Updater -Force | Out-Null
+          Copy-Item build_out\BC160_Updater.exe   work\hotfix\Data\Updater\BC160_Updater.exe -Force
+          Copy-Item Scripts\Install_BC160_WHQL_v3.0.ps1   work\hotfix\Data\Install_BC160_WHQL_v3.0.ps1 -Force
+          Copy-Item Scripts\Collect_BC160_Diagnostics.ps1 work\hotfix\Data\Collect_BC160_Diagnostics.ps1 -Force
+          Copy-Item README.txt work\hotfix\README.txt -Force
+
+          $hotfixZip = (Resolve-Path dist).Path + "\BC160-v$ver-Hotfix-Patch.zip"
+          & 7z a -tzip -mx=9 "$hotfixZip" ".\work\hotfix\*" | Out-Null
+          if ($LASTEXITCODE -ne 0) { throw "7z zip failed" }
+
+          # 2) Build Full All-in-One 7z
+          & 7z x "work\base\BC160-WHQL-AllInOne-26.12.1-Native-$baseTag.7z" -owork\full -y | Out-Null
+          if ($LASTEXITCODE -ne 0) { throw "7z extract failed" }
+          $rootFolder = Get-ChildItem work\full -Directory | Select-Object -First 1
+          if (-not $rootFolder) { $fullDir = (Resolve-Path work\full).Path } else { $fullDir = $rootFolder.FullName }
+
+          Copy-Item build_out\BC160_Installer.exe (Join-Path $fullDir 'BC160_Installer.exe') -Force
+          Copy-Item build_out\BC160_Updater.exe   (Join-Path $fullDir 'BC160_Updater.exe') -Force
+          Copy-Item build_out\BC160_Updater.exe   (Join-Path $fullDir 'Data\Updater\BC160_Updater.exe') -Force
+          Copy-Item Scripts\Install_BC160_WHQL_v3.0.ps1   (Join-Path $fullDir 'Data\Install_BC160_WHQL_v3.0.ps1') -Force
+          Copy-Item Scripts\Collect_BC160_Diagnostics.ps1 (Join-Path $fullDir 'Data\Collect_BC160_Diagnostics.ps1') -Force
+          Copy-Item README.txt (Join-Path $fullDir 'README.txt') -Force
+
+          $targetDirName = "BC160-WHQL-AllInOne-26.12.1-Native-v$ver"
+          if ($rootFolder -and $rootFolder.Name -ne $targetDirName) {
+            Rename-Item -LiteralPath $rootFolder.FullName -NewName $targetDirName
+          }
+          $full7z = (Resolve-Path dist).Path + "\$targetDirName.7z"
+          Push-Location work\full
+          & 7z a -t7z -mx=5 -mmt=on "$full7z" "$targetDirName" | Out-Null
+          $rc7 = $LASTEXITCODE
+          Pop-Location
+          if ($rc7 -ne 0) { throw "7z pack failed ($rc7)" }
+
+          $hHot = (Get-FileHash $hotfixZip -Algorithm SHA256).Hash.ToUpper()
+          $sHot = (Get-Item $hotfixZip).Length
+          $hFull = (Get-FileHash $full7z -Algorithm SHA256).Hash.ToUpper()
+          $sFull = (Get-Item $full7z).Length
+
+          "HOTFIX_SHA=$hHot"  | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+          "HOTFIX_SIZE=$sHot" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+          "FULL_SHA=$hFull"   | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+          "FULL_SIZE=$sFull"  | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+          "HOTFIX_FILE=$hotfixZip" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+          "FULL_FILE=$full7z"      | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+
+          Write-Host "Hotfix: $sHot bytes | SHA256=$hHot"
+          Write-Host "Full  : $sFull bytes | SHA256=$hFull"
+
+      - name: Update update_manifest.json and push to main
+        shell: pwsh
+        run: |
+          $ver = '${{ inputs.version }}'
+          $tag = "v$ver"
+          $manifest = [ordered]@{
+            latest_version      = $ver
+            update_type         = 'hotfix'
+            force_clean_install = $false
+            wipe_old_package    = $false
+            preserve_sppt       = $true
+            base_version        = '4.1.0'
+            umd_version         = '26.12.1'
+            kmd_versions        = 'Native WHQL 26.12.1 (32.0.21045.35002)'
+            release_url         = "https://github.com/Ex1ze4456/AMD-BC160-Driver-All-in-One/releases/tag/$tag"
+            changelog_ru        = "• Обновление v4.1.2 — фиксы Windows 11 MPO, Mini-DP / Hybrid, диагностики и хотфиксов:`n• Авто-отключение Windows MPO (OverlayTestMode=5) на Windows 11 в гибридном режиме (Intel / AM5 / NVIDIA) — исправляет незапуск игр на Win11 + Intel.`n• Исправлен переключатель Hybrid Mode OFF: теперь корректно восстанавливает DceVm=1, BackingStore=0 и DAL-флаги для Mini-DP (без белого/чёрного экрана).`n• Исправлен запуск из папки хотфикса: не откатывает BC160_FSR4_Auto / Updater на v4.1.0 и сохраняет FSR 4.1.2 Navi 12.`n• Исправлены таймауты диагностики (exit=-2) на multi-GPU / виртуальных дисплеях, кодировка Event Log и отображение FSR 4 Navi 12 в проверке готовности."
+            changelog_en        = "• Update v4.1.2 — Windows 11 MPO, Mini-DP / Hybrid, diagnostics & hotfix fixes:`n• Auto-disables Windows MPO (OverlayTestMode=5) on Windows 11 hybrid/headless setups (Intel / AM5 / NVIDIA) — fixes games failing to launch on Win11 + Intel.`n• Fixed Hybrid Mode OFF toggle: now properly restores DceVm=1, BackingStore=0 & DAL flags for Mini-DP (prevents white/black screen).`n• Fixed running installer from hotfix folder: no longer rolls back BC160_FSR4_Auto / Updater to v4.1.0 and preserves FSR 4.1.2 Navi 12.`n• Fixed diagnostics timeout (exit=-2) on multi-GPU / virtual displays, UTF-8 Event Log encoding, and FSR 4 Navi 12 detection in Readiness check."
+            delta               = [ordered]@{
+              min_from_version = '4.1.0'
+              requires_offline = $false
+              fsr4_url         = "https://github.com/Ex1ze4456/AMD-BC160-Driver-All-in-One/releases/download/$tag/BC160-$tag-Hotfix-Patch.zip"
+              fsr4_sha256      = $env:HOTFIX_SHA
+              fsr4_size        = [int64]$env:HOTFIX_SIZE
+              clean_url        = "https://github.com/Ex1ze4456/AMD-BC160-Driver-All-in-One/releases/download/$tag/BC160-$tag-Hotfix-Patch.zip"
+              clean_sha256     = $env:HOTFIX_SHA
+              clean_size       = [int64]$env:HOTFIX_SIZE
+            }
+            full                = [ordered]@{
+              requires_offline = $true
+              fsr4_url         = "https://github.com/Ex1ze4456/AMD-BC160-Driver-All-in-One/releases/download/$tag/BC160-WHQL-AllInOne-26.12.1-Native-$tag.7z"
+              fsr4_sha256      = $env:FULL_SHA
+              fsr4_size        = [int64]$env:FULL_SIZE
+              clean_url        = "https://github.com/Ex1ze4456/AMD-BC160-Driver-All-in-One/releases/download/$tag/BC160-WHQL-AllInOne-26.12.1-Native-$tag.7z"
+              clean_sha256     = $env:FULL_SHA
+              clean_size       = [int64]$env:FULL_SIZE
+            }
+            log_upload_url      = 'https://bc160-log-relay.vercel.app/api/upload'
+            log_upload_urls     = @('https://bc160-log-relay.vercel.app/api/upload')
+          }
+          $json = $manifest | ConvertTo-Json -Depth 5
+          [System.IO.File]::WriteAllText((Join-Path $PWD 'update_manifest.json'), $json + "`r`n", (New-Object System.Text.UTF8Encoding($false)))
+
+          git config user.name 'Ex1ze4456'
+          git config user.email 'Ex1ze4456@users.noreply.github.com'
+          git add update_manifest.json
+          if ((git status --porcelain) -ne '') {
+            git commit -m "chore: update manifest for $tag"
+            git push origin main
+          }
+
+      - name: Publish GitHub Release v4.1.2
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ver = '${{ inputs.version }}'
+          $tag = "v$ver"
+          $notes = @"
+          ### Изменения в $tag (AMD Adrenalin 26.12.1 WHQL)
+          - **Фикс игр на Windows 11 + Intel / Hybrid (MPO):** автоматическое отключение Windows MPO (``OverlayTestMode=5``) в гибридном режиме на Win11 + обновлённая проверка и подпись переключателя под **Win11 / Intel / AM5**.
+          - **Фикс переключения Hybrid → Mini-DP:** отключение Hybrid Mode теперь корректно восстанавливает ``KMD_EnableDceVmSupport=1``, ``KMD_BackingStoreMgrEnabled=0`` и DAL-флаги (убирает белый/чёрный экран при переходе со второй GPU на Mini-DP), а хотфиксы сохраняют выбранный режим Mini-DP.
+          - **Фикс установки из папки хотфикса:** запуск установщика из распакованного ``Hotfix-Patch`` больше не откатывает ``BC160_FSR4_Auto.exe`` / ``BC160_Updater.exe`` на старую v4.1.0 и корректно ставит **FSR 4.1.2 Navi 12**.
+          - **Диагностика и проверка готовности:** устранён таймаут ``Collect_BC160_Diagnostics.ps1`` (``exit=-2``) на multi-GPU и виртуальных дисплеях, исправлена UTF-8 кодировка Event Log, реальная версия ОС в сводке и распознавание **FSR 4.1.2 Navi 12** в проверке готовности.
+          - **Быстрое обновление с v4.1.0 / v4.1.1:** нажмите «Обновить» в AMD BC-160 Software (``BC160_Updater.exe``) — скачается только патч **~22 МБ**.
+
+          ### What's New in $tag (EN)
+          - **Windows 11 + Intel / Hybrid game fix (MPO):** automatically disables Windows MPO (``OverlayTestMode=5``) on Win11 hybrid/headless setups, plus updated Readiness warning and toggle labels for **Win11 / Intel / AM5**.
+          - **Hybrid → Mini-DP toggle fix:** disabling Hybrid Mode now restores ``KMD_EnableDceVmSupport=1``, ``KMD_BackingStoreMgrEnabled=0``, and DAL flags (fixes white/black screen when switching from a secondary GPU to Mini-DP) and preserves user-pinned Mini-DP across hotfixes.
+          - **Hotfix folder install fix:** running the installer from an extracted ``Hotfix-Patch`` folder no longer downgrades ``BC160_FSR4_Auto.exe`` / ``BC160_Updater.exe`` to v4.1.0 and properly deploys **FSR 4.1.2 Navi 12**.
+          - **Diagnostics & Readiness fixes:** fixed ``Collect_BC160_Diagnostics.ps1`` timeout (``exit=-2``) on multi-GPU / virtual displays, UTF-8 Event Log encoding, real OS version reporting, and **FSR 4.1.2 Navi 12** recognition in Readiness check.
+          - **Fast delta update from v4.1.0 / v4.1.1:** click Update in AMD BC-160 Software (``BC160_Updater.exe``) — downloads only the **~22 MB** patch.
+
+          ---
+          **SHA-256:**
+          - ``BC160-WHQL-AllInOne-26.12.1-Native-$tag.7z``: ``$($env:FULL_SHA)``
+          - ``BC160-$tag-Hotfix-Patch.zip``: ``$($env:HOTFIX_SHA)``
+
+          **Поддержать проект / Donate:** [Donatty (https://donatty.com/ex1ze923)](https://donatty.com/ex1ze923) | **Telegram:** [@Ex1zeQuat](https://t.me/Ex1zeQuat)
+          "@
+          [System.IO.File]::WriteAllText('release_notes.md', $notes, (New-Object System.Text.UTF8Encoding($false)))
+
+          $exists = $false
+          try { gh release view $tag > $null 2>&1; if ($LASTEXITCODE -eq 0) { $exists = $true } } catch {}
+          if ($exists) {
+            gh release edit $tag --title "AMD BC-160 Native WHQL 26.12.1 $tag (Win11 MPO, Mini-DP & Diagnostics Fixes)" --notes-file release_notes.md
+            gh release upload $tag "$($env:HOTFIX_FILE)" "$($env:FULL_FILE)" --clobber
+          } else {
+            gh release create $tag "$($env:HOTFIX_FILE)" "$($env:FULL_FILE)" `
+              --title "AMD BC-160 Native WHQL 26.12.1 $tag (Win11 MPO, Mini-DP & Diagnostics Fixes)" `
+              --notes-file release_notes.md `
+              --latest
+          }

@@ -574,7 +574,7 @@ namespace BC160Readiness
                         int fm = -1;
                         try { using (var fk = Registry.CurrentUser.OpenSubKey(@"Software\BC160_FSR4", false)) if (fk != null && fk.GetValue("Mode") is int) fm = (int)fk.GetValue("Mode"); } catch { }
                         if (fm < 0) try { using (var fk = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\BC160_FSR4", false)) if (fk != null && fk.GetValue("Mode") is int) fm = (int)fk.GetValue("Mode"); } catch { }
-                        s.Fsr4Mode = fm == 2 ? "auto_full" : (fm == 1 ? "auto_lite" : "stock");
+                        s.Fsr4Mode = fm == 3 ? "auto_navi12" : (fm == 2 ? "auto_full" : (fm == 1 ? "auto_lite" : "stock"));
                     }
                     else if (patched)
                     {
@@ -836,9 +836,10 @@ namespace BC160Readiness
             // 14. Windows MPO & HAGS
             if (isHeadless)
             {
-                addLoc("DRIVER", s.MpoOverlay == 5 ? CheckStatus.Ok : CheckStatus.Info, RLoc.T("rt_mpo"),
+                bool win11MpoWarn = (s.OsBuild >= 22000 && s.MpoOverlay != 5);
+                addLoc("DRIVER", s.MpoOverlay == 5 ? CheckStatus.Ok : (win11MpoWarn ? CheckStatus.Warn : CheckStatus.Info), RLoc.T("rt_mpo"),
                     s.MpoOverlay == 5 ? RLoc.T("rc_mpo_off") : RLoc.T("rc_mpo_on"),
-                    s.MpoOverlay == 5 ? RLoc.T("rd_mpo_off") : RLoc.T("rd_mpo_on"), false);
+                    s.MpoOverlay == 5 ? RLoc.T("rd_mpo_off") : RLoc.T("rd_mpo_on"), win11MpoWarn);
                 if (s.HwSchMode == 2)
                     addLoc("SYSTEM", CheckStatus.Info, RLoc.T("rt_hags"), RLoc.T("rc_on") + " (HwSchMode=2)", RLoc.T("rd_hags_info"), false);
             }
@@ -857,8 +858,10 @@ namespace BC160Readiness
 
             if (!string.IsNullOrEmpty(s.BcDriverVer))
             {
-                bool autoFsr = (s.Fsr4Mode == "auto_lite" || s.Fsr4Mode == "auto_full");
-                string modeLbl = s.Fsr4Mode == "auto_full" ? "FULL" : (s.Fsr4Mode == "auto_lite" ? "LITE" : s.Fsr4Mode.ToUpperInvariant());
+                bool autoFsr = (s.Fsr4Mode == "auto_navi12" || s.Fsr4Mode == "auto_lite" || s.Fsr4Mode == "auto_full");
+                string modeLbl = s.Fsr4Mode == "auto_navi12" ? "NAVI 12"
+                    : (s.Fsr4Mode == "auto_full" ? "FULL"
+                    : (s.Fsr4Mode == "auto_lite" ? "LITE" : s.Fsr4Mode.ToUpperInvariant()));
                 bool legPatched = (s.Fsr4Mode == "lite" || s.Fsr4Mode == "full");
                 addLoc("SECURITY", !s.KmdSignedValid ? CheckStatus.Fail : (legPatched ? CheckStatus.Info : CheckStatus.Ok),
                     RLoc.T("rt_sig"),

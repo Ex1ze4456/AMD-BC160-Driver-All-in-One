@@ -310,7 +310,7 @@ namespace BC160Updater
     // =========================================================================
     internal sealed class LocalStatus
     {
-        public string PackageVersion = "4.1.1";
+        public string PackageVersion = "4.1.2";
         public string Edition        = "FSR4-Auto";
         public string BcKeyIndex     = "";
         public string BcKeyPath      = "";
@@ -1064,7 +1064,10 @@ namespace BC160Updater
                 if (string.Equals(full, root, StringComparison.OrdinalIgnoreCase)) return false;
                 return Directory.Exists(full)
                     && File.Exists(Path.Combine(full, "BC160_Installer.exe"))
-                    && File.Exists(Path.Combine(full, @"Data\Install_BC160_WHQL_v3.0.ps1"));
+                    && File.Exists(Path.Combine(full, @"Data\Install_BC160_WHQL_v3.0.ps1"))
+                    && (Directory.Exists(Path.Combine(full, @"Data\KMD_26.12.1"))
+                        || Directory.Exists(Path.Combine(full, @"Data\KMD_26.11.2"))
+                        || Directory.Exists(Path.Combine(full, @"Data\KMD_24.5.1_WDDM31")));
             }
             catch { return false; }
         }
@@ -1596,14 +1599,33 @@ namespace BC160Updater
             {
                 // Standalone fallback collector (pure C# + PowerShell one-shot)
                 sb.AppendLine("[1. SYSTEM & BC-160 SUMMARY]");
-                sb.AppendLine("  OS Version       : " + Environment.OSVersion);
+                string osReal = Environment.OSVersion.ToString();
+                try
+                {
+                    using (var cv = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\Windows NT\CurrentVersion", false))
+                    {
+                        if (cv != null)
+                        {
+                            string prod = (cv.GetValue("ProductName") as string) ?? "Windows";
+                            string disp = (cv.GetValue("DisplayVersion") as string) ?? "";
+                            string bld  = (cv.GetValue("CurrentBuildNumber") as string) ?? "";
+                            object ubr  = cv.GetValue("UBR");
+                            int bldNum = 0; int.TryParse(bld, out bldNum);
+                            if (bldNum >= 22000 && prod.IndexOf("Windows 10", StringComparison.OrdinalIgnoreCase) >= 0)
+                                prod = prod.Replace("Windows 10", "Windows 11");
+                            osReal = string.Format("{0} {1} (Build {2}.{3})", prod, disp, bld, ubr ?? 0).Trim();
+                        }
+                    }
+                }
+                catch { }
+                sb.AppendLine("  OS Version       : " + osReal);
                 sb.AppendLine("  GPU              : " + st.DriverDesc + " [Key " + st.BcKeyIndex + "]");
                 sb.AppendLine("  WHQL KMD         : " + st.DriverVer + " (" + st.KernelLabel + ") | INF: " + st.InfPath);
                 sb.AppendLine("  DriverStore      : " + st.DriverStoreDir);
                 sb.AppendLine("  UMD / FSR 4      : " + st.UmdVersion + " / " + st.Fsr4Mode);
                 sb.AppendLine("  SPPT             : " + (st.SpptBytes >= 1000 ? (st.SpptBytes + " bytes") : "None"));
-                sb.AppendLine("  DCE VM / DisWS   : KMD_EnableDceVmSupport=" + st.DceVm + " | DisableWorkstation=" + st.DisableWs);
-                sb.AppendLine("  OD8 Bridge       : " + st.HasOd8Bridge);
+                sb.AppendLine("  DCE VM / DisWS   : KMD_EnableDceVmSupport=" + st.DceVm + " | BackingStore=" + st.BackingStore + " | DisableWorkstation=" + st.DisableWs);
+                sb.AppendLine("  ADL / OD8        : " + (st.IsNative26 ? "Native ADL 26.12.1" : (st.HasOd8Bridge ? "OD8 Bridge Active" : "Native ADL")));
                 sb.AppendLine("  Mini-DP Audio    : " + st.DpAudioStatus);
                 sb.AppendLine();
 
@@ -1627,9 +1649,10 @@ namespace BC160Updater
                                     var u64  = k.GetValue("UserModeDriverName") as string[];
                                     sb.AppendLine(string.Format("  [{0}] {1} | Ver={2} | Inf={3} | Match={4}",
                                         sub, desc, k.GetValue("DriverVersion"), k.GetValue("InfPath"), k.GetValue("MatchingDeviceId")));
-                                    sb.AppendLine(string.Format("       SPPT={0}B | DCEVM={1} | DisWS={2} | ULPS={3} | Hybrid={4} | MultiAdp={5}",
-                                        sppt != null ? sppt.Length : 0, k.GetValue("KMD_EnableDceVmSupport"), k.GetValue("DisableWorkstation"),
-                                        k.GetValue("EnableUlps"), k.GetValue("KMD_HybridGraphicsSupport"), k.GetValue("KMD_EnableMultiadapter")));
+                                    sb.AppendLine(string.Format("       SPPT={0}B | DCEVM={1} | BackStore={2} | DisWS={3} | ULPS={4} | Hybrid={5} | LocalDisp={6} | MultiAdp={7}",
+                                        sppt != null ? sppt.Length : 0, k.GetValue("KMD_EnableDceVmSupport"), k.GetValue("KMD_BackingStoreMgrEnabled"),
+                                        k.GetValue("DisableWorkstation"), k.GetValue("EnableUlps"), k.GetValue("KMD_HybridGraphicsSupport"),
+                                        k.GetValue("KMD_HybridGraphicsLocalDisplaySupport"), k.GetValue("KMD_EnableMultiadapter")));
                                     if (u64 != null && u64.Length >= 4)
                                         sb.AppendLine("       DX12 UMD=" + u64[3]);
                                 }
@@ -1646,14 +1669,15 @@ namespace BC160Updater
                     try
                     {
                         var psi = new ProcessStartInfo("powershell.exe",
-                            "-NoProfile -Command \"$s=(Get-Date).AddDays(-7); Get-WinEvent -FilterHashtable @{LogName='System';Level=1,2,3;StartTime=$s} -MaxEvents 200 -EA 0 | ?{$_.Id -in 4101,4109,41,1001 -or $_.ProviderName -match 'Display|amduw23g|amdwddmg|DxgKrnl'} | Select -First 20 | %{'{0:yyyy-MM-dd HH:mm:ss} | ID={1} | {2} | {3}' -f $_.TimeCreated,$_.Id,$_.ProviderName,(($_.Message -replace '\\s+',' ').Substring(0,[Math]::Min(180,($_.Message -replace '\\s+',' ').Length)))}\"")
+                            "-NoProfile -Command \"[Console]::OutputEncoding=[Text.Encoding]::UTF8; $s=(Get-Date).AddDays(-7); Get-WinEvent -FilterHashtable @{LogName='System';Level=1,2,3;StartTime=$s} -MaxEvents 200 -EA 0 | ?{$_.Id -in 4101,4109,41,1001 -or $_.ProviderName -match 'Display|amduw23g|amdwddmg|DxgKrnl'} | Select -First 20 | %{'{0:yyyy-MM-dd HH:mm:ss} | ID={1} | {2} | {3}' -f $_.TimeCreated,$_.Id,$_.ProviderName,(($_.Message -replace '\\s+',' ').Substring(0,[Math]::Min(180,($_.Message -replace '\\s+',' ').Length)))}\"")
                         {
                             CreateNoWindow = true, UseShellExecute = false, RedirectStandardOutput = true, StandardOutputEncoding = Encoding.UTF8
                         };
                         using (var p = Process.Start(psi))
                         {
-                            string evOut = p.StandardOutput.ReadToEnd();
-                            p.WaitForExit(10000);
+                            var evTask = p.StandardOutput.ReadToEndAsync();
+                            if (!p.WaitForExit(10000)) { try { p.Kill(); } catch { } }
+                            string evOut = evTask.Wait(2000) ? evTask.Result : "";
                             sb.AppendLine(string.IsNullOrWhiteSpace(evOut) ? "  (None found)" : evOut.TrimEnd());
                         }
                     }
