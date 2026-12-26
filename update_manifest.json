@@ -1,5 +1,5 @@
 {
-  "latest_version": "4.1.2",
+  "latest_version": "4.1.3",
   "update_type": "hotfix",
   "force_clean_install": false,
   "wipe_old_package": false,
@@ -7,27 +7,27 @@
   "base_version": "4.1.0",
   "umd_version": "26.12.1",
   "kmd_versions": "Native WHQL 26.12.1 (32.0.21045.35002)",
-  "release_url": "https://github.com/Ex1ze4456/AMD-BC160-Driver-All-in-One/releases/tag/v4.1.2",
-  "changelog_ru": "• Обновление v4.1.2 — фиксы Windows 11 MPO, Mini-DP / Hybrid, диагностики и хотфиксов:\n• Авто-отключение Windows MPO (OverlayTestMode=5) на Windows 11 в гибридном режиме (Intel / AM5 / NVIDIA) — исправляет незапуск игр на Win11 + Intel.\n• Исправлен переключатель Hybrid Mode OFF: теперь корректно восстанавливает DceVm=1, BackingStore=0 и DAL-флаги для Mini-DP (без белого/чёрного экрана).\n• Исправлен запуск из папки хотфикса: не откатывает BC160_FSR4_Auto / Updater на v4.1.0 и сохраняет FSR 4.1.2 Navi 12.\n• Исправлены таймауты диагностики (exit=-2) на multi-GPU / виртуальных дисплеях, кодировка Event Log и отображение FSR 4 Navi 12 в проверке готовности.",
-  "changelog_en": "• Update v4.1.2 — Windows 11 MPO, Mini-DP / Hybrid, diagnostics & hotfix fixes:\n• Auto-disables Windows MPO (OverlayTestMode=5) on Windows 11 hybrid/headless setups (Intel / AM5 / NVIDIA) — fixes games failing to launch on Win11 + Intel.\n• Fixed Hybrid Mode OFF toggle: now properly restores DceVm=1, BackingStore=0 & DAL flags for Mini-DP (prevents white/black screen).\n• Fixed running installer from hotfix folder: no longer rolls back BC160_FSR4_Auto / Updater to v4.1.0 and preserves FSR 4.1.2 Navi 12.\n• Fixed diagnostics timeout (exit=-2) on multi-GPU / virtual displays, UTF-8 Event Log encoding, and FSR 4 Navi 12 detection in Readiness check.",
+  "release_url": "https://github.com/Ex1ze4456/AMD-BC160-Driver-All-in-One/releases/tag/v4.1.3",
+  "changelog_ru": "• Обновление v4.1.3 — восстановление цветопередачи (стоковый Windows MPO) + сохранение всех фиксов v4.1.2:\n• Возвращён стоковый Windows MPO по умолчанию (устраняет ухудшение цветопередачи / 10-бит / HDR в играх, появившееся в v4.1.2); при обновлении с v4.1.2 навязанный OverlayTestMode=5 снимается автоматически.\n• Ручное отключение Windows MPO в Инструментах (для Win11 / Intel / AM5 при незапуске игр) теперь запоминается и больше не сбрасывается при обновлениях.\n• Сохранены все исправления v4.1.2: корректный переход Hybrid -> Mini-DP, запуск из папки хотфикса без отката Navi 12 и диагностика без таймаута exit=-2.",
+  "changelog_en": "• Update v4.1.3 — restored display color quality (stock Windows MPO) + all v4.1.2 fixes:\n• Restored stock Windows MPO by default (fixes washed-out game colors / 10-bit / HDR regression introduced in v4.1.2); updating from v4.1.2 automatically removes the forced OverlayTestMode=5.\n• Manually disabling Windows MPO in Tools (for Win11 / Intel / AM5 game-launch issues) is now remembered and preserved across future updates.\n• Includes all v4.1.2 fixes: Hybrid -> Mini-DP toggle, hotfix-folder install without Navi 12 downgrade, and timeout-safe diagnostics.",
   "delta": {
     "min_from_version": "4.1.0",
     "requires_offline": false,
-    "fsr4_url": "https://github.com/Ex1ze4456/AMD-BC160-Driver-All-in-One/releases/download/v4.1.2/BC160-v4.1.2-Hotfix-Patch.zip",
-    "fsr4_sha256": "4F13DC47F042A866917058454227A96E85C21A1554A88791E7FAD5D27FF95601",
-    "fsr4_size": 22810145,
-    "clean_url": "https://github.com/Ex1ze4456/AMD-BC160-Driver-All-in-One/releases/download/v4.1.2/BC160-v4.1.2-Hotfix-Patch.zip",
-    "clean_sha256": "4F13DC47F042A866917058454227A96E85C21A1554A88791E7FAD5D27FF95601",
-    "clean_size": 22810145
+    "fsr4_url": "https://github.com/Ex1ze4456/AMD-BC160-Driver-All-in-One/releases/download/v4.1.3/BC160-v4.1.3-Hotfix-Patch.zip",
+    "fsr4_sha256": "DD2AE27B6EC080A83BC2F3B17A338589CAE2E89AA41E5CF1324BE5A086CFF7FD",
+    "fsr4_size": 22810377,
+    "clean_url": "https://github.com/Ex1ze4456/AMD-BC160-Driver-All-in-One/releases/download/v4.1.3/BC160-v4.1.3-Hotfix-Patch.zip",
+    "clean_sha256": "DD2AE27B6EC080A83BC2F3B17A338589CAE2E89AA41E5CF1324BE5A086CFF7FD",
+    "clean_size": 22810377
   },
   "full": {
     "requires_offline": true,
-    "fsr4_url": "https://github.com/Ex1ze4456/AMD-BC160-Driver-All-in-One/releases/download/v4.1.2/BC160-WHQL-AllInOne-26.12.1-Native-v4.1.2.7z",
-    "fsr4_sha256": "F6829A61D5AB4D879E86274D3A96E3B4D2FB738E017E9158122FDE1F9BD84AD0",
-    "fsr4_size": 1029415897,
-    "clean_url": "https://github.com/Ex1ze4456/AMD-BC160-Driver-All-in-One/releases/download/v4.1.2/BC160-WHQL-AllInOne-26.12.1-Native-v4.1.2.7z",
-    "clean_sha256": "F6829A61D5AB4D879E86274D3A96E3B4D2FB738E017E9158122FDE1F9BD84AD0",
-    "clean_size": 1029415897
+    "fsr4_url": "https://github.com/Ex1ze4456/AMD-BC160-Driver-All-in-One/releases/download/v4.1.3/BC160-WHQL-AllInOne-26.12.1-Native-v4.1.3.7z",
+    "fsr4_sha256": "179F056DD5DAB6A8B6F607902312F7B923C352AE5EB5FD574A5F2026CE929DC8",
+    "fsr4_size": 1029429972,
+    "clean_url": "https://github.com/Ex1ze4456/AMD-BC160-Driver-All-in-One/releases/download/v4.1.3/BC160-WHQL-AllInOne-26.12.1-Native-v4.1.3.7z",
+    "clean_sha256": "179F056DD5DAB6A8B6F607902312F7B923C352AE5EB5FD574A5F2026CE929DC8",
+    "clean_size": 1029429972
   },
   "log_upload_url": "https://bc160-log-relay.vercel.app/api/upload",
   "log_upload_urls": [
