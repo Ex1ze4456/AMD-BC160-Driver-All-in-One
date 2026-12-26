@@ -1,4 +1,4 @@
-AMD BC-160 Driver All-in-One v4.1.2 (WHQL 26.12.1) — by @Ex1zeQuat
+AMD BC-160 Driver All-in-One v4.1.3 (WHQL 26.12.1) — by @Ex1zeQuat
 ====================================================================
 
 УСТАНОВКА / INSTALL:
@@ -11,7 +11,7 @@ AMD BC-160 Driver All-in-One v4.1.2 (WHQL 26.12.1) — by @Ex1zeQuat
   - Автодокачка WHQL-драйвера с Microsoft Catalog для второй GPU/встройки AMD.
   - Авто-FSR 4.1.2: быстрый режим Navi 12 + переключение на стоковые Lite / Full (без трея, пропускает античиты и OptiScaler, WHQL не трогается).
   - Нативные функции Adrenalin: переключатель/метрика FSR 4 и метрика задержки System Lag / Anti-Lag 2 (Alt+Shift+L).
-  - Авто-фикс Windows 11 MPO для гибридных систем (Intel / AM5 / NVIDIA) и корректное переключение Hybrid <-> Mini-DP.
+  - Стоковый Windows MPO по умолчанию (полная цветопередача / 10-бит / HDR) + опциональный переключатель MPO (Win11 / Intel / AM5) в Инструментах.
   - Анлокер звука Mini-DP (Tools\BC160-Audio-Unlocker).
   - MorePowerTool (Tools\MorePowerTool).
   - AMD BC-160 Software (BC160_Updater.exe) — обновления, бэкапы, аудит, языки.

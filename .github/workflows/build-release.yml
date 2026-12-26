@@ -1,4 +1,4 @@
-name: Build & Publish v4.1.2 Release
+name: Build & Publish Release
 
 on:
   workflow_dispatch:
@@ -6,11 +6,11 @@ on:
       version:
         description: 'Release version (without v prefix)'
         required: true
-        default: '4.1.2'
+        default: '4.1.3'
       base_tag:
         description: 'Base release tag to inherit WHQL/Adrenalin/FSR4 assets from'
         required: true
-        default: 'v4.1.1'
+        default: 'v4.1.2'
 
 permissions:
   contents: write
@@ -142,8 +142,8 @@ jobs:
             umd_version         = '26.12.1'
             kmd_versions        = 'Native WHQL 26.12.1 (32.0.21045.35002)'
             release_url         = "https://github.com/Ex1ze4456/AMD-BC160-Driver-All-in-One/releases/tag/$tag"
-            changelog_ru        = "• Обновление v4.1.2 — фиксы Windows 11 MPO, Mini-DP / Hybrid, диагностики и хотфиксов:`n• Авто-отключение Windows MPO (OverlayTestMode=5) на Windows 11 в гибридном режиме (Intel / AM5 / NVIDIA) — исправляет незапуск игр на Win11 + Intel.`n• Исправлен переключатель Hybrid Mode OFF: теперь корректно восстанавливает DceVm=1, BackingStore=0 и DAL-флаги для Mini-DP (без белого/чёрного экрана).`n• Исправлен запуск из папки хотфикса: не откатывает BC160_FSR4_Auto / Updater на v4.1.0 и сохраняет FSR 4.1.2 Navi 12.`n• Исправлены таймауты диагностики (exit=-2) на multi-GPU / виртуальных дисплеях, кодировка Event Log и отображение FSR 4 Navi 12 в проверке готовности."
-            changelog_en        = "• Update v4.1.2 — Windows 11 MPO, Mini-DP / Hybrid, diagnostics & hotfix fixes:`n• Auto-disables Windows MPO (OverlayTestMode=5) on Windows 11 hybrid/headless setups (Intel / AM5 / NVIDIA) — fixes games failing to launch on Win11 + Intel.`n• Fixed Hybrid Mode OFF toggle: now properly restores DceVm=1, BackingStore=0 & DAL flags for Mini-DP (prevents white/black screen).`n• Fixed running installer from hotfix folder: no longer rolls back BC160_FSR4_Auto / Updater to v4.1.0 and preserves FSR 4.1.2 Navi 12.`n• Fixed diagnostics timeout (exit=-2) on multi-GPU / virtual displays, UTF-8 Event Log encoding, and FSR 4 Navi 12 detection in Readiness check."
+            changelog_ru        = "• Обновление v4.1.3 — восстановление цветопередачи (стоковый Windows MPO) + сохранение всех фиксов v4.1.2:`n• Возвращён стоковый Windows MPO по умолчанию (устраняет ухудшение цветопередачи / 10-бит / HDR в играх, появившееся в v4.1.2); при обновлении с v4.1.2 навязанный OverlayTestMode=5 снимается автоматически.`n• Ручное отключение Windows MPO в Инструментах (для Win11 / Intel / AM5 при незапуске игр) теперь запоминается и больше не сбрасывается при обновлениях.`n• Сохранены все исправления v4.1.2: корректный переход Hybrid -> Mini-DP, запуск из папки хотфикса без отката Navi 12 и диагностика без таймаута exit=-2."
+            changelog_en        = "• Update v4.1.3 — restored display color quality (stock Windows MPO) + all v4.1.2 fixes:`n• Restored stock Windows MPO by default (fixes washed-out game colors / 10-bit / HDR regression introduced in v4.1.2); updating from v4.1.2 automatically removes the forced OverlayTestMode=5.`n• Manually disabling Windows MPO in Tools (for Win11 / Intel / AM5 game-launch issues) is now remembered and preserved across future updates.`n• Includes all v4.1.2 fixes: Hybrid -> Mini-DP toggle, hotfix-folder install without Navi 12 downgrade, and timeout-safe diagnostics."
             delta               = [ordered]@{
               min_from_version = '4.1.0'
               requires_offline = $false
@@ -177,7 +177,7 @@ jobs:
             git push origin main
           }
 
-      - name: Publish GitHub Release v4.1.2
+      - name: Publish GitHub Release
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
@@ -186,36 +186,34 @@ jobs:
           $tag = "v$ver"
           $notes = @"
           ### Изменения в $tag (AMD Adrenalin 26.12.1 WHQL)
-          - **Фикс игр на Windows 11 + Intel / Hybrid (MPO):** автоматическое отключение Windows MPO (``OverlayTestMode=5``) в гибридном режиме на Win11 + обновлённая проверка и подпись переключателя под **Win11 / Intel / AM5**.
-          - **Фикс переключения Hybrid → Mini-DP:** отключение Hybrid Mode теперь корректно восстанавливает ``KMD_EnableDceVmSupport=1``, ``KMD_BackingStoreMgrEnabled=0`` и DAL-флаги (убирает белый/чёрный экран при переходе со второй GPU на Mini-DP), а хотфиксы сохраняют выбранный режим Mini-DP.
-          - **Фикс установки из папки хотфикса:** запуск установщика из распакованного ``Hotfix-Patch`` больше не откатывает ``BC160_FSR4_Auto.exe`` / ``BC160_Updater.exe`` на старую v4.1.0 и корректно ставит **FSR 4.1.2 Navi 12**.
-          - **Диагностика и проверка готовности:** устранён таймаут ``Collect_BC160_Diagnostics.ps1`` (``exit=-2``) на multi-GPU и виртуальных дисплеях, исправлена UTF-8 кодировка Event Log, реальная версия ОС в сводке и распознавание **FSR 4.1.2 Navi 12** в проверке готовности.
-          - **Быстрое обновление с v4.1.0 / v4.1.1:** нажмите «Обновить» в AMD BC-160 Software (``BC160_Updater.exe``) — скачается только патч **~22 МБ**.
+          - **Исправлена цветопередача в играх (Issue #3):** возвращён стоковый Windows MPO по умолчанию (полная поддержка 10-бит / HDR / ACM / Direct Flip, как в v4.1.1). При обновлении с v4.1.2 принудительный ``OverlayTestMode=5`` автоматически снимается.
+          - **Сохранение ручного отключения MPO:** если на Windows 11 (Intel / AM5 / Hybrid) игры не запускаются — отключите MPO в Инструментах; выбор запоминается и больше не сбрасывается при обновлениях.
+          - **Все исправления v4.1.2 включены:** фикс перехода Hybrid → Mini-DP, запуск из папки хотфикса без отката Navi 12, диагностика без таймаута ``exit=-2`` и распознавание **FSR 4.1.2 Navi 12**.
+          - **Быстрое обновление с v4.1.0 / v4.1.1 / v4.1.2:** нажмите «Обновить» в AMD BC-160 Software (``BC160_Updater.exe``) — скачается только патч **~22 МБ**.
 
           ### What's New in $tag (EN)
-          - **Windows 11 + Intel / Hybrid game fix (MPO):** automatically disables Windows MPO (``OverlayTestMode=5``) on Win11 hybrid/headless setups, plus updated Readiness warning and toggle labels for **Win11 / Intel / AM5**.
-          - **Hybrid → Mini-DP toggle fix:** disabling Hybrid Mode now restores ``KMD_EnableDceVmSupport=1``, ``KMD_BackingStoreMgrEnabled=0``, and DAL flags (fixes white/black screen when switching from a secondary GPU to Mini-DP) and preserves user-pinned Mini-DP across hotfixes.
-          - **Hotfix folder install fix:** running the installer from an extracted ``Hotfix-Patch`` folder no longer downgrades ``BC160_FSR4_Auto.exe`` / ``BC160_Updater.exe`` to v4.1.0 and properly deploys **FSR 4.1.2 Navi 12**.
-          - **Diagnostics & Readiness fixes:** fixed ``Collect_BC160_Diagnostics.ps1`` timeout (``exit=-2``) on multi-GPU / virtual displays, UTF-8 Event Log encoding, real OS version reporting, and **FSR 4.1.2 Navi 12** recognition in Readiness check.
-          - **Fast delta update from v4.1.0 / v4.1.1:** click Update in AMD BC-160 Software (``BC160_Updater.exe``) — downloads only the **~22 MB** patch.
+          - **Fixed game color quality regression (Issue #3):** restored stock Windows MPO by default (full 10-bit / HDR / ACM / Direct Flip pipeline, matching v4.1.1). Updating from v4.1.2 automatically removes the forced ``OverlayTestMode=5``.
+          - **Persistent manual MPO toggle:** if games fail to launch on Windows 11 (Intel / AM5 / Hybrid), disable MPO in Tools — your choice is now remembered and preserved across future updates.
+          - **Includes all v4.1.2 fixes:** Hybrid → Mini-DP toggle fix, hotfix folder install without Navi 12 downgrade, timeout-safe diagnostics (``exit=-2``), and **FSR 4.1.2 Navi 12** Readiness detection.
+          - **Fast delta update from v4.1.0 / v4.1.1 / v4.1.2:** click Update in AMD BC-160 Software (``BC160_Updater.exe``) — downloads only the **~22 MB** patch.
 
           ---
           **SHA-256:**
           - ``BC160-WHQL-AllInOne-26.12.1-Native-$tag.7z``: ``$($env:FULL_SHA)``
           - ``BC160-$tag-Hotfix-Patch.zip``: ``$($env:HOTFIX_SHA)``
 
-          **Поддержать проект / Donate:** [Donatty (https://donatty.com/ex1ze923)](https://donatty.com/ex1ze923) | **Telegram:** [@Ex1zeQuat](https://t.me/Ex1zeQuat)
+          **Поддержать проект / Donate:** [Donatty (https://donatty.com/ex1ze923)](https://donatty.com/ex1ze923) | **Telegram:** [@Ex1zeQuat](https://t.me/Ex1zeQuat) | **Автор / Author:** [@Ex1ze456](https://t.me/Ex1ze456)
           "@
           [System.IO.File]::WriteAllText('release_notes.md', $notes, (New-Object System.Text.UTF8Encoding($false)))
 
           $exists = $false
           try { gh release view $tag > $null 2>&1; if ($LASTEXITCODE -eq 0) { $exists = $true } } catch {}
           if ($exists) {
-            gh release edit $tag --title "AMD BC-160 Native WHQL 26.12.1 $tag (Win11 MPO, Mini-DP & Diagnostics Fixes)" --notes-file release_notes.md
+            gh release edit $tag --title "AMD BC-160 Native WHQL 26.12.1 $tag (Color / MPO Fix)" --notes-file release_notes.md
             gh release upload $tag "$($env:HOTFIX_FILE)" "$($env:FULL_FILE)" --clobber
           } else {
             gh release create $tag "$($env:HOTFIX_FILE)" "$($env:FULL_FILE)" `
-              --title "AMD BC-160 Native WHQL 26.12.1 $tag (Win11 MPO, Mini-DP & Diagnostics Fixes)" `
+              --title "AMD BC-160 Native WHQL 26.12.1 $tag (Color / MPO Fix)" `
               --notes-file release_notes.md `
               --latest
           }

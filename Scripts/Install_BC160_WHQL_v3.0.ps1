@@ -1610,13 +1610,6 @@ function Apply-PowerAndStabilityKnobs([bool]$IsAm5Kernel, [bool]$DirectDpMode = 
   Ensure-DceVmMiniDpFix -DirectDpMode:$DirectDpMode -HasAmdIgpu:$HasAmdIgpu
   if (-not $DirectDpMode) {
     Set-Bc160DefaultHighPerfGpu
-    # On Windows 11 (Build >= 22000) in Hybrid/Headless mode (Intel / NVIDIA / AMD iGPU), DWM MPO breaks cross-adapter game launch — disable MPO automatically!
-    if ([Environment]::OSVersion.Version.Build -ge 22000) {
-      try {
-        if (-not (Test-Path -LiteralPath 'HKLM:\SOFTWARE\Microsoft\Windows\Dwm')) { New-Item -Path 'HKLM:\SOFTWARE\Microsoft\Windows\Dwm' -Force | Out-Null }
-        Set-ItemProperty -Path 'HKLM:\SOFTWARE\Microsoft\Windows\Dwm' -Name 'OverlayTestMode' -Type DWord -Value 5 -Force -ErrorAction SilentlyContinue
-      } catch {}
-    }
   }
   $gdKey = 'HKLM:\SYSTEM\CurrentControlSet\Control\GraphicsDrivers'
   if (Test-Path -LiteralPath $gdKey) {
@@ -1749,12 +1742,6 @@ function Set-HybridMode([bool]$Enable, [bool]$IsAm5Kernel = $false) {
       } catch {}
     }
     Set-Bc160DefaultHighPerfGpu
-    if ([Environment]::OSVersion.Version.Build -ge 22000) {
-      try {
-        if (-not (Test-Path -LiteralPath 'HKLM:\SOFTWARE\Microsoft\Windows\Dwm')) { New-Item -Path 'HKLM:\SOFTWARE\Microsoft\Windows\Dwm' -Force | Out-Null }
-        Set-ItemProperty -Path 'HKLM:\SOFTWARE\Microsoft\Windows\Dwm' -Name 'OverlayTestMode' -Type DWord -Value 5 -Force -ErrorAction SilentlyContinue
-      } catch {}
-    }
     try { Ensure-WhqlSetupApiType; [Bc160WhqlBind]::FlushHklm() } catch {}
     Write-Host (T '  [OK] Режим вывода: Hybrid (Render-Only).' '  [OK] Display mode: Hybrid (Render-Only).') -ForegroundColor Green
   } else {
@@ -2582,7 +2569,7 @@ function Install-UpdaterApp([string]$EditionName = 'FSR4-Lite', [string]$KernelV
   }
   $validPackRoot = if ((Test-Path -LiteralPath (Join-Path $PackRoot 'BC160_Installer.exe')) -and (Test-Path -LiteralPath (Join-Path $PackRoot 'Data\KMD_26.12.1')) -and ($PackRoot.TrimEnd('\') -ne [IO.Path]::GetPathRoot($PackRoot).TrimEnd('\'))) { $PackRoot } else { '' }
   $verObj = [ordered]@{
-    version      = '4.1.2'
+    version      = '4.1.3'
     edition      = $EditionName
     kernel       = $KernelVer
     umd          = $SwVersion
@@ -3764,6 +3751,18 @@ if ($GuiAction) {
           }
         } catch {}
       }
+      # If upgrading from v4.1.2 (which forced OverlayTestMode=5 on Win11 Hybrid) and user did NOT manually disable MPO, restore stock MPO for full color/HDR
+      try {
+        $prevVf = Join-Path $CustomRoot 'installed_version.json'
+        if (Test-Path -LiteralPath $prevVf) {
+          $prevVo = Get-Content -LiteralPath $prevVf -Raw -Encoding UTF8 | ConvertFrom-Json
+          $userMpo = (Get-ItemProperty -Path 'HKLM:\SOFTWARE\BC160_Software' -Name 'UserDisabledMpo' -ErrorAction SilentlyContinue).UserDisabledMpo
+          if ($prevVo.version -eq '4.1.2' -and $userMpo -ne 1) {
+            Remove-ItemProperty -Path 'HKLM:\SOFTWARE\Microsoft\Windows\Dwm' -Name 'OverlayTestMode' -ErrorAction SilentlyContinue
+            Write-Host (T '  [OK] Восстановлен стоковый Windows MPO (исправляет цветопередачу после v4.1.2).' '  [OK] Restored stock Windows MPO (restores v4.1.1 color/HDR quality after v4.1.2).') -ForegroundColor Green
+          }
+        }
+      } catch {}
       Apply-PowerAndStabilityKnobs -IsAm5Kernel:$isAm5Now -DirectDpMode:$directDp -HasAmdIgpu:$hasAmd
       if (-not $directDp) {
         if ($isAm5Now) { Set-HybridMode -Enable:$false -IsAm5Kernel:$true }
@@ -3869,7 +3868,7 @@ if ($GuiAction) {
           } catch {}
         }
       }
-      $verObj = [ordered]@{ version = '4.1.2'; edition = $ed; kernel = $kv; umd = $SwVersion; install_dir = $safeDir; installed_at = (Get-Date -Format 'yyyy-MM-dd HH:mm:ss') }
+      $verObj = [ordered]@{ version = '4.1.3'; edition = $ed; kernel = $kv; umd = $SwVersion; install_dir = $safeDir; installed_at = (Get-Date -Format 'yyyy-MM-dd HH:mm:ss') }
       [System.IO.File]::WriteAllText((Join-Path $CustomRoot 'installed_version.json'), ($verObj | ConvertTo-Json -Depth 3), (New-Object System.Text.UTF8Encoding($false)))
       Write-Host '[PROGRESS:100]'
     }
@@ -3892,8 +3891,8 @@ if ($GuiAction) {
     'ToggleOd8Off'    { Sync-AdlAndTuningBridge -EnableBridge:$false; Write-Host '[PROGRESS:100]' }
     'ToggleHybridOn'  { Set-HybridMode -Enable:$true; Write-Host '[PROGRESS:100]' }
     'ToggleHybridOff' { Set-HybridMode -Enable:$false; Write-Host '[PROGRESS:100]' }
-    'ToggleMpoOff'    { Set-ItemProperty -Path 'HKLM:\SOFTWARE\Microsoft\Windows\Dwm' -Name 'OverlayTestMode' -Type DWord -Value 5 -Force; Write-Host '[OK] Windows MPO disabled (OverlayTestMode=5). Reboot to apply.'; Write-Host '[PROGRESS:100]' }
-    'ToggleMpoOn'     { Remove-ItemProperty -Path 'HKLM:\SOFTWARE\Microsoft\Windows\Dwm' -Name 'OverlayTestMode' -ErrorAction SilentlyContinue; Write-Host '[OK] Windows MPO restored to stock. Reboot to apply.'; Write-Host '[PROGRESS:100]' }
+    'ToggleMpoOff'    { if (-not (Test-Path 'HKLM:\SOFTWARE\BC160_Software')) { New-Item -Path 'HKLM:\SOFTWARE\BC160_Software' -Force | Out-Null }; Set-ItemProperty -Path 'HKLM:\SOFTWARE\BC160_Software' -Name 'UserDisabledMpo' -Type DWord -Value 1 -Force -ErrorAction SilentlyContinue; Set-ItemProperty -Path 'HKLM:\SOFTWARE\Microsoft\Windows\Dwm' -Name 'OverlayTestMode' -Type DWord -Value 5 -Force; Write-Host '[OK] Windows MPO disabled (OverlayTestMode=5). Reboot to apply.'; Write-Host '[PROGRESS:100]' }
+    'ToggleMpoOn'     { Remove-ItemProperty -Path 'HKLM:\SOFTWARE\BC160_Software' -Name 'UserDisabledMpo' -ErrorAction SilentlyContinue; Remove-ItemProperty -Path 'HKLM:\SOFTWARE\Microsoft\Windows\Dwm' -Name 'OverlayTestMode' -ErrorAction SilentlyContinue; Write-Host '[OK] Windows MPO restored to stock. Reboot to apply.'; Write-Host '[PROGRESS:100]' }
     'InstallBootWake' { Install-Am5BootWakeTask; Write-Host '[PROGRESS:100]' }
     'RemoveBootWake'  { Remove-Am5BootWakeTask; Write-Host '[PROGRESS:100]' }
     'VerifyEac'       { Invoke-LiveVerifyAndEac; Write-Host '[PROGRESS:100]' }

@@ -836,10 +836,9 @@ namespace BC160Readiness
             // 14. Windows MPO & HAGS
             if (isHeadless)
             {
-                bool win11MpoWarn = (s.OsBuild >= 22000 && s.MpoOverlay != 5);
-                addLoc("DRIVER", s.MpoOverlay == 5 ? CheckStatus.Ok : (win11MpoWarn ? CheckStatus.Warn : CheckStatus.Info), RLoc.T("rt_mpo"),
+                addLoc("DRIVER", s.MpoOverlay == 5 ? CheckStatus.Ok : CheckStatus.Info, RLoc.T("rt_mpo"),
                     s.MpoOverlay == 5 ? RLoc.T("rc_mpo_off") : RLoc.T("rc_mpo_on"),
-                    s.MpoOverlay == 5 ? RLoc.T("rd_mpo_off") : RLoc.T("rd_mpo_on"), win11MpoWarn);
+                    s.MpoOverlay == 5 ? RLoc.T("rd_mpo_off") : RLoc.T("rd_mpo_on"), false);
                 if (s.HwSchMode == 2)
                     addLoc("SYSTEM", CheckStatus.Info, RLoc.T("rt_hags"), RLoc.T("rc_on") + " (HwSchMode=2)", RLoc.T("rd_hags_info"), false);
             }
