@@ -1,4 +1,4 @@
-AMD BC-160 Driver All-in-One v4.2.0 (WHQL 26.12.1) — by @Ex1zeQuat
+AMD BC-160 Driver All-in-One v4.2.1 (WHQL 26.12.1) — by @Ex1zeQuat
 ====================================================================
 
 УСТАНОВКА / INSTALL:
@@ -8,11 +8,11 @@ AMD BC-160 Driver All-in-One v4.2.0 (WHQL 26.12.1) — by @Ex1zeQuat
 
 СОСТАВ / INCLUDED:
   - AMD Adrenalin 26.12.1 WHQL (32.0.21045.35002, WDDM 3.2) для AMD BC-160.
+  - Фикс зависаний игр на Windows 11 Hybrid (Intel UHD / AM5 / NVIDIA — «картинка виснет, звук идёт»): авто-отключение CASO/Displayable/KMD_MPO/IFlip/HwFlipQueue на бездисплейной BC-160 + SwapEffectUpgradeEnable=0 + HAGS=OFF без потери цветопередачи, плюс обновлённый переключатель MPO (OverlayTestMode=5 + DisableOverlays=1 для Win11 24H2/25H2).
   - Оптимизация производительности: MSI-Mode (MSISupported=1), кэш шейдеров Always On (UMD\ShaderCache=32 00), проверка реального ReBAR / BAR0 в Readiness и авто-разблокировка прав реестра (фикс белого экрана / SPPT).
   - Автодокачка WHQL-драйвера с Microsoft Catalog для второй GPU/встройки AMD.
   - Авто-FSR 4.1.2: быстрый режим Navi 12 + переключение на стоковые Lite / Full (без трея, пропускает античиты и OptiScaler, WHQL не трогается).
   - Нативные функции Adrenalin: переключатель/метрика FSR 4 и метрика задержки System Lag / Anti-Lag 2 (Alt+Shift+L).
-  - Стоковый Windows MPO по умолчанию (полная цветопередача / 10-бит / HDR) + опциональный переключатель MPO (Win11 / Intel / AM5) в Инструментах.
   - Анлокер звука Mini-DP (Tools\BC160-Audio-Unlocker).
   - MorePowerTool (Tools\MorePowerTool).
   - AMD BC-160 Software (BC160_Updater.exe) — обновления, бэкапы, аудит, языки.

@@ -13,9 +13,9 @@
 
 ## Русский
 
-### Скачать (`v4.2.0`)
+### Скачать (`v4.2.1`)
 
-**[BC160-WHQL-AllInOne-26.12.1-Native-v4.2.0.7z](https://github.com/Ex1ze4456/AMD-BC160-Driver-All-in-One/releases/download/v4.2.0/BC160-WHQL-AllInOne-26.12.1-Native-v4.2.0.7z)** *(~982 МБ — всё в одном архиве)*
+**[BC160-WHQL-AllInOne-26.12.1-Native-v4.2.1.7z](https://github.com/Ex1ze4456/AMD-BC160-Driver-All-in-One/releases/download/v4.2.1/BC160-WHQL-AllInOne-26.12.1-Native-v4.2.1.7z)** *(~982 МБ — всё в одном архиве)*
 
 Что внутри:
 - **AMD Adrenalin 26.12.1 (WHQL)** — без тестового режима и Radeon.ID, рабочая панель Adrenalin, разгон, полный **OpenCL / HIP / Vulkan**, стабильные частоты в нагрузке, **MSI-Mode** (минимум DPC-задержек), **Shader Cache Always On** (меньше статтеров), поддержка и проверка реального **ReBAR / SAM (BAR0)**, нативный статус **FSR 4 (`UPSCALE UPGRADE`)** и задержка **Anti-Lag 2** в оверлее, авто-разблокировка прав реестра (фикс белого экрана / SPPT). Карта отображается как **AMD BC-160**.
@@ -59,9 +59,9 @@ sudo reboot
 
 ## English
 
-### Download (`v4.2.0`)
+### Download (`v4.2.1`)
 
-**[BC160-WHQL-AllInOne-26.12.1-Native-v4.2.0.7z](https://github.com/Ex1ze4456/AMD-BC160-Driver-All-in-One/releases/download/v4.2.0/BC160-WHQL-AllInOne-26.12.1-Native-v4.2.0.7z)** *(~982 MB — all-in-one archive)*
+**[BC160-WHQL-AllInOne-26.12.1-Native-v4.2.1.7z](https://github.com/Ex1ze4456/AMD-BC160-Driver-All-in-One/releases/download/v4.2.1/BC160-WHQL-AllInOne-26.12.1-Native-v4.2.1.7z)** *(~982 MB — all-in-one archive)*
 
 Included:
 - **AMD Adrenalin 26.12.1 (WHQL)** — no Test Signing, no Radeon.ID, working Adrenalin panel, tuning, full **OpenCL / HIP / Vulkan**, stable clocks under load, **MSI-Mode** (lower DPC latency), **Shader Cache Always On** (less stutter), **ReBAR / SAM (BAR0)** support & detection, native **FSR 4 (`UPSCALE UPGRADE`)** status and **Anti-Lag 2** latency in overlay, and automatic GPU registry ACL unlock (white-screen / SPPT fix). Adapter name: **AMD BC-160**.
@@ -96,7 +96,7 @@ Standalone tools:
 ## Технические подробности / Technical Details
 
 <details>
-<summary>Развернуть технические детали v4.2.0 (RU)</summary>
+<summary>Развернуть технические детали v4.2.1 (RU)</summary>
 
 - **Драйвер:** официальный пакет **Adrenalin `26.12.1`** (`32.0.21045.35002`, `u0206915.inf`, `u0206915.cat`). `amdkmdag.sys` и все DLL в `DriverStore` остаются оригинальными с подписью Microsoft WHQL (`Status = Valid`). Перед `DiInstallDevice` восстанавливается стоковый `amdgcf.dat` (убирает предупреждение Windows «драйвер не подписан»), а патч `B026884\amdgcf.dat` (`0x7360`, ревизии `0xC0..0xC7`, `MetroHash64` BE `seed = 0`) применяется строго после `DiInstallDevice`.
 - **Чистая установка, OpenCL/Vulkan, производительность (MSI / ShaderCache / ReBAR) и права реестра:**
@@ -111,10 +111,12 @@ Standalone tools:
   - Фоновый мониторинг NTFS MFT/USN Journal определяет одиночные игры с `amd_fidelityfx_*.dll` и размещает рядом прокси (`~26 КБ`, резервный `version.dll` если `dxgi.dll` занят OptiScaler/ReShade, с защитой от двойного хука с OptiScaler).
   - Онлайн-игры с античитами (EAC, BattlEye, Vanguard, Faceit, ACE, nProtect, XIGNCODE, HoYoKProtect и др.) пропускаются.
   - Внутри процесса игры через `LdrRegisterDllNotification` патчатся `amdxc64.dll` (gate FSR 4 под `26.12.1`/`26.11.2` + фикс зависания компилятора `pass 0x37` в UE5) и `amdxcffx64.dll` (`Navi 12` / `Lite` / `Full`), файлы в Windows `DriverStore` остаются нетронутыми.
-- **Гибридные системы (Intel / AMD / NVIDIA) и Windows MPO:**
-  - Для слепой BC-160 на WDDM 3.0+ (Intel UHD/Arc, AMD 5600G, AM5, NVIDIA): `KMD_HybridGraphicsLocalDisplaySupport=0`, `KMD_BackingStoreMgrEnabled=1`, без `KMD_EnableDceVmSupport` и с `HighPerfAdapter=1002&7360&A341002;`. Стоковый Windows MPO сохраняется по умолчанию (для полной 10-бит/HDR/ACM цветопередачи), а ручное отключение MPO в Инструментах (для систем Win11 / Intel / AM5 с незапуском игр) теперь сохраняется между обновлениями.
+- **Гибридные системы (Intel / AMD / NVIDIA) и Windows 11 Anti-Freeze / MPO:**
+  - Для слепой BC-160 на WDDM 3.0+ (Intel UHD/Arc, AMD 5600G, AM5, NVIDIA): `KMD_HybridGraphicsLocalDisplaySupport=0`, `KMD_BackingStoreMgrEnabled=1`, без `KMD_EnableDceVmSupport` и с `HighPerfAdapter=1002&7360&A341002;`.
+  - **На Windows 11 (`Build >= 22000`) в Hybrid-режиме** автоматически применяются per-adapter фиксы только на BC-160 (`KMD_EnableDisplayableSupport=0` — отключает WDDM 3.x CASO, `KMD_MPOSupport=0`, `KMD_FlipIndependent=0`, `KmdEnableHwFlipQueue=0`), плюс `SwapEffectUpgradeEnable=0` и `HwSchMode=1` (HAGS OFF) — устраняет зависание картинки при идущем звуке без ухудшения цветопередачи / 10-бит / HDR (на Mini-DP эти флаги не ставятся).
+  - Стоковый глобальный Windows MPO сохраняется по умолчанию; ручное отключение MPO в Инструментах ставит сразу оба ключа `Dwm\OverlayTestMode=5` + `GraphicsDrivers\DisableOverlays=1` (для Win11 24H2/25H2) и сохраняется между обновлениями.
   - Для старых NVIDIA `<470` (Win10 GT 610 и др.) сохраняются `KMD_EnableDceVmSupport=1` и `KMD_BackingStoreMgrEnabled=0`.
-  - Переключение Hybrid OFF в `BC160_Updater` / `BC160_Installer` корректно восстанавливает `KMD_EnableDceVmSupport=1`, `KMD_BackingStoreMgrEnabled=0` и DAL-флаги для Mini-DP; последующие хотфиксы сохраняют выбранный режим.
+  - Переключение Hybrid OFF в `BC160_Updater` / `BC160_Installer` корректно восстанавливает `KMD_EnableDceVmSupport=1`, `KMD_BackingStoreMgrEnabled=0`, снимает headless Win11-флаги и восстанавливает DAL-флаги для Mini-DP; последующие хотфиксы сохраняют выбранный режим.
   - Для второй карты AMD драйвер ставится параллельно (`amduw23g-206915-0f6fb46c` не конфликтует с `amdwddmg` / `amdkmdag` / `amduw23g`).
 - **Mini-DP, звук `1002:AB38` и сон:**
   - Для прямого Mini-DP применяются `KMD_EnableDceVmSupport=1`, `KMD_BackingStoreMgrEnabled=0`, `KMD_EnableSeamlessBoot=0`, `DalDisableBootOptimizations=1`, `DalEnableHblankBorrow=1`.
@@ -125,7 +127,7 @@ Standalone tools:
 </details>
 
 <details>
-<summary>Expand Technical Details v4.2.0 (EN)</summary>
+<summary>Expand Technical Details v4.2.1 (EN)</summary>
 
 - **Driver stack:** official **Adrenalin `26.12.1`** (`32.0.21045.35002`, `u0206915.inf`, `u0206915.cat`). `amdkmdag.sys` and all DriverStore DLLs stay unmodified Microsoft WHQL signed (`Status = Valid`). Stock `amdgcf.dat` is ensured before `DiInstallDevice` so catalog verification passes with zero unsigned driver warnings; BC-160 revisions `(0x7360, 0xC0..0xC7)` with recalculated `MetroHash64` (BE, `seed = 0`) are applied strictly after `DiInstallDevice`.
 - **Clean Install, OpenCL/Vulkan, Performance (MSI / ShaderCache / ReBAR) & Registry ACLs:**
@@ -140,8 +142,10 @@ Standalone tools:
   - Low-overhead NTFS MFT/USN scanner detects single-player titles using `amd_fidelityfx_*.dll` and deploys a ~26 KB proxy (`version.dll` fallback when `dxgi.dll` is occupied by OptiScaler/ReShade, with OptiScaler conflict guard).
   - Online titles with anti-cheat (EAC, BattlEye, Vanguard, Faceit, ACE, nProtect, XIGNCODE, HoYoKProtect, etc.) are skipped.
   - Inside the game process, `LdrRegisterDllNotification` patches `amdxc64.dll` (FSR 4 gate for `26.12.1`/`26.11.2` + UE5 compiler `pass 0x37` hang fix) and `amdxcffx64.dll` (`Lite` / `Full`) in RAM only, keeping Windows `DriverStore` untouched.
-- **Hybrid setups (Intel / AMD / NVIDIA) & Windows MPO:**
-  - Headless BC-160 on WDDM 3.0+ (Intel UHD/Arc, AMD 5600G, AM5, NVIDIA): `KMD_HybridGraphicsLocalDisplaySupport=0`, `KMD_BackingStoreMgrEnabled=1`, `KMD_EnableDceVmSupport` removed, `HighPerfAdapter=1002&7360&A341002;`. Stock Windows MPO is kept enabled by default (preserving full 10-bit/HDR/ACM color quality), while manual MPO disable in Tools (for Win11 / Intel / AM5 game-launch issues) now persists across updates.
+- **Hybrid setups (Intel / AMD / NVIDIA) & Windows 11 Anti-Freeze / MPO:**
+  - Headless BC-160 on WDDM 3.0+ (Intel UHD/Arc, AMD 5600G, AM5, NVIDIA): `KMD_HybridGraphicsLocalDisplaySupport=0`, `KMD_BackingStoreMgrEnabled=1`, `KMD_EnableDceVmSupport` removed, `HighPerfAdapter=1002&7360&A341002;`.
+  - **On Windows 11 (`Build >= 22000`) Hybrid**, per-adapter BC-160 anti-freeze flags (`KMD_EnableDisplayableSupport=0` disabling WDDM 3.x CASO, `KMD_MPOSupport=0`, `KMD_FlipIndependent=0`, `KmdEnableHwFlipQueue=0`) plus `SwapEffectUpgradeEnable=0` and `HwSchMode=1` (HAGS OFF) are applied automatically — fixes video freezes while audio keeps playing with zero 10-bit/HDR color regression (Mini-DP stays untouched).
+  - Global Windows MPO stays stock by default; manual MPO disable in Tools sets both `Dwm\OverlayTestMode=5` + `GraphicsDrivers\DisableOverlays=1` (for Win11 24H2/25H2) and persists across updates.
   - Legacy NVIDIA `<470` (Win10 GT 610, etc.) keeps `KMD_EnableDceVmSupport=1` and `KMD_BackingStoreMgrEnabled=0`.
   - Disabling Hybrid Mode restores `KMD_EnableDceVmSupport=1`, `KMD_BackingStoreMgrEnabled=0`, and Mini-DP DAL flags cleanly and preserves user-pinned Mini-DP across hotfixes.
   - Secondary AMD GPUs install side-by-side (`amduw23g-206915-0f6fb46c` isolated from `amdwddmg` / `amdkmdag` / `amduw23g`).

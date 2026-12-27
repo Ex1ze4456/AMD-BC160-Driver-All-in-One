@@ -1437,8 +1437,14 @@ function Set-Bc160DefaultHighPerfGpu {
     if (-not (Test-Path -LiteralPath $dxKey)) { New-Item -Path $dxKey -Force | Out-Null }
     $cur = [string](Get-ItemProperty -LiteralPath $dxKey -Name 'DirectXUserGlobalSettings' -ErrorAction SilentlyContinue).DirectXUserGlobalSettings
     $cleaned = ($cur -replace 'HighPerfAdapter=[^;]+;?', '').Trim()
+    $isWin11 = ([Environment]::OSVersion.Version.Build -ge 22000)
+    if ($isWin11) {
+      # Disable Win11 "Optimizations for windowed games" (SwapEffectUpgradeEnable=0) in Hybrid mode to prevent DX10/DX11 Flip/CASO video-freeze deadlocks
+      $cleaned = ($cleaned -replace 'SwapEffectUpgradeEnable=[^;]+;?', '').Trim()
+    }
     if ($cleaned -and (-not $cleaned.EndsWith(';'))) { $cleaned += ';' }
     $newVal = $cleaned + 'HighPerfAdapter=1002&7360&A341002;'
+    if ($isWin11) { $newVal += 'SwapEffectUpgradeEnable=0;' }
     Set-ItemProperty -LiteralPath $dxKey -Name 'DirectXUserGlobalSettings' -Type String -Value $newVal -ErrorAction SilentlyContinue
   } catch {}
 }
@@ -1688,6 +1694,7 @@ function Apply-PowerAndStabilityKnobs([bool]$IsAm5Kernel, [bool]$DirectDpMode = 
           Ensure-RegistryKeyWritable $scUmdKey | Out-Null
           Set-ItemProperty -LiteralPath $scUmdKey -Name 'ShaderCache' -Type Binary -Value ([byte[]]@(0x32, 0x00)) -ErrorAction SilentlyContinue
         } catch {}
+        $isWin11Now = ([Environment]::OSVersion.Version.Build -ge 22000)
         if ($DirectDpMode) {
           Set-ItemProperty -LiteralPath $adItem.PSPath -Name 'KMD_EnableDceVmSupport'        -Type DWord  -Value 1          -ErrorAction SilentlyContinue
           Set-ItemProperty -LiteralPath $adItem.PSPath -Name 'KMD_BackingStoreMgrEnabled'    -Type DWord  -Value 0          -ErrorAction SilentlyContinue
@@ -1695,10 +1702,23 @@ function Apply-PowerAndStabilityKnobs([bool]$IsAm5Kernel, [bool]$DirectDpMode = 
           Set-ItemProperty -LiteralPath $adItem.PSPath -Name 'KMD_EnableSeamlessBoot'        -Type DWord  -Value 0          -ErrorAction SilentlyContinue
           Set-ItemProperty -LiteralPath $adItem.PSPath -Name 'DalDisableBootOptimizations'   -Type DWord  -Value 1          -ErrorAction SilentlyContinue
           Set-ItemProperty -LiteralPath $adItem.PSPath -Name 'DalEnableHblankBorrow'         -Type DWord  -Value 1          -ErrorAction SilentlyContinue
+          # Mini-DP keeps full native WDDM 3.2 MPO / Displayable / Independent Flip / 10-bit / HDR pipeline
+          Remove-ItemProperty -LiteralPath $adItem.PSPath -Name 'KMD_EnableDisplayableSupport' -ErrorAction SilentlyContinue
+          Remove-ItemProperty -LiteralPath $adItem.PSPath -Name 'KMD_MPOSupport'               -ErrorAction SilentlyContinue
+          Remove-ItemProperty -LiteralPath $adItem.PSPath -Name 'KMD_FlipIndependent'          -ErrorAction SilentlyContinue
+          Remove-ItemProperty -LiteralPath $adItem.PSPath -Name 'KmdEnableHwFlipQueue'         -ErrorAction SilentlyContinue
         } else {
           Set-ItemProperty -LiteralPath $adItem.PSPath -Name 'PP_GfxOffControl'              -Type DWord  -Value 0          -ErrorAction SilentlyContinue
           Set-ItemProperty -LiteralPath $adItem.PSPath -Name 'DisableGfxCGPowerGating'       -Type DWord  -Value 1          -ErrorAction SilentlyContinue
           Set-ItemProperty -LiteralPath $adItem.PSPath -Name 'DisableDynamicGfxMGPowerGating' -Type DWord -Value 1          -ErrorAction SilentlyContinue
+          if ($isWin11Now) {
+            # Win11 Hybrid Anti-Freeze (per-adapter BC-160 ONLY — zero global DWM 10-bit/HDR color regression!):
+            # Disables WDDM 3.x CASO/Displayable, headless MPO, cross-adapter iFlip & HwFlipQueue on headless BC-160 so Win11 matches Win10 stability
+            Set-ItemProperty -LiteralPath $adItem.PSPath -Name 'KMD_EnableDisplayableSupport' -Type DWord -Value 0 -ErrorAction SilentlyContinue
+            Set-ItemProperty -LiteralPath $adItem.PSPath -Name 'KMD_MPOSupport'               -Type DWord -Value 0 -ErrorAction SilentlyContinue
+            Set-ItemProperty -LiteralPath $adItem.PSPath -Name 'KMD_FlipIndependent'          -Type DWord -Value 0 -ErrorAction SilentlyContinue
+            Set-ItemProperty -LiteralPath $adItem.PSPath -Name 'KmdEnableHwFlipQueue'         -Type DWord -Value 0 -ErrorAction SilentlyContinue
+          }
           if ($hasLegacyNv) {
             # Legacy NVIDIA (<470 / WDDM 2.x on Win10) needs DceVm=1 + BackStore=0 to avoid 5 FPS WARP fallback
             Set-ItemProperty -LiteralPath $adItem.PSPath -Name 'KMD_EnableDceVmSupport'      -Type DWord  -Value 1          -ErrorAction SilentlyContinue
@@ -1755,6 +1775,10 @@ function Apply-PowerAndStabilityKnobs([bool]$IsAm5Kernel, [bool]$DirectDpMode = 
     $curTdrDdi = (Get-ItemProperty -LiteralPath $gdKey -Name 'TdrDdiDelay' -ErrorAction SilentlyContinue).TdrDdiDelay
     if ($null -eq $curTdr    -or [int]$curTdr    -lt 10) { Set-ItemProperty -LiteralPath $gdKey -Name 'TdrDelay'    -Type DWord -Value 10 -ErrorAction SilentlyContinue }
     if ($null -eq $curTdrDdi -or [int]$curTdrDdi -lt 10) { Set-ItemProperty -LiteralPath $gdKey -Name 'TdrDdiDelay' -Type DWord -Value 10 -ErrorAction SilentlyContinue }
+    if (([Environment]::OSVersion.Version.Build -ge 22000) -and (-not $DirectDpMode)) {
+      # Win11 Hybrid: disable HAGS (HwSchMode=1) so Intel/NV/AMD display GPU matches non-HAGS Navi 12 (prevents video-freeze while audio plays)
+      Set-ItemProperty -LiteralPath $gdKey -Name 'HwSchMode' -Type DWord -Value 1 -ErrorAction SilentlyContinue
+    }
   }
   try {
     $aspmQ = @(& powercfg.exe /q SCHEME_CURRENT SUB_PCIEXPRESS ASPM 2>$null | Where-Object { $_ -match '0x([0-9A-Fa-f]{8})' })
@@ -1830,6 +1854,12 @@ function Set-HybridMode([bool]$Enable, [bool]$IsAm5Kernel = $false) {
         Set-ItemProperty -LiteralPath $adItem.PSPath -Name 'DisableGfxCGPowerGating'               -Type DWord -Value 1 -ErrorAction SilentlyContinue
         Set-ItemProperty -LiteralPath $adItem.PSPath -Name 'DisableDynamicGfxMGPowerGating'        -Type DWord -Value 1 -ErrorAction SilentlyContinue
         Set-ItemProperty -LiteralPath $adItem.PSPath -Name 'PP_GfxOffControl'                      -Type DWord -Value 0 -ErrorAction SilentlyContinue
+        if ([Environment]::OSVersion.Version.Build -ge 22000) {
+          Set-ItemProperty -LiteralPath $adItem.PSPath -Name 'KMD_EnableDisplayableSupport'        -Type DWord -Value 0 -ErrorAction SilentlyContinue
+          Set-ItemProperty -LiteralPath $adItem.PSPath -Name 'KMD_MPOSupport'                      -Type DWord -Value 0 -ErrorAction SilentlyContinue
+          Set-ItemProperty -LiteralPath $adItem.PSPath -Name 'KMD_FlipIndependent'                 -Type DWord -Value 0 -ErrorAction SilentlyContinue
+          Set-ItemProperty -LiteralPath $adItem.PSPath -Name 'KmdEnableHwFlipQueue'                -Type DWord -Value 0 -ErrorAction SilentlyContinue
+        }
         if ($hasLegacyNv) {
           Set-ItemProperty -LiteralPath $adItem.PSPath -Name 'KMD_EnableDceVmSupport'     -Type DWord -Value 1 -ErrorAction SilentlyContinue
           Set-ItemProperty -LiteralPath $adItem.PSPath -Name 'KMD_BackingStoreMgrEnabled' -Type DWord -Value 0 -ErrorAction SilentlyContinue
@@ -1838,6 +1868,9 @@ function Set-HybridMode([bool]$Enable, [bool]$IsAm5Kernel = $false) {
           Set-ItemProperty -LiteralPath $adItem.PSPath -Name 'KMD_BackingStoreMgrEnabled' -Type DWord -Value 1 -ErrorAction SilentlyContinue
         }
       }
+    }
+    if ([Environment]::OSVersion.Version.Build -ge 22000) {
+      Set-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\GraphicsDrivers' -Name 'HwSchMode' -Type DWord -Value 1 -ErrorAction SilentlyContinue
     }
     $svc26 = 'HKLM:\SYSTEM\CurrentControlSet\Services\amduw23g-206915-0f6fb46c'
     if (Test-Path -LiteralPath $svc26) {
@@ -1898,7 +1931,11 @@ function Set-HybridMode([bool]$Enable, [bool]$IsAm5Kernel = $false) {
         Set-ItemProperty -LiteralPath $adItem.PSPath -Name 'KMD_EnableSeamlessBoot'      -Type DWord -Value 0 -ErrorAction SilentlyContinue
         Set-ItemProperty -LiteralPath $adItem.PSPath -Name 'DalDisableBootOptimizations' -Type DWord -Value 1 -ErrorAction SilentlyContinue
         Set-ItemProperty -LiteralPath $adItem.PSPath -Name 'DalEnableHblankBorrow'       -Type DWord -Value 1 -ErrorAction SilentlyContinue
-        Remove-ItemProperty -LiteralPath $adItem.PSPath -Name 'PP_GfxOffControl'         -ErrorAction SilentlyContinue
+        Remove-ItemProperty -LiteralPath $adItem.PSPath -Name 'PP_GfxOffControl'             -ErrorAction SilentlyContinue
+        Remove-ItemProperty -LiteralPath $adItem.PSPath -Name 'KMD_EnableDisplayableSupport' -ErrorAction SilentlyContinue
+        Remove-ItemProperty -LiteralPath $adItem.PSPath -Name 'KMD_MPOSupport'               -ErrorAction SilentlyContinue
+        Remove-ItemProperty -LiteralPath $adItem.PSPath -Name 'KMD_FlipIndependent'          -ErrorAction SilentlyContinue
+        Remove-ItemProperty -LiteralPath $adItem.PSPath -Name 'KmdEnableHwFlipQueue'         -ErrorAction SilentlyContinue
       }
     }
     Ensure-DceVmMiniDpFix -DirectDpMode:$true -HasAmdIgpu:$hasAmdNow
@@ -2710,7 +2747,7 @@ function Install-UpdaterApp([string]$EditionName = 'FSR4-Lite', [string]$KernelV
   }
   $validPackRoot = if ((Test-Path -LiteralPath (Join-Path $PackRoot 'BC160_Installer.exe')) -and (Test-Path -LiteralPath (Join-Path $PackRoot 'Data\KMD_26.12.1')) -and ($PackRoot.TrimEnd('\') -ne [IO.Path]::GetPathRoot($PackRoot).TrimEnd('\'))) { $PackRoot } else { '' }
   $verObj = [ordered]@{
-    version      = '4.2.0'
+    version      = '4.2.1'
     edition      = $EditionName
     kernel       = $KernelVer
     umd          = $SwVersion
@@ -4011,7 +4048,7 @@ if ($GuiAction) {
           } catch {}
         }
       }
-      $verObj = [ordered]@{ version = '4.2.0'; edition = $ed; kernel = $kv; umd = $SwVersion; install_dir = $safeDir; installed_at = (Get-Date -Format 'yyyy-MM-dd HH:mm:ss') }
+      $verObj = [ordered]@{ version = '4.2.1'; edition = $ed; kernel = $kv; umd = $SwVersion; install_dir = $safeDir; installed_at = (Get-Date -Format 'yyyy-MM-dd HH:mm:ss') }
       [System.IO.File]::WriteAllText((Join-Path $CustomRoot 'installed_version.json'), ($verObj | ConvertTo-Json -Depth 3), (New-Object System.Text.UTF8Encoding($false)))
       Write-Host '[PROGRESS:100]'
     }
@@ -4034,8 +4071,25 @@ if ($GuiAction) {
     'ToggleOd8Off'    { Sync-AdlAndTuningBridge -EnableBridge:$false; Write-Host '[PROGRESS:100]' }
     'ToggleHybridOn'  { Set-HybridMode -Enable:$true; Write-Host '[PROGRESS:100]' }
     'ToggleHybridOff' { Set-HybridMode -Enable:$false; Write-Host '[PROGRESS:100]' }
-    'ToggleMpoOff'    { if (-not (Test-Path 'HKLM:\SOFTWARE\BC160_Software')) { New-Item -Path 'HKLM:\SOFTWARE\BC160_Software' -Force | Out-Null }; Set-ItemProperty -Path 'HKLM:\SOFTWARE\BC160_Software' -Name 'UserDisabledMpo' -Type DWord -Value 1 -Force -ErrorAction SilentlyContinue; Set-ItemProperty -Path 'HKLM:\SOFTWARE\Microsoft\Windows\Dwm' -Name 'OverlayTestMode' -Type DWord -Value 5 -Force; Write-Host '[OK] Windows MPO disabled (OverlayTestMode=5). Reboot to apply.'; Write-Host '[PROGRESS:100]' }
-    'ToggleMpoOn'     { Remove-ItemProperty -Path 'HKLM:\SOFTWARE\BC160_Software' -Name 'UserDisabledMpo' -ErrorAction SilentlyContinue; Remove-ItemProperty -Path 'HKLM:\SOFTWARE\Microsoft\Windows\Dwm' -Name 'OverlayTestMode' -ErrorAction SilentlyContinue; Write-Host '[OK] Windows MPO restored to stock. Reboot to apply.'; Write-Host '[PROGRESS:100]' }
+    'ToggleMpoOff'    {
+      if (-not (Test-Path 'HKLM:\SOFTWARE\BC160_Software')) { New-Item -Path 'HKLM:\SOFTWARE\BC160_Software' -Force | Out-Null }
+      Set-ItemProperty -Path 'HKLM:\SOFTWARE\BC160_Software' -Name 'UserDisabledMpo' -Type DWord -Value 1 -Force -ErrorAction SilentlyContinue
+      Set-ItemProperty -Path 'HKLM:\SOFTWARE\Microsoft\Windows\Dwm' -Name 'OverlayTestMode' -Type DWord -Value 5 -Force
+      Set-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\GraphicsDrivers' -Name 'DisableOverlays' -Type DWord -Value 1 -Force -ErrorAction SilentlyContinue
+      if ([Environment]::OSVersion.Version.Build -ge 22000) {
+        Set-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\GraphicsDrivers' -Name 'HwSchMode' -Type DWord -Value 1 -Force -ErrorAction SilentlyContinue
+        Set-Bc160DefaultHighPerfGpu
+      }
+      Write-Host '[OK] Windows MPO disabled (OverlayTestMode=5 + DisableOverlays=1, Win11 24H2 safe). Reboot to apply.'
+      Write-Host '[PROGRESS:100]'
+    }
+    'ToggleMpoOn'     {
+      Remove-ItemProperty -Path 'HKLM:\SOFTWARE\BC160_Software' -Name 'UserDisabledMpo' -ErrorAction SilentlyContinue
+      Remove-ItemProperty -Path 'HKLM:\SOFTWARE\Microsoft\Windows\Dwm' -Name 'OverlayTestMode' -ErrorAction SilentlyContinue
+      Remove-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\GraphicsDrivers' -Name 'DisableOverlays' -ErrorAction SilentlyContinue
+      Write-Host '[OK] Windows MPO restored to stock (OverlayTestMode & DisableOverlays removed). Reboot to apply.'
+      Write-Host '[PROGRESS:100]'
+    }
     'InstallBootWake' { Install-Am5BootWakeTask; Write-Host '[PROGRESS:100]' }
     'RemoveBootWake'  { Remove-Am5BootWakeTask; Write-Host '[PROGRESS:100]' }
     'VerifyEac'       { Invoke-LiveVerifyAndEac; Write-Host '[PROGRESS:100]' }

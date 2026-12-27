@@ -221,8 +221,8 @@ foreach ($ra in $regAdapters) {
     if ($scRaw -is [byte[]] -and $scRaw.Length -ge 1) {
       $bcScVal = switch ($scRaw[0]) { 0x32 { 'Always On (32 00)' }; 0x31 { 'AMD Optimized (31 00)' }; 0x30 { 'Off (30 00)' }; default { "0x$($scRaw[0].ToString('X2'))" } }
     }
-    $script:bcPerfDiag = "MSI-Mode=$bcMsiVal | ShaderCache=$bcScVal"
-    if ($bcMsiVal -ne 1) { Add-Flag 'WARN' "BC-160 MSI-Mode is NOT enabled (MSISupported=$bcMsiVal) — run v4.2 Fix Settings to reduce interrupt/DPC latency." }
+    $script:bcPerfDiag = "MSI-Mode=$bcMsiVal | ShaderCache=$bcScVal | Displayable=$($p.KMD_EnableDisplayableSupport) | KmdMPO=$($p.KMD_MPOSupport) | IFlip=$($p.KMD_FlipIndependent) | HwFlipQ=$($p.KmdEnableHwFlipQueue)"
+    if ($bcMsiVal -ne 1) { Add-Flag 'WARN' "BC-160 MSI-Mode is NOT enabled (MSISupported=$bcMsiVal) — run v4.2.1 Fix Settings to reduce interrupt/DPC latency." }
   }
   if ($mid -match 'ven_10de' -and $p.DriverVersion) {
     $isPresentNv = @($pnpGpu | Where-Object { $_.DeviceID -match 'VEN_10DE' -and $_.DeviceID -match ("DEV_" + $(if($mid -match 'dev_([0-9a-f]{4})'){$Matches[1]}else{'XXXX'})) }).Count -gt 0
@@ -748,7 +748,9 @@ $msiProds = @(Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\
 $vrLines += ("  AMD MSI Packages   : " + $(if ($msiProds.Count -gt 0) { $msiProds -join '; ' } else { 'None' }))
 if ($msiProds -match 'AMD WVR64') { Add-Flag 'WARN' 'Legacy AMD WVR64 (driver_amdwvr.dll) is installed — can hijack SteamVR and cause disconnects in Steam Link / Virtual Desktop.' }
 $dwmReg = Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\Dwm' -ErrorAction SilentlyContinue
-$vrLines += ("  DWM MPO / TDR      : OverlayTestMode={0} | TdrDelay={1} | HwSchMode={2}" -f $(if($dwmReg){$dwmReg.OverlayTestMode}else{''}), $(if($gfxDrv){$gfxDrv.TdrDelay}else{''}), $(if($gfxDrv){$gfxDrv.HwSchMode}else{''}))
+$dxGlob = (Get-ItemProperty 'HKCU:\Software\Microsoft\DirectX\UserGpuPreferences' -Name 'DirectXUserGlobalSettings' -ErrorAction SilentlyContinue).DirectXUserGlobalSettings
+$vrLines += ("  DWM MPO / TDR      : OverlayTestMode={0} | DisableOverlays={1} | TdrDelay={2} | HwSchMode={3}" -f $(if($dwmReg){$dwmReg.OverlayTestMode}else{''}), $(if($gfxDrv){$gfxDrv.DisableOverlays}else{''}), $(if($gfxDrv){$gfxDrv.TdrDelay}else{''}), $(if($gfxDrv){$gfxDrv.HwSchMode}else{''}))
+if ($dxGlob) { $vrLines += ("  DX Global Prefs    : " + $dxGlob) }
 if ($script:bcPerfDiag) { $vrLines += ("  BC-160 Perf Knobs  : " + $script:bcPerfDiag) }
 $hkcuDvr = Get-ItemProperty 'HKCU:\SOFTWARE\AMD\DVR' -ErrorAction SilentlyContinue
 if ($hkcuDvr) {
@@ -784,7 +786,7 @@ if ($hbVal -eq 1) { Add-Flag 'WARN' 'Windows Fast Startup (HiberbootEnabled=1) i
 Add-Line '================================================================================'
 Add-Line '  AMD BC-160 / Navi 12 SYSTEM DIAGNOSTIC REPORT (AI & Support Friendly)'
 Add-Line ("  Generated : {0:yyyy-MM-dd HH:mm:ss zzz} | Elevated Admin: {1}" -f (Get-Date), $isAdmin)
-Add-Line ("  Driver    : BC-160 Native WHQL 26.12.1 v4.2 (Active KMD $detectedKernelTag + Adrenalin 26.12.1)")
+Add-Line ("  Driver    : BC-160 Native WHQL 26.12.1 v4.2.1 (Active KMD $detectedKernelTag + Adrenalin 26.12.1)")
 Add-Line '  AI Context: BC-160 (DEV_7360) uses unmodified Microsoft WHQL 26.12.1 (32.0.21045.35002, service amduw23g-206915-0f6fb46c)'
 Add-Line '              with post-install amdgcf.dat (7360:C7 + MetroHash64). Mini-DP fix: KMD_EnableDceVmSupport=1.'
 Add-Line ("  amdgcf.dat: " + $gcfInfo)

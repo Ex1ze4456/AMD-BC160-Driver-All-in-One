@@ -113,8 +113,14 @@ namespace BC160Readiness
         public bool   BootWakeActive;
         public long   BcBar0MB;
         public bool   BcBar0Above4G;
-        public int    BcMsiSupported = -1;
-        public int    BcShaderCache  = -1;
+        public int    BcMsiSupported  = -1;
+        public int    BcShaderCache   = -1;
+        public int    DisableOverlays = -1;
+        public int    BcDisplayable   = -1;
+        public int    BcMpoSupport    = -1;
+        public int    BcFlipIndep     = -1;
+        public int    BcHwFlipQueue   = -1;
+        public int    SwapEffectUpg   = -1;
 
         // Security / Signatures
         public bool   TestSigningOn;
@@ -495,8 +501,12 @@ namespace BC160Readiness
                             s.Ulps         = ReadInt(k, "EnableUlps");
                             s.D3ColdOff    = ReadInt(k, "DisableD3ColdSupport");
                             s.KmdTdr       = ReadInt(k, "KMD_TdrDelayInSeconds");
-                            s.HybridMode   = ReadInt(k, "KMD_HybridGraphicsSupport");
-                            s.MultiAdapter = ReadInt(k, "KMD_EnableMultiadapter");
+                            s.HybridMode    = ReadInt(k, "KMD_HybridGraphicsSupport");
+                            s.MultiAdapter  = ReadInt(k, "KMD_EnableMultiadapter");
+                            s.BcDisplayable = ReadInt(k, "KMD_EnableDisplayableSupport");
+                            s.BcMpoSupport  = ReadInt(k, "KMD_MPOSupport");
+                            s.BcFlipIndep   = ReadInt(k, "KMD_FlipIndependent");
+                            s.BcHwFlipQueue = ReadInt(k, "KmdEnableHwFlipQueue");
                             var sppt = k.GetValue("PP_PhmSoftPowerPlayTable") as byte[];
                             if (sppt != null)
                             {
@@ -638,7 +648,7 @@ namespace BC160Readiness
                 }
             }
 
-            // Windows TDR, HAGS & MPO
+            // Windows TDR, HAGS, MPO & Win11 SwapEffectUpgrade
             try
             {
                 using (var gd = Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Control\GraphicsDrivers", false))
@@ -647,10 +657,20 @@ namespace BC160Readiness
                     {
                         s.TdrDelay = ReadInt(gd, "TdrDelay");
                         s.HwSchMode = ReadInt(gd, "HwSchMode");
+                        s.DisableOverlays = ReadInt(gd, "DisableOverlays");
                     }
                 }
                 using (var dwm = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\Windows\Dwm", false))
                     if (dwm != null) s.MpoOverlay = ReadInt(dwm, "OverlayTestMode");
+                using (var dx = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\DirectX\UserGpuPreferences", false))
+                {
+                    if (dx != null)
+                    {
+                        string gs = (dx.GetValue("DirectXUserGlobalSettings") as string) ?? "";
+                        if (gs.IndexOf("SwapEffectUpgradeEnable=0", StringComparison.OrdinalIgnoreCase) >= 0) s.SwapEffectUpg = 0;
+                        else if (gs.IndexOf("SwapEffectUpgradeEnable=1", StringComparison.OrdinalIgnoreCase) >= 0) s.SwapEffectUpg = 1;
+                    }
+                }
             }
             catch { }
 
@@ -859,6 +879,15 @@ namespace BC160Readiness
                 if (isHeadless && !isAm5Native && s.HybridMode != 1) missing.Add("Hybrid!=1");
                 if (isHeadless && s.GfxOff != 0) missing.Add("GfxOff!=0");
                 if (isHeadless && s.GfxCgPg != 1) missing.Add("GfxCG!=1");
+                if (isHeadless && s.OsBuild >= 22000)
+                {
+                    if (s.BcDisplayable != 0) missing.Add("CASO/Displayable!=0");
+                    if (s.BcMpoSupport != 0) missing.Add("KMD_MPO!=0");
+                    if (s.BcFlipIndep != 0) missing.Add("IFlip!=0");
+                    if (s.BcHwFlipQueue != 0) missing.Add("HwFlipQ!=0");
+                    if (s.HwSchMode == 2) missing.Add("HAGS=ON");
+                    if (s.SwapEffectUpg != 0) missing.Add("Win11SwapUpg!=0");
+                }
 
                 addLoc("DRIVER", missing.Count == 0 ? CheckStatus.Ok : (missing.Contains("DceVm!=1") ? CheckStatus.Fail : CheckStatus.Warn),
                     RLoc.T("rt_tweaks"),
@@ -905,11 +934,12 @@ namespace BC160Readiness
             // 14. Windows MPO & HAGS
             if (isHeadless)
             {
-                addLoc("DRIVER", s.MpoOverlay == 5 ? CheckStatus.Ok : CheckStatus.Info, RLoc.T("rt_mpo"),
-                    s.MpoOverlay == 5 ? RLoc.T("rc_mpo_off") : RLoc.T("rc_mpo_on"),
-                    s.MpoOverlay == 5 ? RLoc.T("rd_mpo_off") : RLoc.T("rd_mpo_on"), false);
+                bool mpoOff = (s.MpoOverlay == 5 || s.DisableOverlays == 1);
+                addLoc("DRIVER", mpoOff ? CheckStatus.Ok : CheckStatus.Info, RLoc.T("rt_mpo"),
+                    mpoOff ? RLoc.T("rc_mpo_off") : RLoc.T("rc_mpo_on"),
+                    mpoOff ? RLoc.T("rd_mpo_off") : RLoc.T("rd_mpo_on"), false);
                 if (s.HwSchMode == 2)
-                    addLoc("SYSTEM", CheckStatus.Info, RLoc.T("rt_hags"), RLoc.T("rc_on") + " (HwSchMode=2)", RLoc.T("rd_hags_info"), false);
+                    addLoc("SYSTEM", s.OsBuild >= 22000 ? CheckStatus.Warn : CheckStatus.Info, RLoc.T("rt_hags"), RLoc.T("rc_on") + " (HwSchMode=2)", RLoc.T("rd_hags_info"), s.OsBuild >= 22000);
             }
 
             // 15. Driver hygiene
