@@ -1508,10 +1508,141 @@ public static class Bc160Bounce {
   } catch {}
 }
 
+function Ensure-RegAclHelperType {
+  if ('Bc160RegAcl' -as [type]) { return $true }
+  try {
+    Add-Type -TypeDefinition @"
+using System;
+using System.Runtime.InteropServices;
+using System.Security;
+using System.Security.AccessControl;
+using System.Security.Principal;
+using Microsoft.Win32;
+
+public static class Bc160RegAcl {
+  [StructLayout(LayoutKind.Sequential, Pack = 1)]
+  private struct LUID { public uint LowPart; public int HighPart; }
+  [StructLayout(LayoutKind.Sequential, Pack = 1)]
+  private struct TOKEN_PRIVILEGES { public int PrivilegeCount; public LUID Luid; public int Attributes; }
+
+  [DllImport("advapi32.dll", SetLastError = true)]
+  private static extern bool OpenProcessToken(IntPtr ProcessHandle, uint DesiredAccess, out IntPtr TokenHandle);
+  [DllImport("advapi32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
+  private static extern bool LookupPrivilegeValue(string lpSystemName, string lpName, out LUID lpLuid);
+  [DllImport("advapi32.dll", SetLastError = true)]
+  private static extern bool AdjustTokenPrivileges(IntPtr TokenHandle, bool DisableAllPrivileges, ref TOKEN_PRIVILEGES NewState, int BufferLength, IntPtr PreviousState, IntPtr ReturnLength);
+  [DllImport("kernel32.dll", SetLastError = true)]
+  private static extern bool CloseHandle(IntPtr hObject);
+  [DllImport("kernel32.dll")]
+  private static extern IntPtr GetCurrentProcess();
+
+  private static void EnablePrivilege(string name) {
+    IntPtr tok = IntPtr.Zero;
+    try {
+      if (!OpenProcessToken(GetCurrentProcess(), 0x0028u, out tok)) return;
+      LUID luid;
+      if (!LookupPrivilegeValue(null, name, out luid)) return;
+      TOKEN_PRIVILEGES tp = new TOKEN_PRIVILEGES { PrivilegeCount = 1, Luid = luid, Attributes = 2 };
+      AdjustTokenPrivileges(tok, false, ref tp, 0, IntPtr.Zero, IntPtr.Zero);
+    } finally {
+      if (tok != IntPtr.Zero) CloseHandle(tok);
+    }
+  }
+
+  public static bool EnsureHklmKeyWritable(string subKeyPath) {
+    if (string.IsNullOrEmpty(subKeyPath)) return false;
+    try {
+      using (var k = Registry.LocalMachine.OpenSubKey(subKeyPath, RegistryKeyPermissionCheck.ReadWriteSubTree, RegistryRights.SetValue | RegistryRights.CreateSubKey)) {
+        if (k != null) return false;
+      }
+      return false;
+    } catch (UnauthorizedAccessException) {
+    } catch (SecurityException) {
+    } catch { return false; }
+
+    try {
+      EnablePrivilege("SeTakeOwnershipPrivilege");
+      EnablePrivilege("SeRestorePrivilege");
+      var adminSid = new SecurityIdentifier(WellKnownSidType.BuiltinAdministratorsSid, null);
+      using (var kOwn = Registry.LocalMachine.OpenSubKey(subKeyPath, RegistryKeyPermissionCheck.ReadWriteSubTree, RegistryRights.TakeOwnership)) {
+        if (kOwn == null) return false;
+        var secOwn = kOwn.GetAccessControl(AccessControlSections.Owner);
+        secOwn.SetOwner(adminSid);
+        kOwn.SetAccessControl(secOwn);
+      }
+      using (var kAcl = Registry.LocalMachine.OpenSubKey(subKeyPath, RegistryKeyPermissionCheck.ReadWriteSubTree, RegistryRights.ReadPermissions | RegistryRights.ChangePermissions)) {
+        if (kAcl == null) return false;
+        var secAcl = kAcl.GetAccessControl(AccessControlSections.Access);
+        secAcl.AddAccessRule(new RegistryAccessRule(adminSid, RegistryRights.FullControl, InheritanceFlags.ContainerInherit, PropagationFlags.None, AccessControlType.Allow));
+        kAcl.SetAccessControl(secAcl);
+      }
+      return true;
+    } catch { return false; }
+  }
+}
+"@ -ErrorAction Stop
+    return $true
+  } catch { return $false }
+}
+
+function ConvertTo-HklmSubKeyPath([string]$RegPath) {
+  if ([string]::IsNullOrWhiteSpace($RegPath)) { return '' }
+  $p = $RegPath -replace '^Microsoft\.PowerShell\.Core\\Registry::HKEY_LOCAL_MACHINE\\', ''
+  $p = $p -replace '^HKEY_LOCAL_MACHINE\\', ''
+  $p = $p -replace '^HKLM:\\', ''
+  return $p.TrimStart('\')
+}
+
+function Ensure-RegistryKeyWritable([string]$RegPath) {
+  $sub = ConvertTo-HklmSubKeyPath $RegPath
+  if (-not $sub) { return $false }
+  if (-not (Ensure-RegAclHelperType)) { return $false }
+  return [Bc160RegAcl]::EnsureHklmKeyWritable($sub)
+}
+
+function Ensure-AdapterRegistryWritable([string]$AdapterPSPath) {
+  if (-not $AdapterPSPath) { return }
+  $fixedMain = Ensure-RegistryKeyWritable $AdapterPSPath
+  $fixedUmd  = Ensure-RegistryKeyWritable (Join-Path $AdapterPSPath 'UMD')
+  if ($fixedMain -or $fixedUmd) {
+    Write-Host (T '  [OK] Разблокированы права реестра видеокарты (Administrators FullControl — фикс белого экрана / SPPT).' '  [OK] Unlocked GPU registry permissions (Administrators FullControl — fixes white screen / SPPT write).') -ForegroundColor Green
+  }
+}
+
+function Enable-Bc160MsiMode {
+  try {
+    $pciRoot = 'HKLM:\SYSTEM\CurrentControlSet\Enum\PCI'
+    if (-not (Test-Path -LiteralPath $pciRoot)) { return }
+    $bcDevs = @(Get-ChildItem -LiteralPath $pciRoot -ErrorAction SilentlyContinue | Where-Object { $_.PSChildName -match 'VEN_1002&DEV_7360' })
+    foreach ($dev in $bcDevs) {
+      foreach ($inst in @(Get-ChildItem -LiteralPath $dev.PSPath -ErrorAction SilentlyContinue)) {
+        $dpKey  = Join-Path $inst.PSPath 'Device Parameters'
+        $imKey  = Join-Path $dpKey 'Interrupt Management'
+        $msiKey = Join-Path $imKey 'MessageSignaledInterruptProperties'
+        $curMsi = (Get-ItemProperty -LiteralPath $msiKey -Name 'MSISupported' -ErrorAction SilentlyContinue).MSISupported
+        if ($curMsi -eq 1) { continue }
+        Ensure-RegistryKeyWritable $inst.PSPath | Out-Null
+        if (-not (Test-Path -LiteralPath $dpKey))  { New-Item -Path $dpKey  -Force -ErrorAction SilentlyContinue | Out-Null }
+        Ensure-RegistryKeyWritable $dpKey | Out-Null
+        if (-not (Test-Path -LiteralPath $imKey))  { New-Item -Path $imKey  -Force -ErrorAction SilentlyContinue | Out-Null }
+        Ensure-RegistryKeyWritable $imKey | Out-Null
+        if (-not (Test-Path -LiteralPath $msiKey)) { New-Item -Path $msiKey -Force -ErrorAction SilentlyContinue | Out-Null }
+        Ensure-RegistryKeyWritable $msiKey | Out-Null
+        Set-ItemProperty -LiteralPath $msiKey -Name 'MSISupported' -Type DWord -Value 1 -ErrorAction SilentlyContinue
+        $chkMsi = (Get-ItemProperty -LiteralPath $msiKey -Name 'MSISupported' -ErrorAction SilentlyContinue).MSISupported
+        if ($chkMsi -eq 1) {
+          Write-Host (T '  [OK] MSI-Mode (MSISupported=1) включён для BC-160 (минимальная задержка прерываний).' '  [OK] MSI-Mode (MSISupported=1) enabled for BC-160 (lowest interrupt latency).') -ForegroundColor Green
+        }
+      }
+    }
+  } catch {}
+}
+
 function Apply-PowerAndStabilityKnobs([bool]$IsAm5Kernel, [bool]$DirectDpMode = $true, [bool]$HasAmdIgpu = $false) {
   $hasLegacyNv = Test-HasLegacyNvidia
   foreach ($adItem in @(Get-AmdAdapters)) {
     if ($adItem -and (Test-Path -LiteralPath $adItem.PSPath)) {
+      if ($adItem.IsBc160) { Ensure-AdapterRegistryWritable $adItem.PSPath }
       Set-ItemProperty -LiteralPath $adItem.PSPath -Name 'EnableUlps'                        -Type DWord  -Value 0          -ErrorAction SilentlyContinue
       Set-ItemProperty -LiteralPath $adItem.PSPath -Name 'EnableUlps_NA'                     -Type String -Value '1'        -ErrorAction SilentlyContinue
       Set-ItemProperty -LiteralPath $adItem.PSPath -Name 'PP_DisableULPS'                    -Type DWord  -Value 1          -ErrorAction SilentlyContinue
@@ -1550,6 +1681,13 @@ function Apply-PowerAndStabilityKnobs([bool]$IsAm5Kernel, [bool]$DirectDpMode = 
         Set-ItemProperty -LiteralPath $adItem.PSPath -Name 'KMD_EnableReBarForLegacyASIC'    -Type DWord  -Value 1          -ErrorAction SilentlyContinue
         Set-ItemProperty -LiteralPath $adItem.PSPath -Name 'KMD_TdrDelayInSeconds'           -Type DWord  -Value 10         -ErrorAction SilentlyContinue
         Set-ItemProperty -LiteralPath $adItem.PSPath -Name 'KMD_TdrDelay'                    -Type DWord  -Value 10         -ErrorAction SilentlyContinue
+        # Force AMD Shader Cache = Always On (0x32 0x00) instead of AMD Optimized (reduces DX11/OpenGL stutter & improves 1% Low)
+        try {
+          $scUmdKey = Join-Path $adItem.PSPath 'UMD'
+          if (-not (Test-Path -LiteralPath $scUmdKey)) { New-Item -Path $scUmdKey -Force -ErrorAction SilentlyContinue | Out-Null }
+          Ensure-RegistryKeyWritable $scUmdKey | Out-Null
+          Set-ItemProperty -LiteralPath $scUmdKey -Name 'ShaderCache' -Type Binary -Value ([byte[]]@(0x32, 0x00)) -ErrorAction SilentlyContinue
+        } catch {}
         if ($DirectDpMode) {
           Set-ItemProperty -LiteralPath $adItem.PSPath -Name 'KMD_EnableDceVmSupport'        -Type DWord  -Value 1          -ErrorAction SilentlyContinue
           Set-ItemProperty -LiteralPath $adItem.PSPath -Name 'KMD_BackingStoreMgrEnabled'    -Type DWord  -Value 0          -ErrorAction SilentlyContinue
@@ -1627,11 +1765,13 @@ function Apply-PowerAndStabilityKnobs([bool]$IsAm5Kernel, [bool]$DirectDpMode = 
       & powercfg.exe /setactive SCHEME_CURRENT 2>$null | Out-Null
     }
   } catch {}
-  Write-Host (T '  [OK] Параметры адаптера и питания применены.' '  [OK] Adapter & power settings applied.') -ForegroundColor Green
+  Enable-Bc160MsiMode
+  Write-Host (T '  [OK] Параметры адаптера, MSI-Mode, кэша шейдеров и питания применены.' '  [OK] Adapter, MSI-Mode, Shader Cache & power settings applied.') -ForegroundColor Green
 }
 
 function Set-HybridMode([bool]$Enable, [bool]$IsAm5Kernel = $false) {
   $allAmd = @(Get-AmdAdapters)
+  foreach ($adItem in $allAmd) { if ($adItem -and $adItem.IsBc160 -and $adItem.PSPath) { Ensure-AdapterRegistryWritable $adItem.PSPath } }
   $targets = @(
     'HKLM:\SYSTEM\CurrentControlSet\Services\amduw23g-206915-0f6fb46c',
     'HKLM:\SYSTEM\CurrentControlSet\Services\amduw23g-206089-9b4af6e9',
@@ -1770,6 +1910,7 @@ function Set-HybridMode([bool]$Enable, [bool]$IsAm5Kernel = $false) {
 function Apply-SpptSelection([switch]$ForcePrompt) {
   $bc = Find-Bc160Adapter
   if (-not $bc) { Write-Host (T '  [ОШИБКА] BC-160 не найдена в реестре.' '  [ERROR] BC-160 not found in registry.') -ForegroundColor Red; return }
+  Ensure-AdapterRegistryWritable $bc.PSPath
 
   $safeSpptPath = Join-Path $Od8SrcDir 'bc160_safe_stock_sppt.bin'
   $ocSpptPath   = Join-Path $Od8SrcDir 'bc160_stock_unlock_sppt.bin'
@@ -2569,7 +2710,7 @@ function Install-UpdaterApp([string]$EditionName = 'FSR4-Lite', [string]$KernelV
   }
   $validPackRoot = if ((Test-Path -LiteralPath (Join-Path $PackRoot 'BC160_Installer.exe')) -and (Test-Path -LiteralPath (Join-Path $PackRoot 'Data\KMD_26.12.1')) -and ($PackRoot.TrimEnd('\') -ne [IO.Path]::GetPathRoot($PackRoot).TrimEnd('\'))) { $PackRoot } else { '' }
   $verObj = [ordered]@{
-    version      = '4.1.3'
+    version      = '4.2.0'
     edition      = $EditionName
     kernel       = $KernelVer
     umd          = $SwVersion
@@ -3422,9 +3563,11 @@ function Set-Fsr4Mode([ValidateSet('Navi12','Lite412','Full412','Stock')][string
     return
   }
 
+  Ensure-AdapterRegistryWritable $bc.PSPath
   $umdKey = Join-Path $bc.PSPath 'UMD'
-  if (-not (Test-Path -LiteralPath $umdKey)) { New-Item -Path $umdKey -Force | Out-Null }
-  Set-ItemProperty -LiteralPath $umdKey -Name 'FsrOverride' -Type Binary -Value ([byte[]]@(0x31, 0x00))
+  if (-not (Test-Path -LiteralPath $umdKey)) { New-Item -Path $umdKey -Force -ErrorAction SilentlyContinue | Out-Null }
+  Ensure-RegistryKeyWritable $umdKey | Out-Null
+  Set-ItemProperty -LiteralPath $umdKey -Name 'FsrOverride' -Type Binary -Value ([byte[]]@(0x31, 0x00)) -ErrorAction SilentlyContinue
   Set-ItemProperty -LiteralPath $bc.PSPath -Name 'MLSR1_0_NA' -Type String -Value 'false' -ErrorAction SilentlyContinue
   if (-not (Test-Path -LiteralPath 'HKLM:\SOFTWARE\AMD\CN')) { New-Item -Path 'HKLM:\SOFTWARE\AMD\CN' -Force | Out-Null }
   Set-ItemProperty -LiteralPath 'HKLM:\SOFTWARE\AMD\CN' -Name 'MlsrSupportOverride'          -Type DWord  -Value 1       -ErrorAction SilentlyContinue
@@ -3868,7 +4011,7 @@ if ($GuiAction) {
           } catch {}
         }
       }
-      $verObj = [ordered]@{ version = '4.1.3'; edition = $ed; kernel = $kv; umd = $SwVersion; install_dir = $safeDir; installed_at = (Get-Date -Format 'yyyy-MM-dd HH:mm:ss') }
+      $verObj = [ordered]@{ version = '4.2.0'; edition = $ed; kernel = $kv; umd = $SwVersion; install_dir = $safeDir; installed_at = (Get-Date -Format 'yyyy-MM-dd HH:mm:ss') }
       [System.IO.File]::WriteAllText((Join-Path $CustomRoot 'installed_version.json'), ($verObj | ConvertTo-Json -Depth 3), (New-Object System.Text.UTF8Encoding($false)))
       Write-Host '[PROGRESS:100]'
     }

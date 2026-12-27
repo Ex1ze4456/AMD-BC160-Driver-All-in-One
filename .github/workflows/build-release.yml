@@ -6,11 +6,11 @@ on:
       version:
         description: 'Release version (without v prefix)'
         required: true
-        default: '4.1.3'
+        default: '4.2.0'
       base_tag:
         description: 'Base release tag to inherit WHQL/Adrenalin/FSR4 assets from'
         required: true
-        default: 'v4.1.2'
+        default: 'v4.1.3'
 
 permissions:
   contents: write
@@ -50,7 +50,7 @@ jobs:
 
           Get-Item build_out\*.exe | Format-Table Name, Length
 
-      - name: Download base release assets & repack v4.1.2 Hotfix ZIP + Full 7z
+      - name: Download base release assets & repack Hotfix ZIP + Full 7z
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
@@ -142,8 +142,8 @@ jobs:
             umd_version         = '26.12.1'
             kmd_versions        = 'Native WHQL 26.12.1 (32.0.21045.35002)'
             release_url         = "https://github.com/Ex1ze4456/AMD-BC160-Driver-All-in-One/releases/tag/$tag"
-            changelog_ru        = "• Обновление v4.1.3 — восстановление цветопередачи (стоковый Windows MPO) + сохранение всех фиксов v4.1.2:`n• Возвращён стоковый Windows MPO по умолчанию (устраняет ухудшение цветопередачи / 10-бит / HDR в играх, появившееся в v4.1.2); при обновлении с v4.1.2 навязанный OverlayTestMode=5 снимается автоматически.`n• Ручное отключение Windows MPO в Инструментах (для Win11 / Intel / AM5 при незапуске игр) теперь запоминается и больше не сбрасывается при обновлениях.`n• Сохранены все исправления v4.1.2: корректный переход Hybrid -> Mini-DP, запуск из папки хотфикса без отката Navi 12 и диагностика без таймаута exit=-2."
-            changelog_en        = "• Update v4.1.3 — restored display color quality (stock Windows MPO) + all v4.1.2 fixes:`n• Restored stock Windows MPO by default (fixes washed-out game colors / 10-bit / HDR regression introduced in v4.1.2); updating from v4.1.2 automatically removes the forced OverlayTestMode=5.`n• Manually disabling Windows MPO in Tools (for Win11 / Intel / AM5 game-launch issues) is now remembered and preserved across future updates.`n• Includes all v4.1.2 fixes: Hybrid -> Mini-DP toggle, hotfix-folder install without Navi 12 downgrade, and timeout-safe diagnostics."
+            changelog_ru        = "• Обновление v4.2.0 — оптимизация производительности (MSI-Mode + Shader Cache + ReBAR BAR0) и авто-фикс белого экрана (Issue #4):`n• Авто-разблокировка прав реестра BC-160 (Class\\000X и UMD) — полностью устраняет белый экран, Failed to write SPPT и Access Denied на залоченных сборках Windows.`n• Включён MSI-Mode (MSISupported=1) для BC-160 (снижение DPC-задержек и микрофризов, особенно на X99/AM4) и кэш шейдеров Always On (UMD\\ShaderCache=32 00 — ровнее 1% Low).`n• В «Проверке ПК» (Readiness) и диагностике добавлен детектор реального ReBAR / SAM (размер BAR0: 8 ГБ vs 256 МБ) и контроль MSI-Mode + Shader Cache."
+            changelog_en        = "• Update v4.2.0 — performance optimizations (MSI-Mode + Shader Cache Always On + ReBAR BAR0 check) & white-screen ACL fix (Issue #4):`n• Automatic GPU registry ACL unlock (Class\\000X & UMD) — eliminates white screen, Failed to write SPPT, and registry access denied errors on locked Windows builds.`n• Enables MSI-Mode (MSISupported=1) for BC-160 (lower DPC latency & fewer micro-stutters, especially on X99/AM4) and AMD Shader Cache Always On (UMD\\ShaderCache=32 00 for smoother 1% Low).`n• Added real hardware ReBAR / SAM (BAR0 size: 8 GB vs 256 MB) and MSI-Mode / Shader Cache checks to Readiness (all 11 languages) and Diagnostics."
             delta               = [ordered]@{
               min_from_version = '4.1.0'
               requires_offline = $false
@@ -186,16 +186,18 @@ jobs:
           $tag = "v$ver"
           $notes = @"
           ### Изменения в $tag (AMD Adrenalin 26.12.1 WHQL)
-          - **Исправлена цветопередача в играх (Issue #3):** возвращён стоковый Windows MPO по умолчанию (полная поддержка 10-бит / HDR / ACM / Direct Flip, как в v4.1.1). При обновлении с v4.1.2 принудительный ``OverlayTestMode=5`` автоматически снимается.
-          - **Сохранение ручного отключения MPO:** если на Windows 11 (Intel / AM5 / Hybrid) игры не запускаются — отключите MPO в Инструментах; выбор запоминается и больше не сбрасывается при обновлениях.
-          - **Все исправления v4.1.2 включены:** фикс перехода Hybrid → Mini-DP, запуск из папки хотфикса без отката Navi 12, диагностика без таймаута ``exit=-2`` и распознавание **FSR 4.1.2 Navi 12**.
-          - **Быстрое обновление с v4.1.0 / v4.1.1 / v4.1.2:** нажмите «Обновить» в AMD BC-160 Software (``BC160_Updater.exe``) — скачается только патч **~22 МБ**.
+          - **Авто-разблокировка прав реестра BC-160 (фикс белого экрана / Issue #4):** при залоченной ветке ``Class\{4d36e968-...}\000X`` / ``UMD`` установщик сам забирает права для ``Administrators`` (устраняет ``Failed to write SPPT``, ``Access Denied`` и белый экран после перезагрузки).
+          - **MSI-Mode (``MSISupported=1``):** автоматический перевод BC-160 на MSI-прерывания — ниже DPC-задержка и меньше микрофризов (особенно на X99 / AM4).
+          - **Кэш шейдеров Always On (``UMD\ShaderCache=32 00``):** принудительное кэширование шейдеров для всех игр — меньше статтеров и ровнее 1% Low.
+          - **Проверка реального ReBAR / SAM (BAR0) и MSI/Cache в Readiness:** показывает реальное окно BAR0 (``8 GB`` vs ``256 MB`` с подсказкой про BIOS / ``ReBarUEFI`` на X99) и статус MSI-Mode + Shader Cache на всех 11 языках.
+          - **Быстрое обновление с v4.1.0–v4.1.3:** нажмите «Обновить» в AMD BC-160 Software (``BC160_Updater.exe``) — скачается только патч **~22 МБ**.
 
           ### What's New in $tag (EN)
-          - **Fixed game color quality regression (Issue #3):** restored stock Windows MPO by default (full 10-bit / HDR / ACM / Direct Flip pipeline, matching v4.1.1). Updating from v4.1.2 automatically removes the forced ``OverlayTestMode=5``.
-          - **Persistent manual MPO toggle:** if games fail to launch on Windows 11 (Intel / AM5 / Hybrid), disable MPO in Tools — your choice is now remembered and preserved across future updates.
-          - **Includes all v4.1.2 fixes:** Hybrid → Mini-DP toggle fix, hotfix folder install without Navi 12 downgrade, timeout-safe diagnostics (``exit=-2``), and **FSR 4.1.2 Navi 12** Readiness detection.
-          - **Fast delta update from v4.1.0 / v4.1.1 / v4.1.2:** click Update in AMD BC-160 Software (``BC160_Updater.exe``) — downloads only the **~22 MB** patch.
+          - **Automatic GPU registry ACL unlock (white-screen fix / Issue #4):** automatically repairs locked ``Class\{4d36e968-...}\000X`` & ``UMD`` permissions for ``Administrators`` (fixes ``Failed to write SPPT``, registry access denied, and post-reboot white screens).
+          - **MSI-Mode (``MSISupported=1``):** enforces MSI interrupts for BC-160 for lower DPC latency and fewer micro-stutters (especially on X99 / AM4 boards).
+          - **Shader Cache Always On (``UMD\ShaderCache=32 00``):** enables persistent shader caching across all titles for smoother 1% Low and less DX11/OpenGL stutter.
+          - **Real ReBAR / SAM (BAR0) & MSI/Cache checks in Readiness:** reports actual allocated BAR0 aperture (``8 GB`` vs ``256 MB`` with BIOS / X99 ``ReBarUEFI`` hint) plus MSI-Mode & Shader Cache status across all 11 languages.
+          - **Fast delta update from v4.1.0–v4.1.3:** click Update in AMD BC-160 Software (``BC160_Updater.exe``) — downloads only the **~22 MB** patch.
 
           ---
           **SHA-256:**
@@ -209,11 +211,11 @@ jobs:
           $exists = $false
           try { gh release view $tag > $null 2>&1; if ($LASTEXITCODE -eq 0) { $exists = $true } } catch {}
           if ($exists) {
-            gh release edit $tag --title "AMD BC-160 Native WHQL 26.12.1 $tag (Color / MPO Fix)" --notes-file release_notes.md
+            gh release edit $tag --title "AMD BC-160 Native WHQL 26.12.1 $tag (MSI-Mode, ShaderCache, ReBAR & ACL Fix)" --notes-file release_notes.md
             gh release upload $tag "$($env:HOTFIX_FILE)" "$($env:FULL_FILE)" --clobber
           } else {
             gh release create $tag "$($env:HOTFIX_FILE)" "$($env:FULL_FILE)" `
-              --title "AMD BC-160 Native WHQL 26.12.1 $tag (Color / MPO Fix)" `
+              --title "AMD BC-160 Native WHQL 26.12.1 $tag (MSI-Mode, ShaderCache, ReBAR & ACL Fix)" `
               --notes-file release_notes.md `
               --latest
           }

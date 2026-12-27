@@ -1,4 +1,4 @@
-AMD BC-160 Driver All-in-One v4.1.3 (WHQL 26.12.1) — by @Ex1zeQuat
+AMD BC-160 Driver All-in-One v4.2.0 (WHQL 26.12.1) — by @Ex1zeQuat
 ====================================================================
 
 УСТАНОВКА / INSTALL:
@@ -8,6 +8,7 @@ AMD BC-160 Driver All-in-One v4.1.3 (WHQL 26.12.1) — by @Ex1zeQuat
 
 СОСТАВ / INCLUDED:
   - AMD Adrenalin 26.12.1 WHQL (32.0.21045.35002, WDDM 3.2) для AMD BC-160.
+  - Оптимизация производительности: MSI-Mode (MSISupported=1), кэш шейдеров Always On (UMD\ShaderCache=32 00), проверка реального ReBAR / BAR0 в Readiness и авто-разблокировка прав реестра (фикс белого экрана / SPPT).
   - Автодокачка WHQL-драйвера с Microsoft Catalog для второй GPU/встройки AMD.
   - Авто-FSR 4.1.2: быстрый режим Navi 12 + переключение на стоковые Lite / Full (без трея, пропускает античиты и OptiScaler, WHQL не трогается).
   - Нативные функции Adrenalin: переключатель/метрика FSR 4 и метрика задержки System Lag / Anti-Lag 2 (Alt+Shift+L).

@@ -111,6 +111,10 @@ namespace BC160Readiness
         public string GcfRevs7360   = "";
         public bool   HasRadeonIdLeftovers;
         public bool   BootWakeActive;
+        public long   BcBar0MB;
+        public bool   BcBar0Above4G;
+        public int    BcMsiSupported = -1;
+        public int    BcShaderCache  = -1;
 
         // Security / Signatures
         public bool   TestSigningOn;
@@ -323,7 +327,16 @@ namespace BC160Readiness
                     "}; " +
                     "$a=@(powercfg.exe /q SCHEME_CURRENT SUB_PCIEXPRESS ASPM 2>$null | Select-String '0x[0-9A-Fa-f]{8}'); " +
                     "if($a.Count -ge 2){ Write-Output ('ASPM|' + ($a[-2].Matches[0].Value)) } elseif($a.Count -eq 1){ Write-Output ('ASPM|' + ($a[0].Matches[0].Value)) }; " +
-                    "$bcd=bcdedit.exe /enum '{current}' 2>$null; if($bcd -match 'testsigning\\s+Yes'){ Write-Output 'TESTSIGN|1' }";
+                    "$bcd=bcdedit.exe /enum '{current}' 2>$null; if($bcd -match 'testsigning\\s+Yes'){ Write-Output 'TESTSIGN|1' }; " +
+                    "$pnp=if(Test-Path ($env:SystemRoot+'\\Sysnative\\pnputil.exe')){$env:SystemRoot+'\\Sysnative\\pnputil.exe'}else{$env:SystemRoot+'\\System32\\pnputil.exe'}; " +
+                    "$pr=(& $pnp /enum-devices /class Display /resources 2>$null) -join [Environment]::NewLine; " +
+                    "foreach($blk in ($pr -split '(\\r?\\n){2,}')){ if($blk -match 'DEV_7360'){ $mx=[int64]0; $a4=0; " +
+                    "foreach($mm in [regex]::Matches($blk,'0x([0-9A-Fa-f]+)\\s*-\\s*0x([0-9A-Fa-f]+)')){ " +
+                    "$sa=[uint64]::Parse($mm.Groups[1].Value,[System.Globalization.NumberStyles]::HexNumber); " +
+                    "$ea=[uint64]::Parse($mm.Groups[2].Value,[System.Globalization.NumberStyles]::HexNumber); " +
+                    "if($ea -ge $sa){ $mb=[int64](($ea - $sa + [uint64]1) / [uint64]1048576); " +
+                    "if($mb -gt $mx){ $mx=$mb; $a4=if($sa -gt [uint64]4294967295){1}else{0} } } }; " +
+                    "if($mx -gt 0){ Write-Output ('BAR0|' + $mx + '|' + $a4) } } }";
 
                 var psi = new ProcessStartInfo("powershell.exe", "-NoProfile -Command \"" + psCmd.Replace("\"", "\\\"") + "\"")
                 {
@@ -366,6 +379,15 @@ namespace BC160Readiness
                         else if (parts[0] == "TESTSIGN")
                         {
                             s.TestSigningOn = true;
+                        }
+                        else if (parts[0] == "BAR0" && parts.Length >= 3)
+                        {
+                            long bmb;
+                            if (long.TryParse(parts[1].Trim(), out bmb) && bmb > s.BcBar0MB)
+                            {
+                                s.BcBar0MB = bmb;
+                                s.BcBar0Above4G = (parts[2].Trim() == "1");
+                            }
                         }
                     }
                 }
@@ -487,7 +509,31 @@ namespace BC160Readiness
                                     s.SpptTargetC  = BitConverter.ToUInt16(sppt, 0x47E);
                                 }
                             }
+                            using (var umd = k.OpenSubKey("UMD", false))
+                            {
+                                if (umd != null)
+                                {
+                                    object scObj = umd.GetValue("ShaderCache");
+                                    if (scObj is byte[] && ((byte[])scObj).Length >= 1)
+                                    {
+                                        byte b0 = ((byte[])scObj)[0];
+                                        s.BcShaderCache = (b0 == 0x32) ? 2 : ((b0 == 0x31) ? 1 : ((b0 == 0x30) ? 0 : -1));
+                                    }
+                                    else if (scObj is string)
+                                    {
+                                        string sv = ((string)scObj).Trim();
+                                        if (sv == "2") s.BcShaderCache = 2;
+                                        else if (sv == "1") s.BcShaderCache = 1;
+                                        else if (sv == "0") s.BcShaderCache = 0;
+                                    }
+                                }
+                            }
                         }
+                    }
+                    if (!string.IsNullOrEmpty(bc.InstanceId))
+                    {
+                        using (var msi = Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Enum\" + bc.InstanceId + @"\Device Parameters\Interrupt Management\MessageSignaledInterruptProperties", false))
+                            if (msi != null) s.BcMsiSupported = ReadInt(msi, "MSISupported");
                     }
                 }
                 catch { }
@@ -831,6 +877,29 @@ namespace BC160Readiness
                 {
                     addLoc("BC160", CheckStatus.Warn, RLoc.T("rt_sppt"), RLoc.T("rc_sppt_none"), RLoc.T("rd_sppt_warn"), false);
                 }
+
+                // 13b. Resizable BAR / SAM (actual hardware BAR0 aperture)
+                if (s.BcBar0MB > 0)
+                {
+                    bool rebarOn = s.BcBar0MB >= 1024;
+                    string barStr = rebarOn
+                        ? string.Format(CultureInfo.InvariantCulture, "{0:0.#} GB", s.BcBar0MB / 1024.0)
+                        : (s.BcBar0MB + " MB");
+                    addLoc("BC160", rebarOn ? CheckStatus.Ok : CheckStatus.Info, RLoc.T("rt_rebar"),
+                        rebarOn ? RLoc.F("rc_rebar_on", barStr) : RLoc.F("rc_rebar_off", barStr),
+                        rebarOn ? RLoc.T("rd_rebar_ok") : RLoc.T("rd_rebar_info"), false);
+                }
+
+                // 13c. MSI-Mode & AMD Shader Cache
+                bool msiOk = (s.BcMsiSupported == 1);
+                bool scOk  = (s.BcShaderCache == 2);
+                string perfCur = string.Format("MSI-Mode: {0} | ShaderCache: {1}",
+                    msiOk ? "ON" : (s.BcMsiSupported == 0 ? "OFF (IRQ)" : "Default"),
+                    scOk ? "Always On" : (s.BcShaderCache == 0 ? "OFF" : "AMD Opt"));
+                addLoc("DRIVER", (msiOk && scOk) ? CheckStatus.Ok : CheckStatus.Warn, RLoc.T("rt_perf"),
+                    perfCur,
+                    (msiOk && scOk) ? RLoc.T("rd_perf_ok") : RLoc.T("rd_perf_warn"),
+                    !(msiOk && scOk));
             }
 
             // 14. Windows MPO & HAGS
