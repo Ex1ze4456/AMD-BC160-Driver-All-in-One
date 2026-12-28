@@ -1,4 +1,4 @@
-AMD BC-160 Driver All-in-One v4.2.2 (WHQL 26.12.1) — by @Ex1zeQuat
+AMD BC-160 Driver All-in-One v4.2.3 (WHQL 26.12.1) — by @Ex1zeQuat
 ====================================================================
 
 УСТАНОВКА / INSTALL:

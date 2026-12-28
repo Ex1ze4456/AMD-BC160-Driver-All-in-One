@@ -1,4 +1,4 @@
-param(
+﻿param(
   [ValidateSet('ru', 'en')]
   [string]$Lang = 'ru',
   [string]$OutPath = '',
@@ -290,7 +290,7 @@ foreach ($ra in $regAdapters) {
       $bcScVal = switch ($scRaw[0]) { 0x32 { 'Always On (32 00)' }; 0x31 { 'AMD Optimized (31 00)' }; 0x30 { 'Off (30 00)' }; default { "0x$($scRaw[0].ToString('X2'))" } }
     }
     $script:bcPerfDiag = "MSI-Mode=$bcMsiVal | ShaderCache=$bcScVal | Displayable=$($p.KMD_EnableDisplayableSupport) | KmdMPO=$($p.KMD_MPOSupport) | IFlip=$($p.KMD_FlipIndependent) | HwFlipQ=$($p.KmdEnableHwFlipQueue)"
-    if ($bcMsiVal -ne 1) { Add-Flag 'WARN' "BC-160 MSI-Mode is NOT enabled (MSISupported=$bcMsiVal) — run v4.2.2 Fix Settings to reduce interrupt/DPC latency." }
+    if ($bcMsiVal -ne 1) { Add-Flag 'WARN' "BC-160 MSI-Mode is NOT enabled (MSISupported=$bcMsiVal) — run v4.2.3 Fix Settings to reduce interrupt/DPC latency." }
   }
   if ($mid -match 'ven_10de' -and $p.DriverVersion) {
     $isPresentNv = @($pnpGpu | Where-Object { $_.DeviceID -match 'VEN_10DE' -and $_.DeviceID -match ("DEV_" + $(if($mid -match 'dev_([0-9a-f]{4})'){$Matches[1]}else{'XXXX'})) }).Count -gt 0
@@ -512,7 +512,7 @@ function Invoke-IsolatedProbe([string]$ScriptBody, [int]$TimeoutSec = 15) {
   } catch {
     return @("Isolated probe error: " + $_.Exception.Message)
   } finally {
-    Remove-Item -LiteralPath $tmpPs -Force -ErrorAction SilentlyContinue
+    try { if ($tmpPs -and [System.IO.File]::Exists($tmpPs)) { [System.IO.File]::Delete($tmpPs) } } catch {}
   }
 }
 
@@ -854,7 +854,7 @@ if ($hbVal -eq 1) { Add-Flag 'WARN' 'Windows Fast Startup (HiberbootEnabled=1) i
 Add-Line '================================================================================'
 Add-Line '  AMD BC-160 / Navi 12 SYSTEM DIAGNOSTIC REPORT (AI & Support Friendly)'
 Add-Line ("  Generated : {0:yyyy-MM-dd HH:mm:ss zzz} | Elevated Admin: {1}" -f (Get-Date), $isAdmin)
-Add-Line ("  Driver    : BC-160 Native WHQL 26.12.1 v4.2.2 (Active KMD $detectedKernelTag + Adrenalin 26.12.1)")
+Add-Line ("  Driver    : BC-160 Native WHQL 26.12.1 v4.2.3 (Active KMD $detectedKernelTag + Adrenalin 26.12.1)")
 Add-Line '  AI Context: BC-160 (DEV_7360) uses unmodified Microsoft WHQL 26.12.1 (32.0.21045.35002, service amduw23g-206915-0f6fb46c)'
 Add-Line '              with post-install amdgcf.dat (7360:C7 + MetroHash64). Mini-DP fix: KMD_EnableDceVmSupport=1.'
 Add-Line ("  amdgcf.dat: " + $gcfInfo)

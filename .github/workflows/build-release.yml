@@ -6,11 +6,11 @@ on:
       version:
         description: 'Release version (without v prefix)'
         required: true
-        default: '4.2.2'
+        default: '4.2.3'
       base_tag:
         description: 'Base release tag to inherit WHQL/Adrenalin/FSR4 assets from'
         required: true
-        default: 'v4.2.1'
+        default: 'v4.2.2'
 
 permissions:
   contents: write
@@ -24,6 +24,24 @@ jobs:
         with:
           fetch-depth: 1
 
+      - name: Verify PowerShell 5.1 UTF-8 BOM & Syntax
+        shell: pwsh
+        run: |
+          foreach ($f in @('Scripts\Install_BC160_WHQL_v3.0.ps1', 'Scripts\Collect_BC160_Diagnostics.ps1')) {
+            $b = [System.IO.File]::ReadAllBytes($f)
+            if ($b.Length -lt 3 -or $b[0] -ne 0xEF -or $b[1] -ne 0xBB -or $b[2] -ne 0xBF) {
+              throw "Missing UTF-8 BOM in $f (required for Windows PowerShell 5.1 on RU/CP1251 Windows!)"
+            }
+            $errs = & "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -Command "
+              `$t = `$null; `$e = `$null;
+              [void][System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path '$f').Path, [ref]`$t, [ref]`$e);
+              if (`$e -and `$e.Count -gt 0) { `$e | ForEach-Object { Write-Error `$_.Message }; exit 1 }
+              Write-Host 'OK PS5.1 Parse: $f'
+            "
+            if ($LASTEXITCODE -ne 0) { throw "PowerShell 5.1 syntax check failed for $f" }
+            Write-Host $errs
+          }
+
       - name: Compile BC160_Installer.exe and BC160_Updater.exe (.NET 4.x x64)
         shell: pwsh
         run: |
@@ -31,7 +49,7 @@ jobs:
           if (-not (Test-Path $csc)) { throw "csc.exe not found at $csc" }
           New-Item -ItemType Directory -Path build_out -Force | Out-Null
 
-          & $csc /nologo /target:winexe /platform:x64 /optimize+ `
+          & $csc /nologo /codepage:65001 /target:winexe /platform:x64 /optimize+ `
             /win32manifest:Tray\app.manifest `
             /out:build_out\BC160_Installer.exe `
             /r:System.dll /r:System.Core.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll `
@@ -39,7 +57,7 @@ jobs:
             Tray\BC160_Installer.cs Tray\BC160_I18n.cs Tray\BC160_Readiness.cs Tray\BC160_Readiness_I18n.cs
           if ($LASTEXITCODE -ne 0) { throw "BC160_Installer.exe compilation failed ($LASTEXITCODE)" }
 
-          & $csc /nologo /target:winexe /platform:x64 /optimize+ `
+          & $csc /nologo /codepage:65001 /target:winexe /platform:x64 /optimize+ `
             /win32manifest:Tray\app.manifest `
             /out:build_out\BC160_Updater.exe `
             /r:System.dll /r:System.Core.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll `
@@ -142,8 +160,8 @@ jobs:
             umd_version         = '26.12.1'
             kmd_versions        = 'Native WHQL 26.12.1 (32.0.21045.35002)'
             release_url         = "https://github.com/Ex1ze4456/AMD-BC160-Driver-All-in-One/releases/tag/$tag"
-            changelog_ru        = "• Хотфикс v4.2.2 — исправлена ложная диагностика ReBAR / BAR0 (Issue #5):`n• Проверка ReBAR в BC160_Readiness и Collect_BC160_Diagnostics переведена с pnputil на нативный Windows API cfgmgr32.dll (читает одновременно ResType_Mem и ResType_MemLarge >= 4 ГБ) — теперь корректно видит 8 ГБ Large Memory Range на X99/AM4/AM5/Intel как в Диспетчере устройств и GPU-Z.`n• Включает все улучшения v4.2.1 (фикс зависаний игр на Win11 Hybrid, MPO для 24H2/25H2, MSI-Mode, Shader Cache Always On, авто-разблокировка ACL реестра)."
-            changelog_en        = "• Hotfix v4.2.2 — fixed ReBAR / BAR0 false negative (Issue #5):`n• Switched ReBAR detection in BC160_Readiness and Collect_BC160_Diagnostics from pnputil to native Windows cfgmgr32.dll API (reads both ResType_Mem and ResType_MemLarge >= 4 GB) — accurately detects 8 GB Large Memory Range on X99/AM4/AM5/Intel just like Device Manager & GPU-Z.`n• Includes all v4.2.1 improvements (Win11 Hybrid Anti-Freeze, 24H2/25H2 MPO toggle, MSI-Mode, Shader Cache Always On, auto GPU registry ACL unlock)."
+            changelog_ru        = "• Срочный хотфикс v4.2.3 — фикс сбоя установки/обновления с кракозябрами [ERR] ParserError на русской Windows 10/11:`n• Возвращён UTF-8 BOM (EF BB BF) для Install_BC160_WHQL_v3.0.ps1 и Collect_BC160_Diagnostics.ps1 — без него Windows PowerShell 5.1 на русской локали CP1251 ломал кириллические строки с ParserError при обновлении с v4.1.0/v4.1.1.`n• Исправлена ошибка Remove-Item в диагностике на коротких 8.3 путях %TEMP% (кириллические имена пользователей Windows).`n• Включены все исправления v4.2.0–v4.2.2 (cfgmgr32 ReBAR 8 ГБ, Win11 Hybrid Anti-Freeze, MPO 24H2/25H2, MSI-Mode, ShaderCache, авто-разблокировка ACL)."
+            changelog_en        = "• Urgent Hotfix v4.2.3 — fixes [ERR] ParserError crash during install/update on Russian/CP1251 Windows 10/11:`n• Restored UTF-8 BOM (EF BB BF) on Install_BC160_WHQL_v3.0.ps1 and Collect_BC160_Diagnostics.ps1 so Windows PowerShell 5.1 on non-UTF8 ANSI locales parses Cyrillic strings cleanly.`n• Fixed Remove-Item cleanup error in Collect_BC160_Diagnostics on short 8.3 %TEMP% paths (non-ASCII Windows usernames).`n• Includes all v4.2.0–v4.2.2 improvements (cfgmgr32 8 GB ReBAR detection, Win11 Hybrid Anti-Freeze, 24H2/25H2 MPO, MSI-Mode, ShaderCache, auto ACL unlock)."
             delta               = [ordered]@{
               min_from_version = '4.1.0'
               requires_offline = $false
@@ -186,14 +204,16 @@ jobs:
           $tag = "v$ver"
           $notes = @"
           ### Изменения в $tag (AMD Adrenalin 26.12.1 WHQL)
-          - **Фикс определения ReBAR / Large Memory Range (Issue #5):** проверка ``BAR0`` в ``BC160_Readiness`` и ``Collect_BC160_Diagnostics`` переведена с ``pnputil`` (который не выводит 64-битные диапазоны ≥ 4 ГБ) на нативный Windows API **``cfgmgr32.dll``** (``ResType_Mem`` + ``ResType_MemLarge``). Теперь корректно отображается **8 GB** при включённом ReBAR (X99 / AM4 / AM5 / Intel) — 1-в-1 как в Диспетчере устройств и GPU-Z.
-          - **Все улучшения v4.2.0–v4.2.1 включены:** Win11 Hybrid Anti-Freeze (отключение CASO/KMD_MPO/IFlip/HwFlipQueue на бездисплейной BC-160 без потери HDR/цветопередачи), MPO под Win11 24H2/25H2, авто-разблокировка ACL реестра (Issue #4), MSI-Mode и кэш шейдеров Always On.
-          - **Быстрое обновление с v4.1.0–v4.2.1:** нажмите «Обновить» в AMD BC-160 Software (``BC160_Updater.exe``) — скачается только патч **~22 МБ**.
+          - **Критический фикс ошибки ``[ERR] ParserError`` при установке/обновлении на русской Windows 10/11:** возвращён **UTF-8 BOM** для ``Install_BC160_WHQL_v3.0.ps1`` и ``Collect_BC160_Diagnostics.ps1`` — устраняет сбой парсера Windows PowerShell 5.1 на русской локали (CP1251) при обновлении с ``v4.1.0 / v4.1.1`` и запуске диагностики. Добавлена автоматическая проверка BOM и синтаксиса PS 5.1 в CI.
+          - **Фикс очистки временных файлов в диагностике:** убрана ошибка ``Remove-Item`` на коротких 8.3-путях ``%TEMP%`` (кириллические имена пользователей Windows).
+          - **Все улучшения v4.2.0–v4.2.2 включены:** точное определение ReBAR 8 ГБ через ``cfgmgr32.dll`` (Issue #5), Win11 Hybrid Anti-Freeze, MPO 24H2/25H2, авто-разблокировка ACL реестра (Issue #4), MSI-Mode и кэш шейдеров Always On.
+          - **Быстрое обновление с v4.1.0–v4.2.2:** нажмите «Обновить» в AMD BC-160 Software (``BC160_Updater.exe``) — скачается только патч **~22 МБ**.
 
           ### What's New in $tag (EN)
-          - **Fixed ReBAR / Large Memory Range detection (Issue #5):** switched ``BAR0`` inspection in ``BC160_Readiness`` and ``Collect_BC160_Diagnostics`` from ``pnputil`` (which omits ≥ 4 GB ``CmResourceTypeMemoryLarge`` descriptors) to native Windows **``cfgmgr32.dll``** (``ResType_Mem`` + ``ResType_MemLarge``). Accurately reports **8 GB** when ReBAR is active on X99 / AM4 / AM5 / Intel — matching Device Manager and GPU-Z 1:1.
-          - **Includes all v4.2.0–v4.2.1 improvements:** Win11 Hybrid Anti-Freeze (per-adapter CASO/MPO/IFlip/HwFlipQueue off on headless BC-160 with zero HDR/color regression), Win11 24H2/25H2 MPO toggle, auto GPU registry ACL unlock (Issue #4), MSI-Mode, and Shader Cache Always On.
-          - **Fast delta update from v4.1.0–v4.2.1:** click Update in AMD BC-160 Software (``BC160_Updater.exe``) — downloads only the **~22 MB** patch.
+          - **Critical fix for ``[ERR] ParserError`` during install/update on Russian/CP1251 Windows 10/11:** restored **UTF-8 BOM** on ``Install_BC160_WHQL_v3.0.ps1`` and ``Collect_BC160_Diagnostics.ps1`` so Windows PowerShell 5.1 parses Cyrillic strings cleanly on non-UTF8 ANSI systems, plus added an automated CI BOM + PowerShell 5.1 AST syntax gate.
+          - **Diagnostics cleanup fix:** eliminated ``Remove-Item`` errors on 8.3 short ``%TEMP%`` paths (non-ASCII Windows usernames).
+          - **Includes all v4.2.0–v4.2.2 improvements:** accurate 8 GB ReBAR / Large Memory Range detection via ``cfgmgr32.dll`` (Issue #5), Win11 Hybrid Anti-Freeze, Win11 24H2/25H2 MPO toggle, auto GPU registry ACL unlock (Issue #4), MSI-Mode, and Shader Cache Always On.
+          - **Fast delta update from v4.1.0–v4.2.2:** click Update in AMD BC-160 Software (``BC160_Updater.exe``) — downloads only the **~22 MB** patch.
 
           ---
           **SHA-256:**
