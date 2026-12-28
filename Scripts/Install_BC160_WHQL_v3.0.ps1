@@ -1,4 +1,4 @@
-﻿#Requires -RunAsAdministrator
+#Requires -RunAsAdministrator
 <#
   AMD BC-160 Official Native WHQL 26.12.1 All-in-One Installer v4.1 + FSR 4.1.2 — by @Ex1zeQuat
 
@@ -2747,7 +2747,7 @@ function Install-UpdaterApp([string]$EditionName = 'FSR4-Lite', [string]$KernelV
   }
   $validPackRoot = if ((Test-Path -LiteralPath (Join-Path $PackRoot 'BC160_Installer.exe')) -and (Test-Path -LiteralPath (Join-Path $PackRoot 'Data\KMD_26.12.1')) -and ($PackRoot.TrimEnd('\') -ne [IO.Path]::GetPathRoot($PackRoot).TrimEnd('\'))) { $PackRoot } else { '' }
   $verObj = [ordered]@{
-    version      = '4.2.1'
+    version      = '4.2.2'
     edition      = $EditionName
     kernel       = $KernelVer
     umd          = $SwVersion
@@ -4048,7 +4048,7 @@ if ($GuiAction) {
           } catch {}
         }
       }
-      $verObj = [ordered]@{ version = '4.2.1'; edition = $ed; kernel = $kv; umd = $SwVersion; install_dir = $safeDir; installed_at = (Get-Date -Format 'yyyy-MM-dd HH:mm:ss') }
+      $verObj = [ordered]@{ version = '4.2.2'; edition = $ed; kernel = $kv; umd = $SwVersion; install_dir = $safeDir; installed_at = (Get-Date -Format 'yyyy-MM-dd HH:mm:ss') }
       [System.IO.File]::WriteAllText((Join-Path $CustomRoot 'installed_version.json'), ($verObj | ConvertTo-Json -Depth 3), (New-Object System.Text.UTF8Encoding($false)))
       Write-Host '[PROGRESS:100]'
     }

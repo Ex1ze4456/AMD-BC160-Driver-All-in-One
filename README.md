@@ -13,9 +13,9 @@
 
 ## Русский
 
-### Скачать (`v4.2.1`)
+### Скачать (`v4.2.2`)
 
-**[BC160-WHQL-AllInOne-26.12.1-Native-v4.2.1.7z](https://github.com/Ex1ze4456/AMD-BC160-Driver-All-in-One/releases/download/v4.2.1/BC160-WHQL-AllInOne-26.12.1-Native-v4.2.1.7z)** *(~982 МБ — всё в одном архиве)*
+**[BC160-WHQL-AllInOne-26.12.1-Native-v4.2.2.7z](https://github.com/Ex1ze4456/AMD-BC160-Driver-All-in-One/releases/download/v4.2.2/BC160-WHQL-AllInOne-26.12.1-Native-v4.2.2.7z)** *(~982 МБ — всё в одном архиве)*
 
 Что внутри:
 - **AMD Adrenalin 26.12.1 (WHQL)** — без тестового режима и Radeon.ID, рабочая панель Adrenalin, разгон, полный **OpenCL / HIP / Vulkan**, стабильные частоты в нагрузке, **MSI-Mode** (минимум DPC-задержек), **Shader Cache Always On** (меньше статтеров), поддержка и проверка реального **ReBAR / SAM (BAR0)**, нативный статус **FSR 4 (`UPSCALE UPGRADE`)** и задержка **Anti-Lag 2** в оверлее, авто-разблокировка прав реестра (фикс белого экрана / SPPT). Карта отображается как **AMD BC-160**.
@@ -59,9 +59,9 @@ sudo reboot
 
 ## English
 
-### Download (`v4.2.1`)
+### Download (`v4.2.2`)
 
-**[BC160-WHQL-AllInOne-26.12.1-Native-v4.2.1.7z](https://github.com/Ex1ze4456/AMD-BC160-Driver-All-in-One/releases/download/v4.2.1/BC160-WHQL-AllInOne-26.12.1-Native-v4.2.1.7z)** *(~982 MB — all-in-one archive)*
+**[BC160-WHQL-AllInOne-26.12.1-Native-v4.2.2.7z](https://github.com/Ex1ze4456/AMD-BC160-Driver-All-in-One/releases/download/v4.2.2/BC160-WHQL-AllInOne-26.12.1-Native-v4.2.2.7z)** *(~982 MB — all-in-one archive)*
 
 Included:
 - **AMD Adrenalin 26.12.1 (WHQL)** — no Test Signing, no Radeon.ID, working Adrenalin panel, tuning, full **OpenCL / HIP / Vulkan**, stable clocks under load, **MSI-Mode** (lower DPC latency), **Shader Cache Always On** (less stutter), **ReBAR / SAM (BAR0)** support & detection, native **FSR 4 (`UPSCALE UPGRADE`)** status and **Anti-Lag 2** latency in overlay, and automatic GPU registry ACL unlock (white-screen / SPPT fix). Adapter name: **AMD BC-160**.
@@ -96,7 +96,7 @@ Standalone tools:
 ## Технические подробности / Technical Details
 
 <details>
-<summary>Развернуть технические детали v4.2.1 (RU)</summary>
+<summary>Развернуть технические детали v4.2.2 (RU)</summary>
 
 - **Драйвер:** официальный пакет **Adrenalin `26.12.1`** (`32.0.21045.35002`, `u0206915.inf`, `u0206915.cat`). `amdkmdag.sys` и все DLL в `DriverStore` остаются оригинальными с подписью Microsoft WHQL (`Status = Valid`). Перед `DiInstallDevice` восстанавливается стоковый `amdgcf.dat` (убирает предупреждение Windows «драйвер не подписан»), а патч `B026884\amdgcf.dat` (`0x7360`, ревизии `0xC0..0xC7`, `MetroHash64` BE `seed = 0`) применяется строго после `DiInstallDevice`.
 - **Чистая установка, OpenCL/Vulkan, производительность (MSI / ShaderCache / ReBAR) и права реестра:**
@@ -127,7 +127,7 @@ Standalone tools:
 </details>
 
 <details>
-<summary>Expand Technical Details v4.2.1 (EN)</summary>
+<summary>Expand Technical Details v4.2.2 (EN)</summary>
 
 - **Driver stack:** official **Adrenalin `26.12.1`** (`32.0.21045.35002`, `u0206915.inf`, `u0206915.cat`). `amdkmdag.sys` and all DriverStore DLLs stay unmodified Microsoft WHQL signed (`Status = Valid`). Stock `amdgcf.dat` is ensured before `DiInstallDevice` so catalog verification passes with zero unsigned driver warnings; BC-160 revisions `(0x7360, 0xC0..0xC7)` with recalculated `MetroHash64` (BE, `seed = 0`) are applied strictly after `DiInstallDevice`.
 - **Clean Install, OpenCL/Vulkan, Performance (MSI / ShaderCache / ReBAR) & Registry ACLs:**

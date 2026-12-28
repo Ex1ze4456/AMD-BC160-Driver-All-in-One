@@ -1,4 +1,4 @@
-﻿param(
+param(
   [ValidateSet('ru', 'en')]
   [string]$Lang = 'ru',
   [string]$OutPath = '',
@@ -120,25 +120,93 @@ $pnpGpu = @(Get-CimInstance Win32_PnPEntity -Filter "PNPClass='Display' OR Devic
 $memRes = @()
 $pnpResRaw = ''
 try {
-  $pnpExec = if (Test-Path "$env:SystemRoot\Sysnative\pnputil.exe") { "$env:SystemRoot\Sysnative\pnputil.exe" } else { "$env:SystemRoot\System32\pnputil.exe" }
-  $pnpResRaw = (& $pnpExec /enum-devices /class Display /resources 2>&1) -join "`n"
-  $blocks = $pnpResRaw -split "(\r?\n){2,}"
-  foreach ($blk in $blocks) {
-    if ($blk -match 'DEV_7360|VEN_1002') {
-      $idMatch = ([regex]::Match($blk, '(?:Instance ID|ИД экземпляра)\s*:\s*(.+)')).Groups[1].Value.Trim()
-      $memMatches = [regex]::Matches($blk, '0x([0-9A-Fa-f]+)\s*-\s*0x([0-9A-Fa-f]+)')
-      foreach ($mm in $memMatches) {
-        $sAddr = [uint64]::Parse($mm.Groups[1].Value, [System.Globalization.NumberStyles]::HexNumber)
-        $eAddr = [uint64]::Parse($mm.Groups[2].Value, [System.Globalization.NumberStyles]::HexNumber)
-        $szMb  = [math]::Round((($eAddr - $sAddr + 1) / 1MB), 1)
-        if ($szMb -ge 16) {
-          $above4g = if ($sAddr -gt 0xFFFFFFFF) { '64-bit >4G' } else { '32-bit <4G' }
-          $memRes += ("{0}: 0x{1:X}..0x{2:X} ({3} MB, {4})" -f $idMatch, $sAddr, $eAddr, $szMb, $above4g)
-        }
-      }
+  if (-not ('Bc160CfgMgr' -as [type])) {
+    Add-Type -TypeDefinition @"
+using System;
+using System.Collections.Generic;
+using System.Runtime.InteropServices;
+public static class Bc160CfgMgr {
+    [DllImport("cfgmgr32.dll", CharSet = CharSet.Unicode)]
+    static extern uint CM_Locate_DevNodeW(out uint dn, string id, uint fl);
+    [DllImport("cfgmgr32.dll")]
+    static extern uint CM_Get_First_Log_Conf(out IntPtr lc, uint dn, uint fl);
+    [DllImport("cfgmgr32.dll")]
+    static extern uint CM_Get_Next_Res_Des(out IntPtr next, IntPtr cur, uint forRes, out uint resId, uint fl);
+    [DllImport("cfgmgr32.dll")]
+    static extern uint CM_Get_Res_Des_Data_Size(out uint sz, IntPtr rd, uint fl);
+    [DllImport("cfgmgr32.dll")]
+    static extern uint CM_Get_Res_Des_Data(IntPtr rd, byte[] buf, uint sz, uint fl);
+    [DllImport("cfgmgr32.dll")]
+    static extern uint CM_Free_Res_Des_Handle(IntPtr rd);
+    [DllImport("cfgmgr32.dll")]
+    static extern uint CM_Free_Log_Conf_Handle(IntPtr lc);
+    public static string[] GetMemRanges(string id) {
+        var list = new List<string>();
+        uint dn;
+        if (CM_Locate_DevNodeW(out dn, id, 0) != 0) return list.ToArray();
+        IntPtr lc;
+        if (CM_Get_First_Log_Conf(out lc, dn, 2) != 0 && CM_Get_First_Log_Conf(out lc, dn, 3) != 0) return list.ToArray();
+        try {
+            uint[] types = new uint[] { 1u, 7u };
+            foreach (uint rt in types) {
+                IntPtr cur = lc; bool first = true;
+                while (true) {
+                    IntPtr nxt; uint rid;
+                    uint cr = CM_Get_Next_Res_Des(out nxt, cur, rt, out rid, 0);
+                    if (!first && cur != IntPtr.Zero) CM_Free_Res_Des_Handle(cur);
+                    if (cr != 0) break;
+                    cur = nxt; first = false;
+                    uint sz;
+                    if (CM_Get_Res_Des_Data_Size(out sz, cur, 0) == 0 && sz >= 24) {
+                        byte[] b = new byte[sz];
+                        if (CM_Get_Res_Des_Data(cur, b, sz, 0) == 0) {
+                            ulong s = BitConverter.ToUInt64(b, 8), e = BitConverter.ToUInt64(b, 16);
+                            if (e >= s && (e - s) != ulong.MaxValue) {
+                                double mb = Math.Round(((e - s + 1UL) / 1048576.0), 1);
+                                if (mb >= 16.0) {
+                                    string kind = (rt == 7u) ? "LargeMem" : "Mem";
+                                    string a4 = (s > 0xFFFFFFFFUL) ? "64-bit >4G" : "32-bit <4G";
+                                    list.Add(string.Format("{0}: 0x{1:X}..0x{2:X} ({3} MB, {4}, {5})", id, s, e, mb, kind, a4));
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        } finally { if (lc != IntPtr.Zero) CM_Free_Log_Conf_Handle(lc); }
+        return list.ToArray();
+    }
+}
+"@ -ErrorAction SilentlyContinue
+  }
+  foreach ($g in $pnpGpu) {
+    if ($g.DeviceID -match 'DEV_7360|VEN_1002') {
+      $memRes += [Bc160CfgMgr]::GetMemRanges($g.DeviceID)
     }
   }
 } catch {}
+if ($memRes.Count -eq 0) {
+  try {
+    $pnpExec = if (Test-Path "$env:SystemRoot\Sysnative\pnputil.exe") { "$env:SystemRoot\Sysnative\pnputil.exe" } else { "$env:SystemRoot\System32\pnputil.exe" }
+    $pnpResRaw = (& $pnpExec /enum-devices /class Display /resources 2>&1) -join "`n"
+    $blocks = $pnpResRaw -split "(\r?\n){2,}"
+    foreach ($blk in $blocks) {
+      if ($blk -match 'DEV_7360|VEN_1002') {
+        $idMatch = ([regex]::Match($blk, '(?:Instance ID|ИД экземпляра)\s*:\s*(.+)')).Groups[1].Value.Trim()
+        $memMatches = [regex]::Matches($blk, '0x([0-9A-Fa-f]+)\s*-\s*0x([0-9A-Fa-f]+)')
+        foreach ($mm in $memMatches) {
+          $sAddr = [uint64]::Parse($mm.Groups[1].Value, [System.Globalization.NumberStyles]::HexNumber)
+          $eAddr = [uint64]::Parse($mm.Groups[2].Value, [System.Globalization.NumberStyles]::HexNumber)
+          $szMb  = [math]::Round((($eAddr - $sAddr + 1) / 1MB), 1)
+          if ($szMb -ge 16) {
+            $above4g = if ($sAddr -gt 0xFFFFFFFF) { '64-bit >4G' } else { '32-bit <4G' }
+            $memRes += ("{0}: 0x{1:X}..0x{2:X} ({3} MB, {4})" -f $idMatch, $sAddr, $eAddr, $szMb, $above4g)
+          }
+        }
+      }
+    }
+  } catch {}
+}
 
 $bcPresent = $false
 $amdDisplayIds = @()
@@ -222,7 +290,7 @@ foreach ($ra in $regAdapters) {
       $bcScVal = switch ($scRaw[0]) { 0x32 { 'Always On (32 00)' }; 0x31 { 'AMD Optimized (31 00)' }; 0x30 { 'Off (30 00)' }; default { "0x$($scRaw[0].ToString('X2'))" } }
     }
     $script:bcPerfDiag = "MSI-Mode=$bcMsiVal | ShaderCache=$bcScVal | Displayable=$($p.KMD_EnableDisplayableSupport) | KmdMPO=$($p.KMD_MPOSupport) | IFlip=$($p.KMD_FlipIndependent) | HwFlipQ=$($p.KmdEnableHwFlipQueue)"
-    if ($bcMsiVal -ne 1) { Add-Flag 'WARN' "BC-160 MSI-Mode is NOT enabled (MSISupported=$bcMsiVal) — run v4.2.1 Fix Settings to reduce interrupt/DPC latency." }
+    if ($bcMsiVal -ne 1) { Add-Flag 'WARN' "BC-160 MSI-Mode is NOT enabled (MSISupported=$bcMsiVal) — run v4.2.2 Fix Settings to reduce interrupt/DPC latency." }
   }
   if ($mid -match 'ven_10de' -and $p.DriverVersion) {
     $isPresentNv = @($pnpGpu | Where-Object { $_.DeviceID -match 'VEN_10DE' -and $_.DeviceID -match ("DEV_" + $(if($mid -match 'dev_([0-9a-f]{4})'){$Matches[1]}else{'XXXX'})) }).Count -gt 0
@@ -786,7 +854,7 @@ if ($hbVal -eq 1) { Add-Flag 'WARN' 'Windows Fast Startup (HiberbootEnabled=1) i
 Add-Line '================================================================================'
 Add-Line '  AMD BC-160 / Navi 12 SYSTEM DIAGNOSTIC REPORT (AI & Support Friendly)'
 Add-Line ("  Generated : {0:yyyy-MM-dd HH:mm:ss zzz} | Elevated Admin: {1}" -f (Get-Date), $isAdmin)
-Add-Line ("  Driver    : BC-160 Native WHQL 26.12.1 v4.2.1 (Active KMD $detectedKernelTag + Adrenalin 26.12.1)")
+Add-Line ("  Driver    : BC-160 Native WHQL 26.12.1 v4.2.2 (Active KMD $detectedKernelTag + Adrenalin 26.12.1)")
 Add-Line '  AI Context: BC-160 (DEV_7360) uses unmodified Microsoft WHQL 26.12.1 (32.0.21045.35002, service amduw23g-206915-0f6fb46c)'
 Add-Line '              with post-install amdgcf.dat (7360:C7 + MetroHash64). Mini-DP fix: KMD_EnableDceVmSupport=1.'
 Add-Line ("  amdgcf.dat: " + $gcfInfo)

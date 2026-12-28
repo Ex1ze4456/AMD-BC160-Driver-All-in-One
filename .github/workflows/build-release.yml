@@ -6,11 +6,11 @@ on:
       version:
         description: 'Release version (without v prefix)'
         required: true
-        default: '4.2.1'
+        default: '4.2.2'
       base_tag:
         description: 'Base release tag to inherit WHQL/Adrenalin/FSR4 assets from'
         required: true
-        default: 'v4.2.0'
+        default: 'v4.2.1'
 
 permissions:
   contents: write
@@ -142,8 +142,8 @@ jobs:
             umd_version         = '26.12.1'
             kmd_versions        = 'Native WHQL 26.12.1 (32.0.21045.35002)'
             release_url         = "https://github.com/Ex1ze4456/AMD-BC160-Driver-All-in-One/releases/tag/$tag"
-            changelog_ru        = "• Обновление v4.2.1 — фикс зависаний игр на Windows 11 Hybrid (Intel UHD / AM5 / NVIDIA — «картинка виснет, звук идёт»):`n• На бездисплейной BC-160 в Win11 Hybrid автоматически отключаются KMD_EnableDisplayableSupport (CASO), KMD_MPOSupport, KMD_FlipIndependent и KmdEnableHwFlipQueue — возвращает стабильность Windows 10 без ухудшения цветопередачи / HDR (на Mini-DP не трогается).`n• Автоматически отключаются Win11 «Оптимизации для игр в оконном режиме» (SwapEffectUpgradeEnable=0) и рассинхрон HAGS (HwSchMode=1) в Hybrid-режиме.`n• Кнопка «Отключить MPO» в Инструментах обновлена под Windows 11 24H2/25H2: теперь ставит и OverlayTestMode=5, и GraphicsDrivers\\DisableOverlays=1."
-            changelog_en        = "• Update v4.2.1 — Windows 11 Hybrid Anti-Freeze fix (Intel UHD / AM5 / NVIDIA — fixes video freezing while audio keeps playing):`n• Automatically disables WDDM 3.x CASO/Displayable (KMD_EnableDisplayableSupport=0), headless KMD_MPOSupport=0, KMD_FlipIndependent=0, and KmdEnableHwFlipQueue=0 on headless BC-160 only — brings Windows 10 Hybrid stability to Win11 with zero desktop/HDR color regression (untouched on Mini-DP).`n• Automatically disables Win11 Optimizations for Windowed Games (SwapEffectUpgradeEnable=0) and HAGS mismatch (HwSchMode=1) in Hybrid mode.`n• Upgraded Tools Disable MPO toggle for Win11 24H2/25H2: now sets both Dwm\\OverlayTestMode=5 and GraphicsDrivers\\DisableOverlays=1."
+            changelog_ru        = "• Хотфикс v4.2.2 — исправлена ложная диагностика ReBAR / BAR0 (Issue #5):`n• Проверка ReBAR в BC160_Readiness и Collect_BC160_Diagnostics переведена с pnputil на нативный Windows API cfgmgr32.dll (читает одновременно ResType_Mem и ResType_MemLarge >= 4 ГБ) — теперь корректно видит 8 ГБ Large Memory Range на X99/AM4/AM5/Intel как в Диспетчере устройств и GPU-Z.`n• Включает все улучшения v4.2.1 (фикс зависаний игр на Win11 Hybrid, MPO для 24H2/25H2, MSI-Mode, Shader Cache Always On, авто-разблокировка ACL реестра)."
+            changelog_en        = "• Hotfix v4.2.2 — fixed ReBAR / BAR0 false negative (Issue #5):`n• Switched ReBAR detection in BC160_Readiness and Collect_BC160_Diagnostics from pnputil to native Windows cfgmgr32.dll API (reads both ResType_Mem and ResType_MemLarge >= 4 GB) — accurately detects 8 GB Large Memory Range on X99/AM4/AM5/Intel just like Device Manager & GPU-Z.`n• Includes all v4.2.1 improvements (Win11 Hybrid Anti-Freeze, 24H2/25H2 MPO toggle, MSI-Mode, Shader Cache Always On, auto GPU registry ACL unlock)."
             delta               = [ordered]@{
               min_from_version = '4.1.0'
               requires_offline = $false
@@ -186,18 +186,14 @@ jobs:
           $tag = "v$ver"
           $notes = @"
           ### Изменения в $tag (AMD Adrenalin 26.12.1 WHQL)
-          - **Фикс зависаний игр на Windows 11 Hybrid (Intel UHD / AM5 / NVIDIA — «виснет картинка, звук идёт»):** на бездисплейной BC-160 в Win11 автоматически отключаются ``KMD_EnableDisplayableSupport=0`` (WDDM 3.x CASO), ``KMD_MPOSupport=0``, ``KMD_FlipIndependent=0`` и ``KmdEnableHwFlipQueue=0`` — возвращает стабильность Windows 10 **без ухудшения цветопередачи / 10-бит / HDR** (на Mini-DP эти флаги не применяются).
-          - **Авто-фикс DirectX и HAGS на Win11 Hybrid:** отключаются «Оптимизации для игр в оконном режиме» (``SwapEffectUpgradeEnable=0``) и рассинхрон HAGS (``HwSchMode=1``) между встройкой Intel/NV и Navi 12.
-          - **Обновлён переключатель MPO под Win11 24H2 / 25H2:** кнопка «Отключить MPO» в Инструментах теперь ставит сразу оба ключа — ``Dwm\OverlayTestMode=5`` и ``GraphicsDrivers\DisableOverlays=1`` (если на конкретной встройке Intel игра всё равно зависнет).
-          - **Все улучшения v4.2.0 включены:** авто-разблокировка прав реестра (фикс белого экрана / SPPT, Issue #4), MSI-Mode, кэш шейдеров Always On и проверка реального ReBAR (BAR0).
-          - **Быстрое обновление с v4.1.0–v4.2.0:** нажмите «Обновить» в AMD BC-160 Software (``BC160_Updater.exe``) — скачается только патч **~22 МБ**.
+          - **Фикс определения ReBAR / Large Memory Range (Issue #5):** проверка ``BAR0`` в ``BC160_Readiness`` и ``Collect_BC160_Diagnostics`` переведена с ``pnputil`` (который не выводит 64-битные диапазоны ≥ 4 ГБ) на нативный Windows API **``cfgmgr32.dll``** (``ResType_Mem`` + ``ResType_MemLarge``). Теперь корректно отображается **8 GB** при включённом ReBAR (X99 / AM4 / AM5 / Intel) — 1-в-1 как в Диспетчере устройств и GPU-Z.
+          - **Все улучшения v4.2.0–v4.2.1 включены:** Win11 Hybrid Anti-Freeze (отключение CASO/KMD_MPO/IFlip/HwFlipQueue на бездисплейной BC-160 без потери HDR/цветопередачи), MPO под Win11 24H2/25H2, авто-разблокировка ACL реестра (Issue #4), MSI-Mode и кэш шейдеров Always On.
+          - **Быстрое обновление с v4.1.0–v4.2.1:** нажмите «Обновить» в AMD BC-160 Software (``BC160_Updater.exe``) — скачается только патч **~22 МБ**.
 
           ### What's New in $tag (EN)
-          - **Windows 11 Hybrid Anti-Freeze fix (Intel UHD / AM5 / NVIDIA — fixes video freezing while audio keeps playing):** disables WDDM 3.x CASO/Displayable (``KMD_EnableDisplayableSupport=0``), headless ``KMD_MPOSupport=0``, ``KMD_FlipIndependent=0``, and ``KmdEnableHwFlipQueue=0`` on headless BC-160 only — restores Windows 10 Hybrid stability with **zero 10-bit/HDR color regression** (Mini-DP stays untouched).
-          - **Win11 Hybrid DirectX & HAGS alignment:** disables Win11 Optimizations for Windowed Games (``SwapEffectUpgradeEnable=0``) and HAGS mismatch (``HwSchMode=1``) between Intel/NV display GPUs and non-HAGS Navi 12.
-          - **Upgraded MPO toggle for Win11 24H2 / 25H2:** Tools → Disable MPO now sets both ``Dwm\OverlayTestMode=5`` and ``GraphicsDrivers\DisableOverlays=1`` (for stubborn Intel UHD builds where ``OverlayTestMode`` alone is ignored).
-          - **Includes all v4.2.0 improvements:** auto GPU registry ACL unlock (white-screen / SPPT fix, Issue #4), MSI-Mode, Shader Cache Always On, and real hardware ReBAR (BAR0) check.
-          - **Fast delta update from v4.1.0–v4.2.0:** click Update in AMD BC-160 Software (``BC160_Updater.exe``) — downloads only the **~22 MB** patch.
+          - **Fixed ReBAR / Large Memory Range detection (Issue #5):** switched ``BAR0`` inspection in ``BC160_Readiness`` and ``Collect_BC160_Diagnostics`` from ``pnputil`` (which omits ≥ 4 GB ``CmResourceTypeMemoryLarge`` descriptors) to native Windows **``cfgmgr32.dll``** (``ResType_Mem`` + ``ResType_MemLarge``). Accurately reports **8 GB** when ReBAR is active on X99 / AM4 / AM5 / Intel — matching Device Manager and GPU-Z 1:1.
+          - **Includes all v4.2.0–v4.2.1 improvements:** Win11 Hybrid Anti-Freeze (per-adapter CASO/MPO/IFlip/HwFlipQueue off on headless BC-160 with zero HDR/color regression), Win11 24H2/25H2 MPO toggle, auto GPU registry ACL unlock (Issue #4), MSI-Mode, and Shader Cache Always On.
+          - **Fast delta update from v4.1.0–v4.2.1:** click Update in AMD BC-160 Software (``BC160_Updater.exe``) — downloads only the **~22 MB** patch.
 
           ---
           **SHA-256:**

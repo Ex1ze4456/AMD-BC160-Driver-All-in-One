@@ -233,6 +233,105 @@ namespace BC160Readiness
             return false;
         }
 
+        // Native cfgmgr32.dll API — reads BOTH ResType_Mem (1) AND ResType_MemLarge (7, >= 4 GB ReBAR BAR0).
+        // Unlike pnputil /resources (which omits CmResourceTypeMemoryLarge on Windows), this matches Device Manager 1:1.
+        private const uint CR_SUCCESS       = 0x00000000u;
+        private const uint ALLOC_LOG_CONF   = 0x00000002u;
+        private const uint BOOT_LOG_CONF    = 0x00000003u;
+        private const uint ResType_Mem      = 0x00000001u;
+        private const uint ResType_MemLarge = 0x00000007u;
+
+        [DllImport("cfgmgr32.dll", CharSet = CharSet.Unicode)]
+        private static extern uint CM_Locate_DevNodeW(out uint pdnDevInst, string pDeviceID, uint ulFlags);
+
+        [DllImport("cfgmgr32.dll")]
+        private static extern uint CM_Get_First_Log_Conf(out IntPtr plcLogConf, uint dnDevInst, uint ulFlags);
+
+        [DllImport("cfgmgr32.dll")]
+        private static extern uint CM_Get_Next_Res_Des(out IntPtr prdResDes, IntPtr rdResDes, uint ForResource, out uint pResourceID, uint ulFlags);
+
+        [DllImport("cfgmgr32.dll")]
+        private static extern uint CM_Get_Res_Des_Data_Size(out uint pulSize, IntPtr rdResDes, uint ulFlags);
+
+        [DllImport("cfgmgr32.dll")]
+        private static extern uint CM_Get_Res_Des_Data(IntPtr rdResDes, byte[] Buffer, uint BufferLen, uint ulFlags);
+
+        [DllImport("cfgmgr32.dll")]
+        private static extern uint CM_Free_Res_Des_Handle(IntPtr rdResDes);
+
+        [DllImport("cfgmgr32.dll")]
+        private static extern uint CM_Free_Log_Conf_Handle(IntPtr lcLogConf);
+
+        private static long QueryMaxBar0MB(string instanceId, out bool above4G)
+        {
+            above4G = false;
+            long maxMb = 0;
+            if (string.IsNullOrEmpty(instanceId)) return 0;
+            try
+            {
+                uint devInst;
+                if (CM_Locate_DevNodeW(out devInst, instanceId, 0) != CR_SUCCESS)
+                    return 0;
+
+                IntPtr logConf;
+                if (CM_Get_First_Log_Conf(out logConf, devInst, ALLOC_LOG_CONF) != CR_SUCCESS)
+                {
+                    if (CM_Get_First_Log_Conf(out logConf, devInst, BOOT_LOG_CONF) != CR_SUCCESS)
+                        return 0;
+                }
+
+                try
+                {
+                    uint[] resTypes = new uint[] { ResType_Mem, ResType_MemLarge };
+                    for (int t = 0; t < resTypes.Length; t++)
+                    {
+                        uint targetType = resTypes[t];
+                        IntPtr cur = logConf;
+                        bool isFirst = true;
+                        while (true)
+                        {
+                            IntPtr nextRd;
+                            uint resId;
+                            uint cr = CM_Get_Next_Res_Des(out nextRd, cur, targetType, out resId, 0);
+                            if (!isFirst && cur != IntPtr.Zero) CM_Free_Res_Des_Handle(cur);
+                            if (cr != CR_SUCCESS) break;
+                            cur = nextRd;
+                            isFirst = false;
+
+                            uint sz;
+                            if (CM_Get_Res_Des_Data_Size(out sz, cur, 0) == CR_SUCCESS && sz >= 24)
+                            {
+                                byte[] buf = new byte[sz];
+                                if (CM_Get_Res_Des_Data(cur, buf, sz, 0) == CR_SUCCESS)
+                                {
+                                    // MEM_DES & MEM_LARGE_DES share identical header layout (1-byte packed):
+                                    // [0..3]=Count, [4..7]=Type, [8..15]=Alloc_Base, [16..23]=Alloc_End
+                                    ulong start = BitConverter.ToUInt64(buf, 8);
+                                    ulong end   = BitConverter.ToUInt64(buf, 16);
+                                    if (end >= start)
+                                    {
+                                        ulong span = end - start;
+                                        long mb = (span == ulong.MaxValue) ? 0L : (long)((span + 1UL) / 1048576UL);
+                                        if (mb > maxMb)
+                                        {
+                                            maxMb = mb;
+                                            above4G = (start > 0xFFFFFFFFUL);
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                finally
+                {
+                    if (logConf != IntPtr.Zero) CM_Free_Log_Conf_Handle(logConf);
+                }
+            }
+            catch { }
+            return maxMb;
+        }
+
         // =====================================================================
         // Live System Collector (Read-Only)
         // =====================================================================
@@ -464,6 +563,14 @@ namespace BC160Readiness
                             var mr = Regex.Match(g.InstanceId ?? "", @"REV_([0-9A-Fa-f]{2})", RegexOptions.IgnoreCase);
                             if (mr.Success) s.BcRevId = mr.Groups[1].Value.ToUpperInvariant();
                             if (g.IsDisplayOut) s.DirectMiniDp = true;
+
+                            bool cfgAbove4G;
+                            long cfgBarMb = QueryMaxBar0MB(g.InstanceId, out cfgAbove4G);
+                            if (cfgBarMb > s.BcBar0MB)
+                            {
+                                s.BcBar0MB = cfgBarMb;
+                                s.BcBar0Above4G = cfgAbove4G;
+                            }
                         }
                         s.Gpus.Add(g);
                     }
