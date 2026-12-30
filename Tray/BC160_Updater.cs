@@ -310,7 +310,7 @@ namespace BC160Updater
     // =========================================================================
     internal sealed class LocalStatus
     {
-        public string PackageVersion = "4.2.5";
+        public string PackageVersion = "4.2.6";
         public string Edition        = "FSR4-Auto";
         public string BcKeyIndex     = "";
         public string BcKeyPath      = "";
@@ -2023,8 +2023,8 @@ namespace BC160Updater
         private ChatHistoryListControl _chatHistoryList;
         private SupportToastPopup _supportToast;
         private SharpPanel _aiChatBox, _pnlFixConfirm;
-        private Label _lblAiStatus, _lblAiSysSummary, _lblFixConfirmTitle, _lblFixConfirmBody;
-        private FlatButton _btnAiSend, _btnAiNewChat, _btnSaveLog, _btnFixApply, _btnFixSkip;
+        private Label _lblAiStatus, _lblAiSysSummary, _lblFixConfirmTitle, _lblFixConfirmBody, _lblChatsHdr, _lblChatHdr;
+        private FlatButton _btnAiSend, _btnAiNewChat, _btnSaveLog, _btnFixApply, _btnFixSkip, _btnAiPrivacy;
         private List<SupportChatSession> _chatSessions = new List<SupportChatSession>();
         private SupportChatSession _activeChat;
         private List<AiProposedFix> _aiPendingFixes = new List<AiProposedFix>();
@@ -2411,8 +2411,7 @@ namespace BC160Updater
             if (_lblMaxBackupsVal != null && Engine.GetMaxBackups() <= 0)
                 _lblMaxBackupsVal.Text = RLoc.T("no_limit");
             UpdateLangButtons();
-            if (_chatFeed != null) { _chatFeed.IsRu = IsRu; _chatFeed.NotifyEntriesChanged(false); }
-            if (_chatHistoryList != null) { _chatHistoryList.IsRu = IsRu; _chatHistoryList.Invalidate(); }
+            RefreshSupportLocalization();
             LayoutHeaderTabs();
             if (_local != null) RefreshLocalState();
             if (_readyReport != null) RenderReadinessReport();
@@ -3522,10 +3521,10 @@ namespace BC160Updater
             // Left sidebar: Chats + Telegram contact + Export .txt (250 x 542)
             var cardLeft = new SharpPanel { Location = new Point(20, 18), Size = new Size(250, 542) };
 
-            _btnAiNewChat = K(new FlatButton { IsPrimary = true, Location = new Point(12, 12), Size = new Size(226, 34) }, "ai_new_chat");
+            _btnAiNewChat = new FlatButton { Text = SLoc.T("new_chat"), IsPrimary = true, Location = new Point(12, 12), Size = new Size(226, 34) };
             _btnAiNewChat.Click += (s, e) => StartNewSupportChat();
 
-            var lblChats = K(new Label { Font = Theme.FontSection, ForeColor = Theme.TextSecondary, Location = new Point(12, 56), AutoSize = true }, "ai_chats_hdr");
+            _lblChatsHdr = new Label { Text = SLoc.T("chats_hdr"), Font = Theme.FontSection, ForeColor = Theme.TextSecondary, Location = new Point(12, 56), AutoSize = true, UseMnemonic = false };
 
             _chatHistoryList = new ChatHistoryListControl
             {
@@ -3565,19 +3564,32 @@ namespace BC160Updater
             _btnSaveLog = K(new FlatButton { IsPrimary = false, Location = new Point(12, 492), Size = new Size(226, 34) }, "btn_save_txt");
             _btnSaveLog.Click += async (s, e) => await RunSaveLocalLogOnlyAsync();
 
-            cardLeft.Controls.AddRange(new Control[] { _btnAiNewChat, lblChats, _chatHistoryList, sepBottom, _lblAiSysSummary, lblTg, tgBox, _btnSaveLog });
+            cardLeft.Controls.AddRange(new Control[] { _btnAiNewChat, _lblChatsHdr, _chatHistoryList, sepBottom, _lblAiSysSummary, lblTg, tgBox, _btnSaveLog });
 
             // Right main animated chat workspace (674 x 542)
             var cardRight = new SharpPanel { Location = new Point(284, 18), Size = new Size(674, 542) };
 
-            var lblChatHdr = K(new Label { Font = Theme.FontSection, ForeColor = Theme.TextPrimary, Location = new Point(16, 13), AutoSize = true }, "ai_chat_hdr");
+            _lblChatHdr = new Label { Text = SLoc.T("chat_hdr"), Font = Theme.FontSection, ForeColor = Theme.TextPrimary, Location = new Point(16, 13), AutoSize = true, UseMnemonic = false };
+            _btnAiPrivacy = new FlatButton
+            {
+                Text      = SLoc.T("privacy_btn"),
+                Font      = Theme.FontSmall,
+                Location  = new Point(268, 8),
+                Size      = new Size(156, 24),
+                IsPrimary = false
+            };
+            _btnAiPrivacy.Click += (s, e) =>
+            {
+                using (var dlg = new SupportPrivacyDialog())
+                    dlg.ShowDialog(this);
+            };
             _lblAiStatus = new Label
             {
-                Text      = IsRu ? "● Онлайн" : "● Online",
+                Text      = SLoc.T("online"),
                 Font      = Theme.FontSmall,
                 ForeColor = Theme.OkGreen,
-                Location  = new Point(360, 13),
-                Size      = new Size(298, 18),
+                Location  = new Point(432, 12),
+                Size      = new Size(226, 18),
                 TextAlign = ContentAlignment.MiddleRight,
                 UseMnemonic = false
             };
@@ -3596,7 +3608,7 @@ namespace BC160Updater
                 _txtAiInput.Text = prompt;
                 await SendAiUserMessageAsync();
             };
-            _chatFeed.TextCopied += msg => ShowSupportPopup(IsRu ? "Скопировано" : "Copied", msg, Theme.OkGreen);
+            _chatFeed.TextCopied += msg => ShowSupportPopup(SLoc.T("copied"), msg, Theme.OkGreen);
             _aiChatBox.Controls.Add(_chatFeed);
 
             // Inline confirmation strip for proposed system fixes
@@ -3625,9 +3637,9 @@ namespace BC160Updater
                 Size      = new Size(618, 36),
                 UseMnemonic = false
             };
-            _btnFixApply = K(new FlatButton { IsPrimary = true, Location = new Point(14, 66), Size = new Size(196, 28) }, "ai_fix_apply");
+            _btnFixApply = new FlatButton { Text = SLoc.T("apply_fix"), IsPrimary = true, Location = new Point(14, 66), Size = new Size(196, 28) };
             _btnFixApply.Click += async (s, e) => await ApplyPendingFixesAsync();
-            _btnFixSkip = K(new FlatButton { IsPrimary = false, Location = new Point(220, 66), Size = new Size(130, 28) }, "ai_fix_skip");
+            _btnFixSkip = new FlatButton { Text = SLoc.T("skip_fix"), IsPrimary = false, Location = new Point(220, 66), Size = new Size(130, 28) };
             _btnFixSkip.Click += (s, e) => CancelPendingFixes();
             _pnlFixConfirm.Controls.AddRange(new Control[] { _lblFixConfirmTitle, _lblFixConfirmBody, _btnFixApply, _btnFixSkip });
 
@@ -3654,18 +3666,36 @@ namespace BC160Updater
             ApplyDarkTheme(_txtAiInput);
             inputBox.Controls.Add(_txtAiInput);
 
-            _btnAiSend = K(new FlatButton { IsPrimary = true, Location = new Point(542, 456), Size = new Size(118, 72) }, "ai_send");
+            _btnAiSend = new FlatButton { Text = SLoc.T("send"), IsPrimary = true, Location = new Point(542, 456), Size = new Size(118, 72) };
             _btnAiSend.Click += async (s, e) => await SendAiUserMessageAsync();
 
             _supportToast = new SupportToastPopup();
 
-            cardRight.Controls.AddRange(new Control[] { lblChatHdr, _lblAiStatus, _aiChatBox, _pnlFixConfirm, inputBox, _btnAiSend, _supportToast });
+            cardRight.Controls.AddRange(new Control[] { _lblChatHdr, _btnAiPrivacy, _lblAiStatus, _aiChatBox, _pnlFixConfirm, inputBox, _btnAiSend, _supportToast });
 
             _pageSendLog.Controls.Add(cardLeft);
             _pageSendLog.Controls.Add(cardRight);
             Controls.Add(_pageSendLog);
 
             LoadSupportChats();
+        }
+
+        private void RefreshSupportLocalization()
+        {
+            if (_btnAiNewChat != null) { _btnAiNewChat.Text = SLoc.T("new_chat"); _btnAiNewChat.Invalidate(); }
+            if (_lblChatsHdr != null)  _lblChatsHdr.Text = SLoc.T("chats_hdr");
+            if (_lblChatHdr != null)   _lblChatHdr.Text = SLoc.T("chat_hdr");
+            if (_btnAiPrivacy != null) { _btnAiPrivacy.Text = SLoc.T("privacy_btn"); _btnAiPrivacy.Invalidate(); }
+            if (_btnAiSend != null)    { _btnAiSend.Text = SLoc.T("send"); _btnAiSend.Invalidate(); }
+            if (_btnFixApply != null)  { _btnFixApply.Text = SLoc.T("apply_fix"); _btnFixApply.Invalidate(); }
+            if (_btnFixSkip != null)   { _btnFixSkip.Text = SLoc.T("skip_fix"); _btnFixSkip.Invalidate(); }
+            if (_lblAiStatus != null && !_aiBusy)
+            {
+                _lblAiStatus.ForeColor = Theme.OkGreen;
+                _lblAiStatus.Text = SLoc.T("online");
+            }
+            if (_chatFeed != null) { _chatFeed.IsRu = IsRu; _chatFeed.NotifyEntriesChanged(false); }
+            if (_chatHistoryList != null) { _chatHistoryList.IsRu = IsRu; _chatHistoryList.Invalidate(); }
         }
 
         private void ShowSupportPopup(string title, string body, Color accent, bool alsoTray = false)
@@ -3692,7 +3722,7 @@ namespace BC160Updater
             _activeChat = new SupportChatSession
             {
                 Id        = Guid.NewGuid().ToString("N"),
-                Title     = IsRu ? "Новый чат" : "New chat",
+                Title     = SLoc.T("new_dialog"),
                 UpdatedAt = DateTime.Now.ToString("HH:mm"),
                 Status    = "active"
             };
@@ -3710,7 +3740,7 @@ namespace BC160Updater
             if (_lblAiStatus != null)
             {
                 _lblAiStatus.ForeColor = Theme.OkGreen;
-                _lblAiStatus.Text = IsRu ? "● Онлайн" : "● Online";
+                _lblAiStatus.Text = SLoc.T("online");
             }
         }
 
@@ -3780,9 +3810,7 @@ namespace BC160Updater
                 if (!string.IsNullOrWhiteSpace(f.Reason)) sb.Append(" — " + f.Reason);
             }
 
-            _lblFixConfirmTitle.Text = IsRu
-                ? ("Предложено исправление (" + _aiPendingFixes.Count + ") — подтвердите выполнение:")
-                : ("Recommended fix (" + _aiPendingFixes.Count + ") — confirmation required:");
+            _lblFixConfirmTitle.Text = SLoc.F("confirm_hdr", _aiPendingFixes.Count);
             _lblFixConfirmBody.Text = sb.ToString();
             _aiChatBox.Size = new Size(646, 298);
             _pnlFixConfirm.Visible = true;
@@ -3827,7 +3855,7 @@ namespace BC160Updater
             _activeChat.UiEntries.Add(new UiChatEntry
             {
                 Kind         = "user",
-                Title        = IsRu ? "Вы" : "You",
+                Title        = SLoc.T("you"),
                 Text         = userText,
                 Timestamp    = DateTime.Now.ToString("HH:mm"),
                 AnimProgress = 0f
@@ -3840,7 +3868,7 @@ namespace BC160Updater
 
         private async Task RunAiAgentLoopAsync()
         {
-            SetAiUiBusy(true, IsRu ? "● Проверка системы..." : "● Checking system...", Theme.WarnAmber);
+            SetAiUiBusy(true, SLoc.T("checking"), Theme.WarnAmber);
             try
             {
                 if (_remote == null || (_remote.AiSupportUrls.Count == 0 && _remote.LogUploadUrls.Count == 0))
@@ -3851,7 +3879,7 @@ namespace BC160Updater
 
                 if (string.IsNullOrEmpty(_aiSnapshot))
                 {
-                    _chatFeed.SetThinking(true, IsRu ? "Считываю конфигурацию ПК..." : "Reading PC configuration...");
+                    _chatFeed.SetThinking(true, SLoc.T("snap_reading"));
                     _aiSnapshot = await Task.Run(() => AiAgentToolbox.BuildCompactSystemSnapshot(_local));
                 }
 
@@ -3860,8 +3888,8 @@ namespace BC160Updater
                 // Up to 3 automatic agent read-tool rounds per user message
                 for (int round = 0; round < 4; round++)
                 {
-                    _chatFeed.SetThinking(true, round == 0 ? (IsRu ? "Анализирую обращение..." : "Analyzing issue...") : (IsRu ? "Обрабатываю результаты диагностики..." : "Analyzing diagnostic results..."));
-                    SetAiUiBusy(true, IsRu ? "● Анализ..." : "● Analyzing...", Theme.WarnAmber);
+                    _chatFeed.SetThinking(true, round == 0 ? SLoc.T("thinking") : SLoc.T("diag_processing"));
+                    SetAiUiBusy(true, SLoc.T("analyzing"), Theme.WarnAmber);
 
                     AiTurnResult turn = await Task.Run(() => AiSupportClient.SendTurn(endpoints, Loc.Current, _aiSnapshot, _activeChat.ApiHistory));
 
@@ -3871,16 +3899,16 @@ namespace BC160Updater
                         _activeChat.UiEntries.Add(new UiChatEntry
                         {
                             Kind         = "assistant",
-                            Title        = IsRu ? "Поддержка" : "Support",
-                            Text         = turn.Error + "\r\n" + (IsRu ? "Вы можете сохранить отчёт локально кнопкой «СОХРАНИТЬ .TXT» слева." : "You can export a local report with SAVE .TXT on the left."),
+                            Title        = SLoc.T("support_name"),
+                            Text         = turn.Error + "\r\n" + SLoc.T("save_fallback"),
                             Status       = "error",
                             Timestamp    = DateTime.Now.ToString("HH:mm"),
                             AnimProgress = 0f,
                             VisibleChars = 0
                         });
                         _chatFeed.NotifyEntriesChanged(true);
-                        ShowSupportPopup(IsRu ? "Нет связи с поддержкой" : "Connection error", turn.Error, Theme.AmdRed);
-                        SetAiUiBusy(false, IsRu ? "● Нет связи" : "● Offline", Theme.AmdRed);
+                        ShowSupportPopup(SLoc.T("conn_err_t"), turn.Error, Theme.AmdRed);
+                        SetAiUiBusy(false, SLoc.T("offline"), Theme.AmdRed);
                         return;
                     }
 
@@ -3895,13 +3923,13 @@ namespace BC160Updater
                         var actEntry = new UiChatEntry
                         {
                             Kind         = "activity",
-                            Title        = IsRu ? "Выполняю диагностику ПК..." : "Running PC diagnostics...",
+                            Title        = SLoc.T("running_diag"),
                             Status       = "running",
                             Timestamp    = DateTime.Now.ToString("HH:mm"),
                             AnimProgress = 0f
                         };
                         foreach (var call in turn.ReadTools)
-                            actEntry.Steps.Add("RUN|" + AiAgentToolbox.DescribeReadTool(call.Name, IsRu));
+                            actEntry.Steps.Add("RUN|" + AiAgentToolbox.DescribeReadTool(call.Name));
                         _activeChat.UiEntries.Add(actEntry);
                         _chatFeed.NotifyEntriesChanged(true);
 
@@ -3910,7 +3938,7 @@ namespace BC160Updater
                         for (int ti = 0; ti < turn.ReadTools.Count; ti++)
                         {
                             var call = turn.ReadTools[ti];
-                            string desc = AiAgentToolbox.DescribeReadTool(call.Name, IsRu);
+                            string desc = AiAgentToolbox.DescribeReadTool(call.Name);
                             SetAiUiBusy(true, "● " + desc + "...", Theme.WarnAmber);
 
                             string cachedCopy = _aiCachedFullDiag;
@@ -3927,7 +3955,7 @@ namespace BC160Updater
                         toolResults.AppendLine("[/TOOL_RESULTS]");
 
                         actEntry.Status = "done";
-                        actEntry.Title  = IsRu ? "Диагностика выполнена" : "Diagnostics completed";
+                        actEntry.Title  = SLoc.T("diag_done");
                         _chatFeed.NotifyEntriesChanged(true);
 
                         _activeChat.ApiHistory.Add(new AiChatMsg { Role = "user", Text = toolResults.ToString() });
@@ -3937,20 +3965,20 @@ namespace BC160Updater
                     // Final visible assistant bubble for this turn
                     _chatFeed.SetThinking(false);
 
-                    string bubbleTitle = IsRu ? "Поддержка BC-160" : "BC-160 Support";
+                    string bubbleTitle = SLoc.T("support_name");
                     if (turn.Status == "resolved")
                     {
-                        bubbleTitle = IsRu ? "Поддержка BC-160 · Решено" : "BC-160 Support · Resolved";
+                        bubbleTitle = SLoc.T("support_resolved");
                         _activeChat.Status = "resolved";
                     }
                     else if (turn.Status == "not_driver")
                     {
-                        bubbleTitle = IsRu ? "Причина не в драйвере" : "Not a driver issue";
+                        bubbleTitle = SLoc.T("support_not_driver");
                         _activeChat.Status = "not_driver";
                     }
                     else if (turn.Status == "escalate_driver")
                     {
-                        bubbleTitle = IsRu ? "Обнаружена проблема драйвера" : "Driver issue detected";
+                        bubbleTitle = SLoc.T("support_driver_bug");
                     }
 
                     if (!string.IsNullOrWhiteSpace(turn.Reply))
@@ -3976,11 +4004,8 @@ namespace BC160Updater
                     if (turn.ProposedFixes != null && turn.ProposedFixes.Count > 0)
                     {
                         ShowFixConfirmBanner(turn.ProposedFixes);
-                        ShowSupportPopup(
-                            IsRu ? "Найдено решение" : "Fix available",
-                            IsRu ? "Нажмите «ПРИМЕНИТЬ ФИКС», чтобы выполнить исправление." : "Click APPLY FIX below to apply the recommended fix.",
-                            Theme.WarnAmber, true);
-                        SetAiUiBusy(false, IsRu ? "● Ожидает подтверждения" : "● Awaiting confirmation", Theme.WarnAmber);
+                        ShowSupportPopup(SLoc.T("fix_found_t"), SLoc.T("fix_found_b"), Theme.WarnAmber, true);
+                        SetAiUiBusy(false, SLoc.T("await_confirm"), Theme.WarnAmber);
                         return;
                     }
 
@@ -3991,16 +4016,16 @@ namespace BC160Updater
                     }
 
                     if (turn.Status == "not_driver")
-                        ShowSupportPopup(IsRu ? "Проблема не в драйвере" : "Not a driver bug", IsRu ? "Причина найдена — смотрите инструкцию в чате." : "Root cause found — see instructions in chat.", Theme.WarnAmber, true);
+                        ShowSupportPopup(SLoc.T("not_drv_t"), SLoc.T("not_drv_b"), Theme.WarnAmber, true);
                     else if (turn.Status == "resolved")
-                        ShowSupportPopup(IsRu ? "Готово" : "Resolved", IsRu ? "Диагностика завершена успешно." : "Diagnostics completed.", Theme.OkGreen, true);
+                        ShowSupportPopup(SLoc.T("resolved_t"), SLoc.T("resolved_b"), Theme.OkGreen, true);
 
-                    SetAiUiBusy(false, IsRu ? "● Онлайн" : "● Online", Theme.OkGreen);
+                    SetAiUiBusy(false, SLoc.T("online"), Theme.OkGreen);
                     return;
                 }
 
                 _chatFeed.SetThinking(false);
-                SetAiUiBusy(false, IsRu ? "● Онлайн" : "● Online", Theme.OkGreen);
+                SetAiUiBusy(false, SLoc.T("online"), Theme.OkGreen);
             }
             catch (Exception ex)
             {
@@ -4008,15 +4033,15 @@ namespace BC160Updater
                 _activeChat.UiEntries.Add(new UiChatEntry
                 {
                     Kind         = "assistant",
-                    Title        = IsRu ? "Ошибка" : "Error",
+                    Title        = SLoc.T("error_st"),
                     Text         = ex.Message,
                     Status       = "error",
                     Timestamp    = DateTime.Now.ToString("HH:mm"),
                     AnimProgress = 0f
                 });
                 _chatFeed.NotifyEntriesChanged(true);
-                ShowSupportPopup(IsRu ? "Ошибка" : "Error", ex.Message, Theme.AmdRed);
-                SetAiUiBusy(false, IsRu ? "● Ошибка" : "● Error", Theme.AmdRed);
+                ShowSupportPopup(SLoc.T("error_st"), ex.Message, Theme.AmdRed);
+                SetAiUiBusy(false, SLoc.T("error_st"), Theme.AmdRed);
             }
         }
 
@@ -4027,11 +4052,11 @@ namespace BC160Updater
             _aiPendingFixes.Clear();
             HideFixConfirmBanner();
 
-            SetAiUiBusy(true, IsRu ? "● Применяю исправление..." : "● Applying fix...", Theme.WarnAmber);
+            SetAiUiBusy(true, SLoc.T("applying"), Theme.WarnAmber);
             var actEntry = new UiChatEntry
             {
                 Kind         = "activity",
-                Title        = IsRu ? "Применяю исправления..." : "Applying fixes...",
+                Title        = SLoc.T("applying_fixes"),
                 Status       = "running",
                 Timestamp    = DateTime.Now.ToString("HH:mm"),
                 AnimProgress = 0f
@@ -4061,14 +4086,12 @@ namespace BC160Updater
                 sb.AppendLine("[/FIX_RESULTS]");
 
                 actEntry.Status = "done";
-                actEntry.Title  = (okCount == toRun.Count)
-                    ? (IsRu ? "Исправления применены" : "Fixes applied")
-                    : (IsRu ? "Выполнено с предупреждениями" : "Completed with warnings");
+                actEntry.Title  = (okCount == toRun.Count) ? SLoc.T("fixes_applied") : SLoc.T("fixes_warn");
                 _chatFeed.NotifyEntriesChanged(true);
 
                 ShowSupportPopup(
                     actEntry.Title,
-                    IsRu ? ("Выполнено: " + okCount + " из " + toRun.Count) : ("Applied: " + okCount + " of " + toRun.Count),
+                    SLoc.F("fixes_count", okCount, toRun.Count),
                     okCount == toRun.Count ? Theme.OkGreen : Theme.WarnAmber, true);
 
                 RefreshLocalState();
@@ -4081,8 +4104,8 @@ namespace BC160Updater
                 actEntry.Status = "done";
                 actEntry.Steps.Add("ERR|" + ex.Message);
                 _chatFeed.NotifyEntriesChanged(true);
-                ShowSupportPopup(IsRu ? "Ошибка фикса" : "Fix error", ex.Message, Theme.AmdRed);
-                SetAiUiBusy(false, IsRu ? "● Ошибка" : "● Error", Theme.AmdRed);
+                ShowSupportPopup(SLoc.T("error_st"), ex.Message, Theme.AmdRed);
+                SetAiUiBusy(false, SLoc.T("error_st"), Theme.AmdRed);
                 return;
             }
 
@@ -4094,24 +4117,24 @@ namespace BC160Updater
             if (_aiBusy) return;
             _aiPendingFixes.Clear();
             HideFixConfirmBanner();
-            _activeChat.ApiHistory.Add(new AiChatMsg { Role = "user", Text = "[USER_ACTION] Пользователь отменил применение предложенных фиксов." });
-            ShowSupportPopup(IsRu ? "Отменено" : "Skipped", IsRu ? "Изменения не применялись." : "No changes were made.", Theme.TextSecondary);
-            SetAiUiBusy(false, IsRu ? "● Онлайн" : "● Online", Theme.OkGreen);
+            _activeChat.ApiHistory.Add(new AiChatMsg { Role = "user", Text = "[USER_ACTION] User declined the proposed fixes." });
+            ShowSupportPopup(SLoc.T("skipped_t"), SLoc.T("skipped_b"), Theme.TextSecondary);
+            SetAiUiBusy(false, SLoc.T("online"), Theme.OkGreen);
         }
 
         private async Task EscalateToTelegramAsync(AiEscalation esc)
         {
-            SetAiUiBusy(true, IsRu ? "● Отправка отчёта разработчику..." : "● Sending report to developer...", Theme.WarnAmber);
+            SetAiUiBusy(true, SLoc.T("sending_report"), Theme.WarnAmber);
             var actEntry = new UiChatEntry
             {
                 Kind         = "activity",
-                Title        = IsRu ? "Отправка отчёта разработчику..." : "Sending bug report...",
+                Title        = SLoc.T("sending_report"),
                 Status       = "running",
                 Timestamp    = DateTime.Now.ToString("HH:mm"),
                 AnimProgress = 0f
             };
-            actEntry.Steps.Add("RUN|" + (IsRu ? "Сбор полного диагностического отчёта" : "Building full diagnostic report"));
-            actEntry.Steps.Add("RUN|" + (IsRu ? "Передача лога и заключения в Telegram" : "Uploading log & analysis to Telegram"));
+            actEntry.Steps.Add("RUN|" + SLoc.T("esc_step_build"));
+            actEntry.Steps.Add("RUN|" + SLoc.T("esc_step_send"));
             _activeChat.UiEntries.Add(actEntry);
             _chatFeed.NotifyEntriesChanged(true);
 
@@ -4129,7 +4152,7 @@ namespace BC160Updater
                     fullReport = await Task.Run(() => Engine.BuildDiagnosticReport(cat, contact, _activeChat.FirstUserIssue, true, true));
                     _aiCachedFullDiag = fullReport;
                 }
-                actEntry.Steps[0] = "OK|" + (IsRu ? "Диагностический отчёт собран" : "Diagnostic report collected");
+                actEntry.Steps[0] = "OK|" + SLoc.T("esc_step_build_ok");
                 _chatFeed.NotifyEntriesChanged(true);
 
                 string logDir = Path.Combine(Engine.CustomRoot, "Logs");
@@ -4146,19 +4169,19 @@ namespace BC160Updater
                     relayUrls, cat, contact, _activeChat.FirstUserIssue, filePath,
                     "ai_support", verdict, susp, tried));
 
-                actEntry.Steps[1] = "OK|" + (IsRu ? "Отчёт передан разработчику" : "Report delivered to developer");
+                actEntry.Steps[1] = "OK|" + SLoc.T("esc_step_send_ok");
                 actEntry.Status = "done";
-                actEntry.Title  = IsRu ? "Отправлено разработчику" : "Sent to developer";
+                actEntry.Title  = SLoc.T("sent_dev");
 
                 _activeChat.Escalated = true;
                 _activeChat.Status = "escalated";
                 _activeChat.UiEntries.Add(new UiChatEntry
                 {
                     Kind         = "assistant",
-                    Title        = IsRu ? "Отчёт передан разработчику" : "Sent to developer",
-                    Text         = (IsRu ? "**В чём дело:** " : "**Summary:** ") + verdict + "\r\n" +
-                                   (string.IsNullOrWhiteSpace(susp) ? "" : ((IsRu ? "**Подозрение:** " : "**Suspicion:** ") + susp + "\r\n")) +
-                                   (IsRu ? "**Локальная копия:** `" : "**Local copy:** `") + filePath + "`",
+                    Title        = SLoc.T("sent_dev"),
+                    Text         = SLoc.T("sum_lbl") + verdict + "\r\n" +
+                                   (string.IsNullOrWhiteSpace(susp) ? "" : (SLoc.T("susp_lbl") + susp + "\r\n")) +
+                                   SLoc.T("local_copy_lbl") + filePath + "`",
                     Status       = "resolved",
                     Timestamp    = DateTime.Now.ToString("HH:mm"),
                     AnimProgress = 0f,
@@ -4168,27 +4191,23 @@ namespace BC160Updater
                 SupportChatStore.SaveAll(_chatSessions);
                 if (_chatHistoryList != null) _chatHistoryList.SetSessions(_chatSessions, _activeChat.Id);
 
-                ShowSupportPopup(
-                    IsRu ? "Отправлено разработчику" : "Report sent",
-                    IsRu ? "Лог и технический разбор переданы в Telegram." : "Log and analysis delivered to Telegram.",
-                    Theme.OkGreen, true);
-
-                SetAiUiBusy(false, IsRu ? "● Отчёт передан" : "● Escalated", Theme.OkGreen);
+                ShowSupportPopup(SLoc.T("sent_dev"), SLoc.T("sent_dev_body"), Theme.OkGreen, true);
+                SetAiUiBusy(false, SLoc.T("escalated_st"), Theme.OkGreen);
             }
             catch (Exception ex)
             {
                 actEntry.Steps[1] = "ERR|" + ex.Message;
                 actEntry.Status = "done";
                 _chatFeed.NotifyEntriesChanged(true);
-                ShowSupportPopup(IsRu ? "Ошибка отправки" : "Upload failed", ex.Message, Theme.AmdRed);
-                SetAiUiBusy(false, IsRu ? "● Ошибка отправки" : "● Upload failed", Theme.AmdRed);
+                ShowSupportPopup(SLoc.T("upload_err_t"), ex.Message, Theme.AmdRed);
+                SetAiUiBusy(false, SLoc.T("error_st"), Theme.AmdRed);
             }
         }
 
         private async Task RunSaveLocalLogOnlyAsync()
         {
             if (_aiBusy) return;
-            SetAiUiBusy(true, IsRu ? "● Сбор отчёта..." : "● Collecting report...", Theme.WarnAmber);
+            SetAiUiBusy(true, SLoc.T("checking"), Theme.WarnAmber);
             try
             {
                 string contact = _txtContact != null ? _txtContact.Text.Trim() : "";
@@ -4205,14 +4224,14 @@ namespace BC160Updater
                 string deskPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), fileName);
                 try { File.Copy(filePath, deskPath, true); filePath = deskPath; } catch { }
 
-                ShowSupportPopup(IsRu ? "Отчёт сохранён" : "Report saved", fileName, Theme.OkGreen);
+                ShowSupportPopup(SLoc.T("saved_t"), fileName, Theme.OkGreen);
                 Process.Start("explorer.exe", "/select,\"" + filePath + "\"");
-                SetAiUiBusy(false, IsRu ? "● Онлайн" : "● Online", Theme.OkGreen);
+                SetAiUiBusy(false, SLoc.T("online"), Theme.OkGreen);
             }
             catch (Exception ex)
             {
-                ShowSupportPopup(IsRu ? "Ошибка" : "Error", ex.Message, Theme.AmdRed);
-                SetAiUiBusy(false, IsRu ? "● Ошибка" : "● Error", Theme.AmdRed);
+                ShowSupportPopup(SLoc.T("error_st"), ex.Message, Theme.AmdRed);
+                SetAiUiBusy(false, SLoc.T("error_st"), Theme.AmdRed);
             }
         }
 
@@ -4715,6 +4734,31 @@ namespace BC160Updater
                     _cardUpdate.Invalidate();
                 }
                 _tray.ShowBalloonTip(3500, "AMD BC-160 v" + _remote.LatestVersion, RLoc.F("upd_done", _remote.LatestVersion), ToolTipIcon.Info);
+
+                // Automatic self-restart into the newly installed BC160_Updater.exe!
+                if (updaterSelfUpdated)
+                {
+                    try
+                    {
+                        string curExe = Process.GetCurrentProcess().MainModule.FileName;
+                        string customExe = Path.Combine(Engine.CustomRoot, "BC160_Updater.exe");
+                        string targetExe = File.Exists(curExe) ? curExe : customExe;
+                        if (File.Exists(targetExe))
+                        {
+                            _lblUpdProgress.Text = SLoc.F("upd_restarting", _remote.LatestVersion);
+                            Application.DoEvents();
+                            Process.Start(new ProcessStartInfo(targetExe, "--wait-restart")
+                            {
+                                WorkingDirectory = Path.GetDirectoryName(targetExe),
+                                UseShellExecute  = true
+                            });
+                            _forceExit = true;
+                            if (_tray != null) _tray.Visible = false;
+                            Application.Exit();
+                        }
+                    }
+                    catch { }
+                }
                 return;
             }
 
@@ -4857,8 +4901,12 @@ namespace BC160Updater
         static void Main(string[] args)
         {
             bool trayMode = false;
+            bool waitRestart = false;
             foreach (var a in args)
+            {
                 if (string.Equals(a, "--tray", StringComparison.OrdinalIgnoreCase)) trayMode = true;
+                if (string.Equals(a, "--wait-restart", StringComparison.OrdinalIgnoreCase)) waitRestart = true;
+            }
 
             if (!Engine.IsAdministrator())
             {
@@ -4866,7 +4914,7 @@ namespace BC160Updater
                 {
                     var psi = new ProcessStartInfo(Process.GetCurrentProcess().MainModule.FileName)
                     {
-                        Arguments = trayMode ? "--tray" : "",
+                        Arguments = trayMode ? "--tray" : (waitRestart ? "--wait-restart" : ""),
                         UseShellExecute = true,
                         Verb = "runas"
                     };
@@ -4876,8 +4924,28 @@ namespace BC160Updater
                 return;
             }
 
-            bool createdNew;
-            using (var mutex = new Mutex(true, MutexName, out createdNew))
+            // Clean up any leftover .old_* executables from previous self-updates
+            try
+            {
+                string selfDir = Path.GetDirectoryName(Process.GetCurrentProcess().MainModule.FileName);
+                foreach (var old in Directory.GetFiles(selfDir, "BC160_Updater.exe.old_*"))
+                    try { File.Delete(old); } catch { }
+            }
+            catch { }
+
+            Mutex mutex = null;
+            bool createdNew = false;
+            int maxTries = waitRestart ? 40 : 1; // wait up to 6s for previous instance to exit on auto-restart
+            for (int attempt = 0; attempt < maxTries; attempt++)
+            {
+                mutex = new Mutex(true, MutexName, out createdNew);
+                if (createdNew) break;
+                mutex.Dispose();
+                mutex = null;
+                if (attempt + 1 < maxTries) Thread.Sleep(150);
+            }
+
+            using (mutex)
             {
                 if (!createdNew)
                 {
