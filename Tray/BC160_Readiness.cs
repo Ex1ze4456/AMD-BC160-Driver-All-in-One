@@ -984,7 +984,7 @@ namespace BC160Readiness
                 if (s.DirectMiniDp && s.DceVm != 1) missing.Add("DceVm!=1");
                 if (isHeadless && isAm5Native && s.MultiAdapter != 1) missing.Add("Multiadapter!=1");
                 if (isHeadless && !isAm5Native && s.HybridMode != 1) missing.Add("Hybrid!=1");
-                if (isHeadless && s.GfxOff != 0) missing.Add("GfxOff!=0");
+                if (s.GfxOff != 0) missing.Add("GfxOff!=0");
                 if (isHeadless && s.GfxCgPg != 1) missing.Add("GfxCG!=1");
                 if (isHeadless && s.OsBuild >= 22000)
                 {

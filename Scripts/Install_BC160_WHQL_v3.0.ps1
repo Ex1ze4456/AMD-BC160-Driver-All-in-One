@@ -1682,6 +1682,8 @@ function Apply-PowerAndStabilityKnobs([bool]$IsAm5Kernel, [bool]$DirectDpMode = 
         Set-ItemProperty -LiteralPath $adItem.PSPath -Name 'PP_DisableVoltageIsland'         -Type DWord  -Value 1          -ErrorAction SilentlyContinue
         Set-ItemProperty -LiteralPath $adItem.PSPath -Name 'PP_DisableULV'                   -Type DWord  -Value 1          -ErrorAction SilentlyContinue
         Set-ItemProperty -LiteralPath $adItem.PSPath -Name 'PP_DisableGfxOffPerWorkload'     -Type DWord  -Value 1          -ErrorAction SilentlyContinue
+        # Disable idle GFXOFF on both Mini-DP & Hybrid — prevents 2-5 min idle black-screen / no-signal WHEA lockups on 144-240Hz Mini-DP
+        Set-ItemProperty -LiteralPath $adItem.PSPath -Name 'PP_GfxOffControl'                -Type DWord  -Value 0          -ErrorAction SilentlyContinue
         # Enable Resizable BAR (SAM) support when BIOS exposes >256MB BAR0 (safe no-op on boards without ReBAR)
         Set-ItemProperty -LiteralPath $adItem.PSPath -Name 'KMD_RebarControlSupport'         -Type DWord  -Value 1          -ErrorAction SilentlyContinue
         Set-ItemProperty -LiteralPath $adItem.PSPath -Name 'KMD_EnableReBarForLegacyASIC'    -Type DWord  -Value 1          -ErrorAction SilentlyContinue
@@ -1931,7 +1933,7 @@ function Set-HybridMode([bool]$Enable, [bool]$IsAm5Kernel = $false) {
         Set-ItemProperty -LiteralPath $adItem.PSPath -Name 'KMD_EnableSeamlessBoot'      -Type DWord -Value 0 -ErrorAction SilentlyContinue
         Set-ItemProperty -LiteralPath $adItem.PSPath -Name 'DalDisableBootOptimizations' -Type DWord -Value 1 -ErrorAction SilentlyContinue
         Set-ItemProperty -LiteralPath $adItem.PSPath -Name 'DalEnableHblankBorrow'       -Type DWord -Value 1 -ErrorAction SilentlyContinue
-        Remove-ItemProperty -LiteralPath $adItem.PSPath -Name 'PP_GfxOffControl'             -ErrorAction SilentlyContinue
+        Set-ItemProperty -LiteralPath $adItem.PSPath -Name 'PP_GfxOffControl'            -Type DWord -Value 0 -ErrorAction SilentlyContinue
         Remove-ItemProperty -LiteralPath $adItem.PSPath -Name 'KMD_EnableDisplayableSupport' -ErrorAction SilentlyContinue
         Remove-ItemProperty -LiteralPath $adItem.PSPath -Name 'KMD_MPOSupport'               -ErrorAction SilentlyContinue
         Remove-ItemProperty -LiteralPath $adItem.PSPath -Name 'KMD_FlipIndependent'          -ErrorAction SilentlyContinue
@@ -2747,7 +2749,7 @@ function Install-UpdaterApp([string]$EditionName = 'FSR4-Lite', [string]$KernelV
   }
   $validPackRoot = if ((Test-Path -LiteralPath (Join-Path $PackRoot 'BC160_Installer.exe')) -and (Test-Path -LiteralPath (Join-Path $PackRoot 'Data\KMD_26.12.1')) -and ($PackRoot.TrimEnd('\') -ne [IO.Path]::GetPathRoot($PackRoot).TrimEnd('\'))) { $PackRoot } else { '' }
   $verObj = [ordered]@{
-    version      = '4.2.3'
+    version      = '4.2.4'
     edition      = $EditionName
     kernel       = $KernelVer
     umd          = $SwVersion
@@ -4048,7 +4050,7 @@ if ($GuiAction) {
           } catch {}
         }
       }
-      $verObj = [ordered]@{ version = '4.2.3'; edition = $ed; kernel = $kv; umd = $SwVersion; install_dir = $safeDir; installed_at = (Get-Date -Format 'yyyy-MM-dd HH:mm:ss') }
+      $verObj = [ordered]@{ version = '4.2.4'; edition = $ed; kernel = $kv; umd = $SwVersion; install_dir = $safeDir; installed_at = (Get-Date -Format 'yyyy-MM-dd HH:mm:ss') }
       [System.IO.File]::WriteAllText((Join-Path $CustomRoot 'installed_version.json'), ($verObj | ConvertTo-Json -Depth 3), (New-Object System.Text.UTF8Encoding($false)))
       Write-Host '[PROGRESS:100]'
     }

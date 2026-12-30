@@ -6,11 +6,11 @@ on:
       version:
         description: 'Release version (without v prefix)'
         required: true
-        default: '4.2.3'
+        default: '4.2.4'
       base_tag:
         description: 'Base release tag to inherit WHQL/Adrenalin/FSR4 assets from'
         required: true
-        default: 'v4.2.2'
+        default: 'v4.2.3'
 
 permissions:
   contents: write
@@ -160,8 +160,8 @@ jobs:
             umd_version         = '26.12.1'
             kmd_versions        = 'Native WHQL 26.12.1 (32.0.21045.35002)'
             release_url         = "https://github.com/Ex1ze4456/AMD-BC160-Driver-All-in-One/releases/tag/$tag"
-            changelog_ru        = "• Срочный хотфикс v4.2.3 — фикс сбоя установки/обновления с кракозябрами [ERR] ParserError на русской Windows 10/11:`n• Возвращён UTF-8 BOM (EF BB BF) для Install_BC160_WHQL_v3.0.ps1 и Collect_BC160_Diagnostics.ps1 — без него Windows PowerShell 5.1 на русской локали CP1251 ломал кириллические строки с ParserError при обновлении с v4.1.0/v4.1.1.`n• Исправлена ошибка Remove-Item в диагностике на коротких 8.3 путях %TEMP% (кириллические имена пользователей Windows).`n• Включены все исправления v4.2.0–v4.2.2 (cfgmgr32 ReBAR 8 ГБ, Win11 Hybrid Anti-Freeze, MPO 24H2/25H2, MSI-Mode, ShaderCache, авто-разблокировка ACL)."
-            changelog_en        = "• Urgent Hotfix v4.2.3 — fixes [ERR] ParserError crash during install/update on Russian/CP1251 Windows 10/11:`n• Restored UTF-8 BOM (EF BB BF) on Install_BC160_WHQL_v3.0.ps1 and Collect_BC160_Diagnostics.ps1 so Windows PowerShell 5.1 on non-UTF8 ANSI locales parses Cyrillic strings cleanly.`n• Fixed Remove-Item cleanup error in Collect_BC160_Diagnostics on short 8.3 %TEMP% paths (non-ASCII Windows usernames).`n• Includes all v4.2.0–v4.2.2 improvements (cfgmgr32 8 GB ReBAR detection, Win11 Hybrid Anti-Freeze, 24H2/25H2 MPO, MSI-Mode, ShaderCache, auto ACL unlock)."
+            changelog_ru        = "• Хотфикс v4.2.4 — фикс чёрного экрана и потери видеосигнала в простое на прямом Mini-DP (144–240 Гц):`n• Отключён аппаратный сон GFXOFF (PP_GfxOffControl=0) для всех режимов BC-160 (включая прямой Mini-DP, а не только Hybrid) — предотвращает зависание чипа при выходе из простоя (чёрный экран / Нет сигнала / WHEA ID=1 через 2–5 минут после старта).`n• Проверка готовности (BC160_Readiness) теперь отслеживает GfxOff=0 и на Mini-DP с автоисправлением в 1 клик.`n• Включены все исправления v4.2.0–v4.2.3 (UTF-8 BOM PS 5.1, cfgmgr32 ReBAR 8 ГБ, Win11 Hybrid Anti-Freeze, MPO 24H2/25H2, MSI-Mode, ShaderCache, авто-разблокировка ACL)."
+            changelog_en        = "• Hotfix v4.2.4 — fixes idle black-screen / no-signal drop after 2-5 minutes on direct Mini-DP (144-240 Hz):`n• Disabled hardware idle GFXOFF (PP_GfxOffControl=0) for all BC-160 modes (both direct Mini-DP and Hybrid) — prevents RDNA 1 / Navi 12 GFXOFF wake lockups (black screen / signal loss / WHEA ID=1 after a few minutes idle).`n• BC160_Readiness now verifies GfxOff=0 on Mini-DP too with 1-click auto-fix.`n• Includes all v4.2.0–v4.2.3 improvements (UTF-8 BOM PS 5.1 fix, cfgmgr32 8 GB ReBAR, Win11 Hybrid Anti-Freeze, 24H2/25H2 MPO, MSI-Mode, ShaderCache, auto ACL unlock)."
             delta               = [ordered]@{
               min_from_version = '4.1.0'
               requires_offline = $false
@@ -204,16 +204,14 @@ jobs:
           $tag = "v$ver"
           $notes = @"
           ### Изменения в $tag (AMD Adrenalin 26.12.1 WHQL)
-          - **Критический фикс ошибки ``[ERR] ParserError`` при установке/обновлении на русской Windows 10/11:** возвращён **UTF-8 BOM** для ``Install_BC160_WHQL_v3.0.ps1`` и ``Collect_BC160_Diagnostics.ps1`` — устраняет сбой парсера Windows PowerShell 5.1 на русской локали (CP1251) при обновлении с ``v4.1.0 / v4.1.1`` и запуске диагностики. Добавлена автоматическая проверка BOM и синтаксиса PS 5.1 в CI.
-          - **Фикс очистки временных файлов в диагностике:** убрана ошибка ``Remove-Item`` на коротких 8.3-путях ``%TEMP%`` (кириллические имена пользователей Windows).
-          - **Все улучшения v4.2.0–v4.2.2 включены:** точное определение ReBAR 8 ГБ через ``cfgmgr32.dll`` (Issue #5), Win11 Hybrid Anti-Freeze, MPO 24H2/25H2, авто-разблокировка ACL реестра (Issue #4), MSI-Mode и кэш шейдеров Always On.
-          - **Быстрое обновление с v4.1.0–v4.2.2:** нажмите «Обновить» в AMD BC-160 Software (``BC160_Updater.exe``) — скачается только патч **~22 МБ**.
+          - **Фикс чёрного экрана / потери видеосигнала в простое на прямом Mini-DP:** ``PP_GfxOffControl=0`` теперь применяется для **всех режимов BC-160** (включая прямой Mini-DP на 144–240 Гц, а не только Hybrid) — предотвращает зависание чипа при выходе из сна ``GFXOFF`` через 2–5 минут после старта (``Нет сигнала`` / ``WHEA ID=1``). Проверка и автоисправление добавлены в ``BC160_Readiness``.
+          - **Все улучшения v4.2.0–v4.2.3 включены:** UTF-8 BOM для PowerShell 5.1 на русской Windows, точное определение ReBAR 8 ГБ через ``cfgmgr32.dll`` (Issue #5), Win11 Hybrid Anti-Freeze, MPO 24H2/25H2, авто-разблокировка ACL реестра (Issue #4), MSI-Mode и кэш шейдеров Always On.
+          - **Быстрое обновление с v4.1.0–v4.2.3:** нажмите «Обновить» в AMD BC-160 Software (``BC160_Updater.exe``) — скачается только патч **~22 МБ**.
 
           ### What's New in $tag (EN)
-          - **Critical fix for ``[ERR] ParserError`` during install/update on Russian/CP1251 Windows 10/11:** restored **UTF-8 BOM** on ``Install_BC160_WHQL_v3.0.ps1`` and ``Collect_BC160_Diagnostics.ps1`` so Windows PowerShell 5.1 parses Cyrillic strings cleanly on non-UTF8 ANSI systems, plus added an automated CI BOM + PowerShell 5.1 AST syntax gate.
-          - **Diagnostics cleanup fix:** eliminated ``Remove-Item`` errors on 8.3 short ``%TEMP%`` paths (non-ASCII Windows usernames).
-          - **Includes all v4.2.0–v4.2.2 improvements:** accurate 8 GB ReBAR / Large Memory Range detection via ``cfgmgr32.dll`` (Issue #5), Win11 Hybrid Anti-Freeze, Win11 24H2/25H2 MPO toggle, auto GPU registry ACL unlock (Issue #4), MSI-Mode, and Shader Cache Always On.
-          - **Fast delta update from v4.1.0–v4.2.2:** click Update in AMD BC-160 Software (``BC160_Updater.exe``) — downloads only the **~22 MB** patch.
+          - **Fixed idle black-screen / signal loss on direct Mini-DP:** ``PP_GfxOffControl=0`` is now applied to **all BC-160 modes** (both direct 144–240 Hz Mini-DP and Hybrid) — prevents RDNA 1 / Navi 12 ``GFXOFF`` wake lockups (black screen / no signal / ``WHEA ID=1`` after 2–5 minutes idle). Verified and auto-fixable in ``BC160_Readiness``.
+          - **Includes all v4.2.0–v4.2.3 improvements:** UTF-8 BOM for Russian/CP1251 PowerShell 5.1, accurate 8 GB ReBAR detection via ``cfgmgr32.dll`` (Issue #5), Win11 Hybrid Anti-Freeze, 24H2/25H2 MPO toggle, auto GPU registry ACL unlock (Issue #4), MSI-Mode, and Shader Cache Always On.
+          - **Fast delta update from v4.1.0–v4.2.3:** click Update in AMD BC-160 Software (``BC160_Updater.exe``) — downloads only the **~22 MB** patch.
 
           ---
           **SHA-256:**
