@@ -224,7 +224,7 @@ namespace BC160Updater
 
             if (_sessions.Count == 0)
             {
-                TextRenderer.DrawText(g, IsRu ? "История чатов пуста" : "No chat history yet", Theme.FontSmall,
+                TextRenderer.DrawText(g, SLoc.T("no_chats"), Theme.FontSmall,
                     new Rectangle(10, 16, Width - 20, 24), Theme.TextMuted, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
                 return;
             }
@@ -257,15 +257,15 @@ namespace BC160Updater
                 using (var dbr = new SolidBrush(dotCol))
                     g.FillEllipse(dbr, 12, y + 14, 7, 7);
 
-                string title = string.IsNullOrWhiteSpace(s.Title) ? (IsRu ? "Новый диалог" : "New chat") : s.Title;
+                string title = string.IsNullOrWhiteSpace(s.Title) ? SLoc.T("new_dialog") : s.Title;
                 TextRenderer.DrawText(g, title, isSel ? Theme.FontBodyBold : Theme.FontBody,
                     new Rectangle(26, y + 7, Width - 54, 20), isSel ? Color.White : Theme.TextPrimary,
                     TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
 
                 string sub = s.UpdatedAt ?? "";
-                if (s.Status == "resolved") sub += (IsRu ? " · Решено" : " · Solved");
-                else if (s.Status == "not_driver") sub += (IsRu ? " · Не драйвер" : " · Not driver");
-                else if (s.Status == "escalated") sub += (IsRu ? " · В Telegram" : " · Escalated");
+                if (s.Status == "resolved") sub += SLoc.T("st_solved");
+                else if (s.Status == "not_driver") sub += SLoc.T("st_not_driver");
+                else if (s.Status == "escalated") sub += SLoc.T("st_escalated");
 
                 TextRenderer.DrawText(g, sub, Theme.FontSmall,
                     new Rectangle(26, y + 27, Width - 54, 18), Theme.TextMuted,
@@ -705,8 +705,7 @@ namespace BC160Updater
 
         private sealed class QuickCard
         {
-            public string LabelRu, LabelEn;
-            public string PromptRu, PromptEn;
+            public string LblKey, PromptKey;
             public Rectangle Rect;
         }
 
@@ -736,41 +735,11 @@ namespace BC160Updater
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
             BackColor = Color.FromArgb(16, 16, 18);
 
-            _quickCards.Add(new QuickCard
-            {
-                LabelRu  = "Проверить драйвер и систему",
-                LabelEn  = "Check driver & system health",
-                PromptRu = "Проверь мой драйвер BC-160, настройки реестра, готовность ПК и журнал ошибок Windows.",
-                PromptEn = "Check my BC-160 driver, registry settings, PC readiness, and Windows Event Log."
-            });
-            _quickCards.Add(new QuickCard
-            {
-                LabelRu  = "Игра зависает / вылетает TDR",
-                LabelEn  = "Game freezes / TDR crash",
-                PromptRu = "В игре зависает картинка (или вылетает TDR / сброс драйвера), проверь логи и предложи фикс.",
-                PromptEn = "Game freezes (or TDR driver timeout occurs), check logs and suggest a fix."
-            });
-            _quickCards.Add(new QuickCard
-            {
-                LabelRu  = "Чёрный / белый экран Mini-DP",
-                LabelEn  = "Black / white screen Mini-DP",
-                PromptRu = "Чёрный или белый экран / пропадает сигнал на Mini-DP. Проверь GfxOff, DCEVM и логи.",
-                PromptEn = "Black or white screen / signal loss on Mini-DP. Check GfxOff, DCEVM and logs."
-            });
-            _quickCards.Add(new QuickCard
-            {
-                LabelRu  = "Код 43 / Вторая видеокарта",
-                LabelEn  = "Code 43 / Secondary GPU",
-                PromptRu = "Ошибка Код 43 / Код 31 или не работает встройка / вторая видеокарта.",
-                PromptEn = "Error Code 43 / Code 31 or secondary GPU / iGPU is not working."
-            });
-            _quickCards.Add(new QuickCard
-            {
-                LabelRu  = "FSR 4 / Античит / Звук Mini-DP",
-                LabelEn  = "FSR 4 / Anti-Cheat / Mini-DP Audio",
-                PromptRu = "Проблема с FSR 4, античитом или нет звука по Mini-DP.",
-                PromptEn = "Issue with FSR 4, anti-cheat, or missing Mini-DP audio."
-            });
+            _quickCards.Add(new QuickCard { LblKey = "q1_lbl", PromptKey = "q1_prompt" });
+            _quickCards.Add(new QuickCard { LblKey = "q2_lbl", PromptKey = "q2_prompt" });
+            _quickCards.Add(new QuickCard { LblKey = "q3_lbl", PromptKey = "q3_prompt" });
+            _quickCards.Add(new QuickCard { LblKey = "q4_lbl", PromptKey = "q4_prompt" });
+            _quickCards.Add(new QuickCard { LblKey = "q5_lbl", PromptKey = "q5_prompt" });
 
             _animTimer = new System.Windows.Forms.Timer { Interval = 25 }; // 40 fps smooth animations & streaming
             _animTimer.Tick += OnAnimTick;
@@ -1019,7 +988,7 @@ namespace BC160Updater
                     {
                         if (_quickCards[i].Rect.Contains(e.Location))
                         {
-                            string p = IsRu ? _quickCards[i].PromptRu : _quickCards[i].PromptEn;
+                            string p = SLoc.T(_quickCards[i].PromptKey);
                             if (QuickPromptClicked != null) QuickPromptClicked(p);
                             return;
                         }
@@ -1049,12 +1018,12 @@ namespace BC160Updater
                     {
                         string copyText = b.Entry.Text;
                         var menu = new ContextMenuStrip { BackColor = Theme.BgPanel, ForeColor = Theme.TextPrimary, ShowImageMargin = false };
-                        menu.Items.Add(IsRu ? "Копировать сообщение" : "Copy message", null, (ms, me) =>
+                        menu.Items.Add(SLoc.T("copy_msg"), null, (ms, me) =>
                         {
                             try
                             {
                                 Clipboard.SetText(copyText);
-                                if (TextCopied != null) TextCopied(IsRu ? "Сообщение скопировано" : "Copied to clipboard");
+                                if (TextCopied != null) TextCopied(SLoc.T("copied_body"));
                             }
                             catch { }
                         });
@@ -1130,15 +1099,13 @@ namespace BC160Updater
                 g.FillPolygon(wb, bl);
             }
 
-            string h1 = IsRu ? "Поддержка AMD BC-160" : "AMD BC-160 Support";
-            string sub = IsRu
-                ? "Опишите проблему — помощник сам проверит драйвер, логи Windows и реестр,\r\nпредложит безопасный фикс или передаст отчёт разработчику."
-                : "Describe your issue — Support automatically checks your driver, Windows logs & registry,\r\nsuggests safe fixes, or escalates confirmed driver bugs to the developer.";
+            string h1 = SLoc.T("hero_title");
+            string sub = SLoc.T("hero_sub");
 
             TextRenderer.DrawText(g, h1, Theme.FontTitle, new Rectangle(20, 80, Width - 40, 26), Color.White,
                 TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
-            TextRenderer.DrawText(g, sub, Theme.FontSmall, new Rectangle(24, 108, Width - 48, 34), Theme.TextSecondary,
-                TextFormatFlags.HorizontalCenter | TextFormatFlags.Top | TextFormatFlags.NoPrefix);
+            TextRenderer.DrawText(g, sub, Theme.FontSmall, new Rectangle(24, 108, Width - 48, 36), Theme.TextSecondary,
+                TextFormatFlags.HorizontalCenter | TextFormatFlags.Top | TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix);
 
             for (int i = 0; i < _quickCards.Count; i++)
             {
@@ -1152,7 +1119,7 @@ namespace BC160Updater
                     using (var ab = new SolidBrush(Theme.AmdRed))
                         g.FillRectangle(ab, qc.Rect.X, qc.Rect.Y, 3, qc.Rect.Height);
 
-                string lbl = IsRu ? qc.LabelRu : qc.LabelEn;
+                string lbl = SLoc.T(qc.LblKey);
                 TextRenderer.DrawText(g, lbl, Theme.FontBody, new Rectangle(qc.Rect.X + 12, qc.Rect.Y, qc.Rect.Width - 20, qc.Rect.Height),
                     hov ? Color.White : Theme.TextPrimary, TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
             }
@@ -1229,7 +1196,7 @@ namespace BC160Updater
                 }
             }
 
-            string hdr = !string.IsNullOrEmpty(en.Title) ? en.Title : (running ? (IsRu ? "Выполняю диагностику..." : "Running diagnostics...") : (IsRu ? "Проверка завершена" : "Check completed"));
+            string hdr = !string.IsNullOrEmpty(en.Title) ? en.Title : (running ? SLoc.T("running_diag") : SLoc.T("diag_done"));
             TextRenderer.DrawText(g, hdr, Theme.FontBodyBold, new Rectangle(r.X + 32, r.Y + 6, r.Width - 44, 20),
                 running ? Color.White : Theme.OkGreen, TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
 
@@ -1283,7 +1250,7 @@ namespace BC160Updater
                     g.FillEllipse(dbr, r.X + 16 + i * 11, r.Y + 14 + dy, 6, 6);
             }
 
-            string lbl = string.IsNullOrWhiteSpace(_thinkingLabel) ? (IsRu ? "Анализирую..." : "Thinking...") : _thinkingLabel;
+            string lbl = string.IsNullOrWhiteSpace(_thinkingLabel) ? SLoc.T("thinking") : _thinkingLabel;
             TextRenderer.DrawText(g, lbl, Theme.FontSmall, new Rectangle(r.X + 56, r.Y, r.Width - 64, r.Height),
                 Theme.TextSecondary, TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
         }
@@ -1292,6 +1259,112 @@ namespace BC160Updater
         {
             if (disposing && _animTimer != null) _animTimer.Dispose();
             base.Dispose(disposing);
+        }
+    }
+
+    // =========================================================================
+    // Privacy & Open-Source Proof Modal (Live Payload Inspector + GitHub Links)
+    // =========================================================================
+    internal sealed class SupportPrivacyDialog : Form
+    {
+        public SupportPrivacyDialog()
+        {
+            FormBorderStyle = FormBorderStyle.None;
+            StartPosition   = FormStartPosition.CenterParent;
+            Size            = new Size(660, 490);
+            BackColor       = Theme.BgWindow;
+            ForeColor       = Theme.TextPrimary;
+            Font            = Theme.FontBody;
+            ShowInTaskbar   = false;
+            DoubleBuffered  = true;
+
+            var hdr = new Panel { Location = new Point(1, 1), Size = new Size(Width - 2, 42), BackColor = Theme.BgHeader };
+            hdr.Controls.Add(new Label
+            {
+                Text      = SLoc.T("privacy_title"),
+                Font      = Theme.FontSection,
+                ForeColor = Color.White,
+                Location  = new Point(16, 12),
+                AutoSize  = true,
+                UseMnemonic = false
+            });
+            var btnX = new Button
+            {
+                Text = "×", Location = new Point(Width - 44, 0), Size = new Size(42, 41),
+                FlatStyle = FlatStyle.Flat, BackColor = Theme.BgHeader, ForeColor = Theme.TextPrimary,
+                Font = new Font("Segoe UI", 12f, FontStyle.Regular), Cursor = Cursors.Hand
+            };
+            btnX.FlatAppearance.BorderSize = 0;
+            btnX.Click += (s, e) => Close();
+            hdr.Controls.Add(btnX);
+            Controls.Add(hdr);
+
+            var cardInfo = new SharpPanel { Location = new Point(18, 54), Size = new Size(624, 178), LeftAccent = Theme.OkGreen };
+            cardInfo.Controls.Add(new Label
+            {
+                Text = SLoc.T("privacy_sub"), Font = Theme.FontBodyBold, ForeColor = Color.White,
+                Location = new Point(14, 10), Size = new Size(596, 20), UseMnemonic = false
+            });
+            cardInfo.Controls.Add(new Label
+            {
+                Text = SLoc.T("privacy_b1") + "\r\n\r\n" + SLoc.T("privacy_b2") + "\r\n\r\n" + SLoc.T("privacy_b3"),
+                Font = Theme.FontSmall, ForeColor = Theme.TextSecondary,
+                Location = new Point(14, 34), Size = new Size(596, 136), UseMnemonic = false
+            });
+            Controls.Add(cardInfo);
+
+            var btnSrv = new FlatButton { Text = SLoc.T("privacy_open_srv"), IsPrimary = true, Location = new Point(18, 242), Size = new Size(304, 34) };
+            btnSrv.Click += (s, e) => OpenUrl("https://github.com/Ex1ze4456/AMD-BC160-Driver-All-in-One/blob/main/Vercel-Log-Relay/api/ai-support.js");
+            var btnCli = new FlatButton { Text = SLoc.T("privacy_open_cli"), IsPrimary = false, Location = new Point(338, 242), Size = new Size(304, 34) };
+            btnCli.Click += (s, e) => OpenUrl("https://github.com/Ex1ze4456/AMD-BC160-Driver-All-in-One/blob/main/Tray/BC160_AiSupport.cs");
+            Controls.Add(btnSrv);
+            Controls.Add(btnCli);
+
+            Controls.Add(new Label
+            {
+                Text = SLoc.T("privacy_last_req"), Font = Theme.FontSection, ForeColor = Theme.TextSecondary,
+                Location = new Point(18, 286), Size = new Size(624, 18), UseMnemonic = false
+            });
+
+            var payloadBox = new SharpPanel { Location = new Point(18, 308), Size = new Size(624, 124), BackColor = Theme.BgInput };
+            string previewText;
+            if (!string.IsNullOrWhiteSpace(AiSupportClient.LastSentJsonPreview))
+            {
+                previewText = "POST " + AiSupportClient.LastSentEndpoint + " -> https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent\r\n" +
+                              "--------------------------------------------------------------------------------\r\n" +
+                              AiSupportClient.LastSentJsonPreview;
+            }
+            else
+            {
+                previewText = "Endpoint: https://bc160-log-relay.vercel.app/api/ai-support -> https://generativelanguage.googleapis.com\r\n\r\n" +
+                              SLoc.T("privacy_no_req");
+            }
+            var tb = new TextBox
+            {
+                Location = new Point(8, 6), Size = new Size(608, 112),
+                Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Vertical,
+                BackColor = Theme.BgInput, ForeColor = Color.FromArgb(160, 215, 250),
+                BorderStyle = BorderStyle.None, Font = Theme.FontMono, Text = previewText
+            };
+            payloadBox.Controls.Add(tb);
+            Controls.Add(payloadBox);
+
+            var btnClose = new FlatButton { Text = SLoc.T("privacy_close"), IsPrimary = false, Location = new Point(512, 444), Size = new Size(130, 32) };
+            btnClose.Click += (s, e) => Close();
+            Controls.Add(btnClose);
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            base.OnPaint(e);
+            using (var pen = new Pen(Theme.BorderLight, 1))
+                e.Graphics.DrawRectangle(pen, 0, 0, Width - 1, Height - 1);
+        }
+
+        private static void OpenUrl(string url)
+        {
+            try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(url) { UseShellExecute = true }); }
+            catch { }
         }
     }
 }
