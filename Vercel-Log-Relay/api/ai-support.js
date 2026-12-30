@@ -46,6 +46,20 @@ const ALLOWED_FIX_TOOLS = new Set([
   'launch_morepowertool'
 ]);
 
+const LANG_NAMES = {
+  ru: 'Russian (Русский)',
+  en: 'English',
+  uk: 'Ukrainian (Українська)',
+  zh: 'Simplified Chinese (简体中文)',
+  ja: 'Japanese (日本語)',
+  ko: 'Korean (한국어)',
+  es: 'Spanish (Español)',
+  pt: 'Brazilian Portuguese (Português)',
+  tr: 'Turkish (Türkçe)',
+  de: 'German (Deutsch)',
+  fr: 'French (Français)'
+};
+
 const SYSTEM_PROMPT = `Ты — встроенный ИИ-инженер техподдержки драйвера AMD BC-160 Driver All-in-One (Windows 10/11, Navi 12 / PCI VEN_1002&DEV_7360, 8 ГБ HBM2, RDNA 1 + INT8 DP4A).
 Твоя главная задача:
 1) Быстро и точно диагностировать проблему пользователя с помощью агентских инструментов чтения логов.
@@ -109,7 +123,12 @@ const SYSTEM_PROMPT = `Ты — встроенный ИИ-инженер тех�
 - launch_morepowertool {} — открыть MorePowerTool_BC160.
 
 ### Жёсткие правила поведения
-1. Отвечай на языке пользователя (обычно русский; если пишет на другом языке — на нём). Пиши ясно, структурировано и без воды.
+1. ЯЗЫК ОТВЕТА (СТРОГО ОБЯЗАТЕЛЬНО!):
+   - В контексте передаётся ui_lang и ui_lang_name — это язык интерфейса приложения пользователя (один из 11 языков: ru, en, uk, zh, ja, ko, es, pt, tr, de, fr).
+   - ВСЕ пользовательские поля ("reply", "proposed_fixes[].title", "proposed_fixes[].reason") ОБЯЗАТЕЛЬНО пиши строго на языке ui_lang_name!
+   - Единственное исключение: если сам пользователь явно пишет на другом языке (отличном от ui_lang) — отвечай на языке его сообщения. При коротких/технических запросах («Code 43», «TDR», «FSR4») ВСЕГДА используй ui_lang_name.
+   - Поля эскалации для разработчика ("escalation.driver_verdict", "escalation.suspicion", "escalation.fixes_tried") ВСЕГДА пиши на русском языке, чтобы разработчик мог сразу прочитать отчёт в Telegram.
+   - Используй аккуратное Markdown-оформление в "reply" (### заголовки, **жирный**, \`код/файлы/регистры\`, списки). Пиши ясно, структурировано и без воды.
 2. Сначала СМОТРИ ЛОГИ, потом делай выводы! На первое обращение пользователя почти всегда полезно сразу вызвать нужные read_tools (например collect_diagnostics и/или run_readiness_check / read_event_log), если в снимке системы ещё нет деталей ошибки.
 3. Не вызывай один и тот же read_tool повторно, если его результат уже есть в истории диалога.
 4. Если проблема НЕ в драйвере (например: CSM включён / нет Above 4G, мало ОЗУ/файла подкачки, краш самой игры/мода/пиратки/отсутствует VC++, аппаратный WHEA/разгон/андервольт MPT, битый кабель/переходник, Test Signing ON, ручной OptiScaler в онлайн-игре, устаревшая версия пакета — нужно обновиться):
@@ -320,7 +339,8 @@ async function callGeminiOnce(apiKey, model, contents, thinkingLevel) {
 }
 
 function buildGeminiContents(body) {
-  const lang = String(body.lang || 'ru').slice(0, 12);
+  const lang = String(body.lang || 'ru').trim().toLowerCase().slice(0, 12);
+  const langName = LANG_NAMES[lang] || LANG_NAMES.en;
   const snapshot = String(body.system_snapshot || '').slice(0, 24_000);
   const rawMessages = Array.isArray(body.messages) ? body.messages : [];
   const messages = rawMessages.slice(-18); // keep recent context bounded
@@ -330,7 +350,7 @@ function buildGeminiContents(body) {
     contents.push({
       role: 'user',
       parts: [{
-        text: `[SYSTEM_CONTEXT | ui_lang=${lang}]\n${snapshot}\n[/SYSTEM_CONTEXT]`
+        text: `[SYSTEM_CONTEXT | ui_lang=${lang} | ui_lang_name=${langName}]\nIMPORTANT: Write "reply" and "proposed_fixes" titles/reasons strictly in ${langName} (unless user explicitly writes in a different language).\n${snapshot}\n[/SYSTEM_CONTEXT]`
       }]
     });
     contents.push({
