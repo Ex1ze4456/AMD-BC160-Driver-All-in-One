@@ -225,6 +225,8 @@ namespace BC160Updater
     internal static class AiSupportClient
     {
         public const string DefaultAiUrl = "https://bc160-log-relay.vercel.app/api/ai-support";
+        public static string LastSentEndpoint = "";
+        public static string LastSentJsonPreview = "";
 
         public static List<string> ResolveEndpoints(RemoteManifest remote)
         {
@@ -280,7 +282,9 @@ namespace BC160Updater
                 { "system_snapshot", systemSnapshot ?? "" },
                 { "messages", msgList }
             };
-            byte[] payload = Encoding.UTF8.GetBytes(js.Serialize(bodyObj));
+            string serialized = js.Serialize(bodyObj);
+            byte[] payload = Encoding.UTF8.GetBytes(serialized);
+            LastSentJsonPreview = serialized.Length > 12000 ? (serialized.Substring(0, 12000) + "\r\n...[truncated preview]") : serialized;
 
             string lastError = "Сервис поддержки временно недоступен. Проверьте подключение к интернету.";
             foreach (var url in endpoints)
@@ -288,9 +292,10 @@ namespace BC160Updater
                 if (string.IsNullOrWhiteSpace(url)) continue;
                 try
                 {
+                    LastSentEndpoint = url.Trim();
                     var req = (HttpWebRequest)WebRequest.Create(url.Trim());
                     req.Method = "POST";
-                    req.UserAgent = "BC160-Support/4.2.5";
+                    req.UserAgent = "BC160-Support/4.2.6";
                     req.ContentType = "application/json; charset=utf-8";
                     req.Timeout = 65000;
                     req.ReadWriteTimeout = 65000;
@@ -500,32 +505,18 @@ namespace BC160Updater
             return Engine.Sanitize(sb.ToString());
         }
 
-        public static string DescribeReadTool(string name, bool isRu)
+        public static string DescribeReadTool(string name)
         {
-            if (isRu)
-            {
-                switch (name)
-                {
-                    case "collect_diagnostics":     return "Сбор полной диагностики системы";
-                    case "run_readiness_check":     return "Проверка BIOS, PCIe, ReBAR и состояния GPU";
-                    case "read_event_log":          return "Анализ журнала ошибок Windows (TDR / WHEA / краши)";
-                    case "read_install_log":        return "Проверка лога установки драйвера";
-                    case "check_running_gpu_state": return "Проверка реестра BC-160, MPO и HAGS";
-                    case "verify_eac":              return "Аудит подписей драйвера и античитов";
-                    case "inspect_game_folder":     return "Проверка файлов в папке игры";
-                    default:                        return "Проверка системы";
-                }
-            }
             switch (name)
             {
-                case "collect_diagnostics":     return "Collecting full system diagnostics";
-                case "run_readiness_check":     return "Checking BIOS, PCIe, ReBAR & GPU health";
-                case "read_event_log":          return "Inspecting Windows Event Log (TDR / WHEA / crashes)";
-                case "read_install_log":        return "Reading latest driver install log";
-                case "check_running_gpu_state": return "Checking BC-160 registry, MPO & HAGS";
-                case "verify_eac":              return "Auditing driver signatures & anti-cheat status";
-                case "inspect_game_folder":     return "Inspecting game folder files";
-                default:                        return "Checking system";
+                case "collect_diagnostics":     return SLoc.T("tool_collect_diagnostics");
+                case "run_readiness_check":     return SLoc.T("tool_run_readiness_check");
+                case "read_event_log":          return SLoc.T("tool_read_event_log");
+                case "read_install_log":        return SLoc.T("tool_read_install_log");
+                case "check_running_gpu_state": return SLoc.T("tool_check_running_gpu_state");
+                case "verify_eac":              return SLoc.T("tool_verify_eac");
+                case "inspect_game_folder":     return SLoc.T("tool_inspect_game_folder");
+                default:                        return SLoc.T("tool_default");
             }
         }
 
