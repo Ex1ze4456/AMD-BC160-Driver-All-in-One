@@ -1,5 +1,5 @@
 {
-  "latest_version": "4.2.4",
+  "latest_version": "4.2.5",
   "update_type": "hotfix",
   "force_clean_install": false,
   "wipe_old_package": false,
@@ -7,30 +7,34 @@
   "base_version": "4.1.0",
   "umd_version": "26.12.1",
   "kmd_versions": "Native WHQL 26.12.1 (32.0.21045.35002)",
-  "release_url": "https://github.com/Ex1ze4456/AMD-BC160-Driver-All-in-One/releases/tag/v4.2.4",
-  "changelog_ru": "• Хотфикс v4.2.4 — фикс чёрного экрана и потери видеосигнала в простое на прямом Mini-DP (144–240 Гц):\n• Отключён аппаратный сон GFXOFF (PP_GfxOffControl=0) для всех режимов BC-160 (включая прямой Mini-DP, а не только Hybrid) — предотвращает зависание чипа при выходе из простоя (чёрный экран / Нет сигнала / WHEA ID=1 через 2–5 минут после старта).\n• Проверка готовности (BC160_Readiness) теперь отслеживает GfxOff=0 и на Mini-DP с автоисправлением в 1 клик.\n• Включены все исправления v4.2.0–v4.2.3 (UTF-8 BOM PS 5.1, cfgmgr32 ReBAR 8 ГБ, Win11 Hybrid Anti-Freeze, MPO 24H2/25H2, MSI-Mode, ShaderCache, авто-разблокировка ACL).",
-  "changelog_en": "• Hotfix v4.2.4 — fixes idle black-screen / no-signal drop after 2-5 minutes on direct Mini-DP (144-240 Hz):\n• Disabled hardware idle GFXOFF (PP_GfxOffControl=0) for all BC-160 modes (both direct Mini-DP and Hybrid) — prevents RDNA 1 / Navi 12 GFXOFF wake lockups (black screen / signal loss / WHEA ID=1 after a few minutes idle).\n• BC160_Readiness now verifies GfxOff=0 on Mini-DP too with 1-click auto-fix.\n• Includes all v4.2.0–v4.2.3 improvements (UTF-8 BOM PS 5.1 fix, cfgmgr32 8 GB ReBAR, Win11 Hybrid Anti-Freeze, 24H2/25H2 MPO, MSI-Mode, ShaderCache, auto ACL unlock).",
+  "release_url": "https://github.com/Ex1ze4456/AMD-BC160-Driver-All-in-One/releases/tag/v4.2.5",
+  "changelog_ru": "• Обновление v4.2.5 — встроенная ИИ-техподдержка (вкладка «ПОДДЕРЖКА») в AMD BC-160 Software:\n• Новый интерактивный раздел «ПОДДЕРЖКА» с современным чатом, поддержкой Markdown (заголовки, жирный, код-плашки, списки), потоковым выводом текста, историей нескольких чатов и pop-up уведомлениями.\n• Автоматическая диагностика системы в 1 клик (драйвер BC-160, BIOS/ReBAR/PCIe, реестр, подписи EAC, журнал ошибок Windows, лог установки, проверка папок игр) + безопасные фиксы с подтверждением.\n• Умная фильтрация обращений: не-драйверные проблемы разбираются локально, а подтверждённые баги драйвера автоматически отправляются разработчику с техническим заключением.\n• Включены все исправления v4.1.1–v4.2.4 (PP_GfxOffControl=0 для Mini-DP, Win11 Hybrid Anti-Freeze, MPO 24H2/25H2, cfgmgr32 ReBAR 8 ГБ, MSI-Mode, ShaderCache, авто-разблокировка ACL, FSR 4.1.2 Navi 12).",
+  "changelog_en": "• Update v4.2.5 — Built-in AI Support Agent (SUPPORT tab) in AMD BC-160 Software:\n• New interactive SUPPORT tab with modern animated chat, rich Markdown rendering (headings, bold, inline code chips, lists), streaming text reveal, multi-chat history, and pop-up notifications.\n• Automatic PC diagnostics (BC-160 driver, BIOS/ReBAR/PCIe, registry, EAC signatures, Windows Event Log, install log, game folders) + safe 1-click confirmed fixes.\n• Smart triage: non-driver issues are explained locally, while confirmed suspected driver bugs are escalated automatically to the developer with a technical summary.\n• Includes all v4.1.1–v4.2.4 fixes (Mini-DP PP_GfxOffControl=0, Win11 Hybrid Anti-Freeze, 24H2/25H2 MPO, cfgmgr32 8 GB ReBAR, MSI-Mode, ShaderCache, auto ACL unlock, FSR 4.1.2 Navi 12).",
   "delta": {
     "min_from_version": "4.1.0",
     "requires_offline": false,
-    "fsr4_url": "https://github.com/Ex1ze4456/AMD-BC160-Driver-All-in-One/releases/download/v4.2.4/BC160-v4.2.4-Hotfix-Patch.zip",
-    "fsr4_sha256": "34D81096A3C7FDBB34CEC80EA01AB8CBE45B53FEACC9985FF6F9D3FC2E3CE42B",
-    "fsr4_size": 22826897,
-    "clean_url": "https://github.com/Ex1ze4456/AMD-BC160-Driver-All-in-One/releases/download/v4.2.4/BC160-v4.2.4-Hotfix-Patch.zip",
-    "clean_sha256": "34D81096A3C7FDBB34CEC80EA01AB8CBE45B53FEACC9985FF6F9D3FC2E3CE42B",
-    "clean_size": 22826897
+    "fsr4_url": "https://github.com/Ex1ze4456/AMD-BC160-Driver-All-in-One/releases/download/v4.2.5/BC160-v4.2.5-Hotfix-Patch.zip",
+    "fsr4_sha256": "EC9CC2DF00B57F096020AEA54614774C1D680D49CBFC687977CB052B17625B0D",
+    "fsr4_size": 22988377,
+    "clean_url": "https://github.com/Ex1ze4456/AMD-BC160-Driver-All-in-One/releases/download/v4.2.5/BC160-v4.2.5-Hotfix-Patch.zip",
+    "clean_sha256": "EC9CC2DF00B57F096020AEA54614774C1D680D49CBFC687977CB052B17625B0D",
+    "clean_size": 22988377
   },
   "full": {
     "requires_offline": true,
-    "fsr4_url": "https://github.com/Ex1ze4456/AMD-BC160-Driver-All-in-One/releases/download/v4.2.4/BC160-WHQL-AllInOne-26.12.1-Native-v4.2.4.7z",
-    "fsr4_sha256": "FBE6CF36780F6DCD0F555A1EC18BA43C9B61EE6DDCF3631FF6D2A8846396391B",
-    "fsr4_size": 1029437313,
-    "clean_url": "https://github.com/Ex1ze4456/AMD-BC160-Driver-All-in-One/releases/download/v4.2.4/BC160-WHQL-AllInOne-26.12.1-Native-v4.2.4.7z",
-    "clean_sha256": "FBE6CF36780F6DCD0F555A1EC18BA43C9B61EE6DDCF3631FF6D2A8846396391B",
-    "clean_size": 1029437313
+    "fsr4_url": "https://github.com/Ex1ze4456/AMD-BC160-Driver-All-in-One/releases/download/v4.2.5/BC160-WHQL-AllInOne-26.12.1-Native-v4.2.5.7z",
+    "fsr4_sha256": "2950C6C653913561E154B050FE79AACFB9F98E228A743E64C547DC5A495F6C87",
+    "fsr4_size": 1033295510,
+    "clean_url": "https://github.com/Ex1ze4456/AMD-BC160-Driver-All-in-One/releases/download/v4.2.5/BC160-WHQL-AllInOne-26.12.1-Native-v4.2.5.7z",
+    "clean_sha256": "2950C6C653913561E154B050FE79AACFB9F98E228A743E64C547DC5A495F6C87",
+    "clean_size": 1033295510
   },
   "log_upload_url": "https://bc160-log-relay.vercel.app/api/upload",
   "log_upload_urls": [
     "https://bc160-log-relay.vercel.app/api/upload"
+  ],
+  "ai_support_url": "https://bc160-log-relay.vercel.app/api/ai-support",
+  "ai_support_urls": [
+    "https://bc160-log-relay.vercel.app/api/ai-support"
   ]
 }
