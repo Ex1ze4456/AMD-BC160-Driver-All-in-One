@@ -97,7 +97,7 @@ namespace BC160I18n
 
             d["ru"] = new Dictionary<string, string> {
                 // Installer tabs & window
-                {"inst_title", "AMD BC-160 — Установщик драйвера v4.2.4"},
+                {"inst_title", "AMD BC-160 — Установщик драйвера v4.2.5"},
                 {"tab_install", "УСТАНОВКА"},
                 {"tab_ready", "ПРОВЕРКА ПК"},
                 {"tab_tools", "ИНСТРУМЕНТЫ"},
@@ -108,7 +108,7 @@ namespace BC160I18n
                 {"tab_updates", "ОБНОВЛЕНИЯ"},
                 {"tab_backups", "БЭКАПЫ"},
                 {"tab_system", "СИСТЕМА"},
-                {"tab_sendlog", "ЛОГ"},
+                {"tab_sendlog", "ПОДДЕРЖКА"},
                 {"tab_lang", "ЯЗЫКИ"},
                 // Settings / Language page
                 {"lang_header", "ЯЗЫК ИНТЕРФЕЙСА"},
@@ -220,11 +220,18 @@ namespace BC160I18n
                 {"tg_hint", "Например: @username"},
                 {"col_date", "Дата"}, {"col_desc", "Описание"}, {"col_kmd", "Ядро"}, {"col_size", "Размер"},
                 {"ver_pkg", "Версия"}, {"ver_ed", "Редакция"}, {"ver_kmd", "Ядро"}, {"ver_umd", "UMD"},
-                {"ver_fsr", "FSR 4"}, {"ver_key", "Адаптер"}, {"ver_sppt", "SPPT"}, {"ver_dp", "Вывод"}
+                {"ver_fsr", "FSR 4"}, {"ver_key", "Адаптер"}, {"ver_sppt", "SPPT"}, {"ver_dp", "Вывод"},
+                {"ai_title", "ПОДДЕРЖКА"},
+                {"ai_chats_hdr", "ЧАТЫ"},
+                {"ai_chat_hdr", "ТЕХПОДДЕРЖКА AMD BC-160"},
+                {"ai_new_chat", "+ НОВЫЙ ЧАТ"},
+                {"ai_send", "ОТПРАВИТЬ"},
+                {"ai_fix_apply", "ПРИМЕНИТЬ ФИКС"},
+                {"ai_fix_skip", "ПРОПУСТИТЬ"}
             };
 
             d["en"] = new Dictionary<string, string> {
-                {"inst_title", "AMD BC-160 — Driver Installer v4.2.4"},
+                {"inst_title", "AMD BC-160 — Driver Installer v4.2.5"},
                 {"tab_install", "INSTALL"},
                 {"tab_ready", "READINESS"},
                 {"tab_tools", "TOOLS"},
@@ -234,7 +241,7 @@ namespace BC160I18n
                 {"tab_updates", "UPDATES"},
                 {"tab_backups", "BACKUPS"},
                 {"tab_system", "SYSTEM"},
-                {"tab_sendlog", "LOG"},
+                {"tab_sendlog", "SUPPORT"},
                 {"tab_lang", "LANGUAGE"},
                 {"lang_header", "INTERFACE LANGUAGE"},
                 {"lang_sub", "Select language. Applied immediately to both Installer and AMD BC-160 Software."},
@@ -340,15 +347,22 @@ namespace BC160I18n
                 {"tg_hint", "e.g. @username"},
                 {"col_date", "Date"}, {"col_desc", "Description"}, {"col_kmd", "Kernel"}, {"col_size", "Size"},
                 {"ver_pkg", "Version"}, {"ver_ed", "Edition"}, {"ver_kmd", "Kernel"}, {"ver_umd", "UMD"},
-                {"ver_fsr", "FSR 4"}, {"ver_key", "Adapter"}, {"ver_sppt", "SPPT"}, {"ver_dp", "Display"}
+                {"ver_fsr", "FSR 4"}, {"ver_key", "Adapter"}, {"ver_sppt", "SPPT"}, {"ver_dp", "Display"},
+                {"ai_title", "SUPPORT"},
+                {"ai_chats_hdr", "CHATS"},
+                {"ai_chat_hdr", "AMD BC-160 SUPPORT"},
+                {"ai_new_chat", "+ NEW CHAT"},
+                {"ai_send", "SEND"},
+                {"ai_fix_apply", "APPLY FIX"},
+                {"ai_fix_skip", "SKIP"}
             };
 
             d["uk"] = new Dictionary<string, string> {
-                {"inst_title", "AMD BC-160 — Інсталятор драйвера v4.2.4"},
+                {"inst_title", "AMD BC-160 — Інсталятор драйвера v4.2.5"},
                 {"tab_install", "ВСТАНОВЛЕННЯ"}, {"tab_ready", "ПЕРЕВІРКА ПК"}, {"tab_tools", "ІНСТРУМЕНТИ"},
                 {"tab_verify", "АУДИТ"}, {"tab_settings", "НАЛАШТУВАННЯ"}, {"upd_title", "AMD BC-160 Software"},
                 {"tab_updates", "ОНОВЛЕННЯ"}, {"tab_backups", "БЕКАПИ"}, {"tab_system", "СИСТЕМА"},
-                {"tab_sendlog", "ЛОГ"}, {"tab_lang", "МОВА"},
+                {"tab_sendlog", "ПІДТРИМКА"}, {"tab_lang", "МОВА"},
                 {"lang_header", "МОВА ІНТЕРФЕЙСУ"},
                 {"lang_sub", "Оберіть мову. Застосовується одразу в інсталяторі та AMD BC-160 Software."},
                 {"lang_active", "Активна мова"},
@@ -407,11 +421,11 @@ namespace BC160I18n
             };
 
             d["zh"] = new Dictionary<string, string> {
-                {"inst_title", "AMD BC-160 — 驱动安装程序 v4.2.4"},
+                {"inst_title", "AMD BC-160 — 驱动安装程序 v4.2.5"},
                 {"tab_install", "安装"}, {"tab_ready", "兼容性"}, {"tab_tools", "工具"},
                 {"tab_verify", "校验"}, {"tab_settings", "设置"}, {"upd_title", "AMD BC-160 Software"},
                 {"tab_updates", "更新"}, {"tab_backups", "备份"}, {"tab_system", "系统"},
-                {"tab_sendlog", "日志"}, {"tab_lang", "语言"},
+                {"tab_sendlog", "支持"}, {"tab_lang", "语言"},
                 {"lang_header", "界面语言"},
                 {"lang_sub", "选择语言，立即应用于安装程序与 AMD BC-160 Software。"},
                 {"lang_active", "当前语言"},
@@ -470,11 +484,11 @@ namespace BC160I18n
             };
 
             d["ja"] = new Dictionary<string, string> {
-                {"inst_title", "AMD BC-160 — ドライバインストーラー v4.2.4"},
+                {"inst_title", "AMD BC-160 — ドライバインストーラー v4.2.5"},
                 {"tab_install", "インストール"}, {"tab_ready", "互換性"}, {"tab_tools", "ツール"},
                 {"tab_verify", "検証"}, {"tab_settings", "設定"}, {"upd_title", "AMD BC-160 Software"},
                 {"tab_updates", "更新"}, {"tab_backups", "バックアップ"}, {"tab_system", "システム"},
-                {"tab_sendlog", "ログ"}, {"tab_lang", "言語"},
+                {"tab_sendlog", "サポート"}, {"tab_lang", "言語"},
                 {"lang_header", "表示言語"},
                 {"lang_sub", "言語を選択してください。インストーラーと AMD BC-160 Software に即時反映されます。"},
                 {"lang_active", "選択中の言語"},
@@ -533,11 +547,11 @@ namespace BC160I18n
             };
 
             d["ko"] = new Dictionary<string, string> {
-                {"inst_title", "AMD BC-160 — 드라이버 설치 프로그램 v4.2.4"},
+                {"inst_title", "AMD BC-160 — 드라이버 설치 프로그램 v4.2.5"},
                 {"tab_install", "설치"}, {"tab_ready", "호환성"}, {"tab_tools", "도구"},
                 {"tab_verify", "검사"}, {"tab_settings", "설정"}, {"upd_title", "AMD BC-160 Software"},
                 {"tab_updates", "업데이트"}, {"tab_backups", "백업"}, {"tab_system", "시스템"},
-                {"tab_sendlog", "로그"}, {"tab_lang", "언어"},
+                {"tab_sendlog", "지원"}, {"tab_lang", "언어"},
                 {"lang_header", "인터페이스 언어"},
                 {"lang_sub", "언어를 선택하세요. 설치 프로그램과 AMD BC-160 Software에 즉시 적용됩니다."},
                 {"lang_active", "현재 언어"},
@@ -596,11 +610,11 @@ namespace BC160I18n
             };
 
             d["es"] = new Dictionary<string, string> {
-                {"inst_title", "AMD BC-160 — Instalador de controlador v4.2.4"},
+                {"inst_title", "AMD BC-160 — Instalador de controlador v4.2.5"},
                 {"tab_install", "INSTALAR"}, {"tab_ready", "SISTEMA"}, {"tab_tools", "HERRAMIENTAS"},
                 {"tab_verify", "AUDITORÍA"}, {"tab_settings", "AJUSTES"}, {"upd_title", "AMD BC-160 Software"},
                 {"tab_updates", "ACTUALIZAR"}, {"tab_backups", "COPIAS"}, {"tab_system", "INFO"},
-                {"tab_sendlog", "LOG"}, {"tab_lang", "IDIOMA"},
+                {"tab_sendlog", "SOPORTE"}, {"tab_lang", "IDIOMA"},
                 {"lang_header", "IDIOMA DE LA INTERFAZ"},
                 {"lang_sub", "Selecciona idioma. Se aplica al instante en el Instalador y en AMD BC-160 Software."},
                 {"lang_active", "Idioma activo"},
@@ -659,11 +673,11 @@ namespace BC160I18n
             };
 
             d["pt"] = new Dictionary<string, string> {
-                {"inst_title", "AMD BC-160 — Instalador de Driver v4.2.4"},
+                {"inst_title", "AMD BC-160 — Instalador de Driver v4.2.5"},
                 {"tab_install", "INSTALAR"}, {"tab_ready", "SISTEMA"}, {"tab_tools", "FERRAMENTAS"},
                 {"tab_verify", "AUDITORIA"}, {"tab_settings", "AJUSTES"}, {"upd_title", "AMD BC-160 Software"},
                 {"tab_updates", "ATUALIZAR"}, {"tab_backups", "BACKUPS"}, {"tab_system", "INFO"},
-                {"tab_sendlog", "LOG"}, {"tab_lang", "IDIOMA"},
+                {"tab_sendlog", "SUPORTE"}, {"tab_lang", "IDIOMA"},
                 {"lang_header", "IDIOMA DA INTERFACE"},
                 {"lang_sub", "Escolha o idioma. Aplicado imediatamente no Instalador e no AMD BC-160 Software."},
                 {"lang_active", "Idioma ativo"},
@@ -722,11 +736,11 @@ namespace BC160I18n
             };
 
             d["tr"] = new Dictionary<string, string> {
-                {"inst_title", "AMD BC-160 — Sürücü Yükleyici v4.2.4"},
+                {"inst_title", "AMD BC-160 — Sürücü Yükleyici v4.2.5"},
                 {"tab_install", "KURULUM"}, {"tab_ready", "UYUMLULUK"}, {"tab_tools", "ARAÇLAR"},
                 {"tab_verify", "DENETİM"}, {"tab_settings", "AYARLAR"}, {"upd_title", "AMD BC-160 Software"},
                 {"tab_updates", "GÜNCELLEME"}, {"tab_backups", "YEDEKLER"}, {"tab_system", "SİSTEM"},
-                {"tab_sendlog", "GÜNLÜK"}, {"tab_lang", "DİL"},
+                {"tab_sendlog", "DESTEK"}, {"tab_lang", "DİL"},
                 {"lang_header", "ARAYÜZ DİLİ"},
                 {"lang_sub", "Dili seçin. Yükleyici ve AMD BC-160 Software için anında uygulanır."},
                 {"lang_active", "Aktif dil"},
@@ -785,11 +799,11 @@ namespace BC160I18n
             };
 
             d["de"] = new Dictionary<string, string> {
-                {"inst_title", "AMD BC-160 — Treiber-Installer v4.2.4"},
+                {"inst_title", "AMD BC-160 — Treiber-Installer v4.2.5"},
                 {"tab_install", "INSTALLIEREN"}, {"tab_ready", "SYSTEMCHECK"}, {"tab_tools", "WERKZEUGE"},
                 {"tab_verify", "PRÜFUNG"}, {"tab_settings", "EINSTELLUNGEN"}, {"upd_title", "AMD BC-160 Software"},
                 {"tab_updates", "UPDATES"}, {"tab_backups", "BACKUPS"}, {"tab_system", "SYSTEM"},
-                {"tab_sendlog", "LOG"}, {"tab_lang", "SPRACHE"},
+                {"tab_sendlog", "SUPPORT"}, {"tab_lang", "SPRACHE"},
                 {"lang_header", "SPRACHE DER OBERFLÄCHE"},
                 {"lang_sub", "Sprache wählen. Wird sofort im Installer und in AMD BC-160 Software übernommen."},
                 {"lang_active", "Aktive Sprache"},
@@ -848,11 +862,11 @@ namespace BC160I18n
             };
 
             d["fr"] = new Dictionary<string, string> {
-                {"inst_title", "AMD BC-160 — Installateur v4.2.4"},
+                {"inst_title", "AMD BC-160 — Installateur v4.2.5"},
                 {"tab_install", "INSTALLER"}, {"tab_ready", "COMPATIBILITÉ"}, {"tab_tools", "OUTILS"},
                 {"tab_verify", "AUDIT"}, {"tab_settings", "PARAMÈTRES"}, {"upd_title", "AMD BC-160 Software"},
                 {"tab_updates", "MISES À JOUR"}, {"tab_backups", "SAUVEGARDES"}, {"tab_system", "SYSTÈME"},
-                {"tab_sendlog", "LOG"}, {"tab_lang", "LANGUE"},
+                {"tab_sendlog", "SUPPORT"}, {"tab_lang", "LANGUE"},
                 {"lang_header", "LANGUE DE L'INTERFACE"},
                 {"lang_sub", "Choisissez la langue. Appliqué immédiatement dans l'Installateur et AMD BC-160 Software."},
                 {"lang_active", "Langue active"},
