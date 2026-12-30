@@ -43,26 +43,66 @@ export default async function handler(req, res) {
     return res.status(413).json({ error: 'Log file too large' });
   }
 
+  const source      = String(body.source      || 'manual').slice(0, 32);
   const category    = String(body.category    || 'Другое').slice(0, 80);
   const contact     = String(body.contact     || '(не указан)').slice(0, 64);
   const version     = String(body.version     || 'N/A').slice(0, 64);
   const kernel      = String(body.kernel      || 'N/A').slice(0, 64);
-  const description = String(body.description || '(без описания)').slice(0, 600);
+  const description = String(body.description || '(без описания)').slice(0, 500);
+  const aiSummary   = String(body.ai_summary   || '').trim().slice(0, 400);
+  const aiSuspicion = String(body.ai_suspicion || '').trim().slice(0, 500);
+  const fixesTried  = String(body.fixes_tried  || '').trim().slice(0, 240);
   const rawName     = String(body.filename    || 'BC160_Report.txt').replace(/[^A-Za-z0-9._-]/g, '_');
   const fileName    = rawName.endsWith('.txt') ? rawName : (rawName + '.txt');
 
-  const caption = [
-    'BC-160 Bug Report',
-    `Категория: ${category}`,
-    `Пакет: ${version} | KMD: ${kernel}`,
-    `Контакт: ${contact}`,
-    `Описание: ${description}`
-  ].join('\n').slice(0, 1020);
+  const isAi = source === 'ai_support' || Boolean(aiSummary || aiSuspicion);
+
+  let captionLines;
+  if (isAi) {
+    captionLines = [
+      '[AI-TRIAGE] BC-160 Driver Bug Report',
+      `Категория: ${category}`,
+      `Пакет: ${version} | KMD: ${kernel}`,
+      `Контакт: ${contact}`,
+      `Жалоба: ${description.slice(0, 180)}`,
+      aiSummary   ? `ИИ (в чём дело): ${aiSummary.slice(0, 240)}` : null,
+      aiSuspicion ? `ИИ (подозрение): ${aiSuspicion.slice(0, 260)}` : null,
+      fixesTried  ? `Пробовали: ${fixesTried.slice(0, 140)}` : null
+    ].filter(Boolean);
+  } else {
+    captionLines = [
+      'BC-160 Bug Report',
+      `Категория: ${category}`,
+      `Пакет: ${version} | KMD: ${kernel}`,
+      `Контакт: ${contact}`,
+      `Описание: ${description}`
+    ];
+  }
+  const caption = captionLines.join('\n').slice(0, 1020);
+
+  let finalContent = body.content;
+  if (isAi && !finalContent.startsWith('=== AI SUPPORT TRIAGE')) {
+    const aiHeader = [
+      '================================================================================',
+      '  AI SUPPORT TRIAGE SUMMARY (Gemini 3.5 Flash Lite)',
+      '================================================================================',
+      `Category    : ${category}`,
+      `Contact     : ${contact}`,
+      `Package/KMD : ${version} | ${kernel}`,
+      `User Issue  : ${description}`,
+      `AI Summary  : ${aiSummary || 'N/A'}`,
+      `Suspicion   : ${aiSuspicion || 'N/A'}`,
+      `Fixes Tried : ${fixesTried || 'None'}`,
+      '================================================================================',
+      ''
+    ].join('\r\n');
+    finalContent = aiHeader + finalContent;
+  }
 
   const form = new FormData();
   form.append('chat_id', chatId);
   form.append('caption', caption);
-  form.append('document', new Blob([body.content], { type: 'text/plain; charset=utf-8' }), fileName);
+  form.append('document', new Blob([finalContent], { type: 'text/plain; charset=utf-8' }), fileName);
 
   const tgResp = await fetch(`https://api.telegram.org/bot${botToken}/sendDocument`, {
     method: 'POST',
@@ -74,5 +114,5 @@ export default async function handler(req, res) {
     return res.status(502).json({ error: 'Telegram API error', details: errText.slice(0, 300) });
   }
 
-  return res.status(200).json({ ok: true });
+  return res.status(200).json({ ok: true, mode: isAi ? 'ai_triage' : 'manual' });
 }
