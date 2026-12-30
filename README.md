@@ -13,15 +13,16 @@
 
 ## Русский
 
-### Скачать (`v4.2.4`)
+### Скачать (`v4.2.5`)
 
-**[BC160-WHQL-AllInOne-26.12.1-Native-v4.2.4.7z](https://github.com/Ex1ze4456/AMD-BC160-Driver-All-in-One/releases/download/v4.2.4/BC160-WHQL-AllInOne-26.12.1-Native-v4.2.4.7z)** *(~982 МБ — всё в одном архиве)*
+**[BC160-WHQL-AllInOne-26.12.1-Native-v4.2.5.7z](https://github.com/Ex1ze4456/AMD-BC160-Driver-All-in-One/releases/download/v4.2.5/BC160-WHQL-AllInOne-26.12.1-Native-v4.2.5.7z)** *(~985 МБ — всё в одном архиве)*
 
 Что внутри:
-- **AMD Adrenalin 26.12.1 (WHQL)** — без тестового режима и Radeon.ID, рабочая панель Adrenalin, разгон, полный **OpenCL / HIP / Vulkan**, стабильные частоты в нагрузке, **MSI-Mode** (минимум DPC-задержек), **Shader Cache Always On** (меньше статтеров), поддержка и проверка реального **ReBAR / SAM (BAR0)**, нативный статус **FSR 4 (`UPSCALE UPGRADE`)** и задержка **Anti-Lag 2** в оверлее, авто-разблокировка прав реестра (фикс белого экрана / SPPT). Карта отображается как **AMD BC-160**.
+- **AMD Adrenalin 26.12.1 (WHQL)** — без тестового режима и Radeon.ID, рабочая панель Adrenalin, разгон, полный **OpenCL / HIP / Vulkan**, стабильные частоты в нагрузке, фикс чёрного экрана в простое на Mini-DP (`PP_GfxOffControl=0`), **MSI-Mode** (минимум DPC-задержек), **Shader Cache Always On** (меньше статтеров), поддержка и проверка реального **ReBAR / SAM (BAR0)**, нативный статус **FSR 4 (`UPSCALE UPGRADE`)** и задержка **Anti-Lag 2** в оверлее, авто-разблокировка прав реестра (фикс белого экрана / SPPT). Карта отображается как **AMD BC-160**.
+- **Встроенная ИИ-поддержка (вкладка «ПОДДЕРЖКА»)** — интерактивный помощник в `AMD BC-160 Software`: сам проверяет драйвер, BIOS/ReBAR/PCIe, реестр, подписи и журналы Windows, предлагает безопасные фиксы в 1 клик (с подтверждением), объясняет причины проблем не по вине драйвера, хранит историю чатов и автоматически передаёт подтверждённые баги драйвера разработчику с техническим разбором.
 - **Вторая карта или встройка AMD** — AM5 (Ryzen 7000/9000) и RDNA 1/2 работают сразу; для AM4 Vega (2200G–5700G), RX Vega, RX 400/500, R7/R9/HD 7000, AM5 8000G и RX 7000/9000 установщик сам докачивает официальный WHQL-драйвер из Microsoft Catalog и ставит его параллельно.
 - **Авто-FSR 4.1.2 (без трея)** — новый режим **FSR 4.1.2 Navi 12** (оптимизирован под BC-160, быстрее стокового Lite на ~0.4 мс в 1080p и ~1.3 мс в 4K без пропуска кадров) + переключение на стоковые **Lite / Full** в установщике и AMD BC-160 Software. Онлайн-игры с античитами пропускаются, системный WHQL-драйвер не меняется.
-- **Установщик (`BC160_Installer.exe`) и AMD BC-160 Software (`BC160_Updater.exe`)** — 11 языков (RU, EN, UK, ZH, JA, KO, ES, PT-BR, TR, DE, FR), проверка ПК, обновления, бэкапы с откатом в 1 клик, аудит подписей и отправка логов.
+- **Установщик (`BC160_Installer.exe`) и AMD BC-160 Software (`BC160_Updater.exe`)** — 11 языков (RU, EN, UK, ZH, JA, KO, ES, PT-BR, TR, DE, FR), проверка ПК, обновления, встроенная поддержка, бэкапы с откатом в 1 клик и аудит подписей.
 - **Утилиты** — пропатченный **MorePowerTool** и UEFI-анлокер звука Mini-DP (работает с Secure Boot).
 
 Отдельные утилиты:
@@ -59,15 +60,16 @@ sudo reboot
 
 ## English
 
-### Download (`v4.2.4`)
+### Download (`v4.2.5`)
 
-**[BC160-WHQL-AllInOne-26.12.1-Native-v4.2.4.7z](https://github.com/Ex1ze4456/AMD-BC160-Driver-All-in-One/releases/download/v4.2.4/BC160-WHQL-AllInOne-26.12.1-Native-v4.2.4.7z)** *(~982 MB — all-in-one archive)*
+**[BC160-WHQL-AllInOne-26.12.1-Native-v4.2.5.7z](https://github.com/Ex1ze4456/AMD-BC160-Driver-All-in-One/releases/download/v4.2.5/BC160-WHQL-AllInOne-26.12.1-Native-v4.2.5.7z)** *(~985 MB — all-in-one archive)*
 
 Included:
-- **AMD Adrenalin 26.12.1 (WHQL)** — no Test Signing, no Radeon.ID, working Adrenalin panel, tuning, full **OpenCL / HIP / Vulkan**, stable clocks under load, **MSI-Mode** (lower DPC latency), **Shader Cache Always On** (less stutter), **ReBAR / SAM (BAR0)** support & detection, native **FSR 4 (`UPSCALE UPGRADE`)** status and **Anti-Lag 2** latency in overlay, and automatic GPU registry ACL unlock (white-screen / SPPT fix). Adapter name: **AMD BC-160**.
+- **AMD Adrenalin 26.12.1 (WHQL)** — no Test Signing, no Radeon.ID, working Adrenalin panel, tuning, full **OpenCL / HIP / Vulkan**, stable clocks under load, Mini-DP idle black-screen fix (`PP_GfxOffControl=0`), **MSI-Mode** (lower DPC latency), **Shader Cache Always On** (less stutter), **ReBAR / SAM (BAR0)** support & detection, native **FSR 4 (`UPSCALE UPGRADE`)** status and **Anti-Lag 2** latency in overlay, and automatic GPU registry ACL unlock (white-screen / SPPT fix). Adapter name: **AMD BC-160**.
+- **Built-in AI Support (SUPPORT tab)** — interactive diagnostics assistant inside `AMD BC-160 Software`: automatically inspects your driver, BIOS/ReBAR/PCIe, registry, signatures, and Windows Event Logs, offers 1-click safe fixes (with confirmation), explains non-driver root causes, keeps multi-chat history, and escalates confirmed driver bugs to the developer with a technical triage note.
 - **Secondary AMD GPU / iGPU** — AM5 Ryzen 7000/9000 and RDNA 1/2 work out of the box; for AM4 Vega (2200G–5700G), RX Vega, RX 400/500, R7/R9/HD 7000, AM5 8000G, and RX 7000/9000 the installer fetches the matching official WHQL driver from Microsoft Update Catalog side-by-side.
 - **Zero-Tray Auto-FSR 4.1.2** — new **FSR 4.1.2 Navi 12** mode (optimized for BC-160, ~0.4 ms faster at 1080p and ~1.3 ms faster at 4K with zero frame-skip) plus instant switching to stock **Lite / Full** in the installer and AMD BC-160 Software. Online anti-cheat titles are skipped and system WHQL DriverStore files stay unmodified.
-- **Installer (`BC160_Installer.exe`) & AMD BC-160 Software (`BC160_Updater.exe`)** — 11 languages (RU, EN, UK, ZH, JA, KO, ES, PT-BR, TR, DE, FR), system readiness check, updates, 1-click backups, signature audit, and log upload.
+- **Installer (`BC160_Installer.exe`) & AMD BC-160 Software (`BC160_Updater.exe`)** — 11 languages (RU, EN, UK, ZH, JA, KO, ES, PT-BR, TR, DE, FR), system readiness check, built-in support chat, updates, 1-click backups, and signature audit.
 - **Tools** — patched **MorePowerTool** and UEFI Mini-DP Audio Unlocker (Secure Boot compatible).
 
 Standalone tools:
@@ -96,7 +98,14 @@ Standalone tools:
 ## Технические подробности / Technical Details
 
 <details>
-<summary>Развернуть технические детали v4.2.4 (RU)</summary>
+<summary>Развернуть технические детали v4.2.5 (RU)</summary>
+
+- **Встроенная агентская техподдержка (вкладка «ПОДДЕРЖКА» в `BC160_Updater.exe`):**
+  - Современный анимированный чат с поддержкой Markdown (заголовки, жирный текст, код-плашки, списки), потоковым выводом текста, историей нескольких чатов (`SupportChats\chats.json`) и всплывающими pop-up уведомлениями.
+  - Автоматический локальный тулбокс чтения (с маскировкой имени пользователя `<USER>`): быстрая диагностика BC-160, `BC160_Readiness`, журнал событий Windows (TDR / WHEA / краши), лог установки, реестр GPU/MPO/HAGS, аудит подписей EAC и проверка папок игр.
+  - Безопасные системные фиксы (`ApplyHotfix`, MPO, Hybrid, AM5 BootWake, `RepairAdrenalin`, `FixSecondAmd`, `FixRe9`, переключение FSR 4, очистка кэшей шейдеров, перезапуск BC-160, приоритет GPU) применяются только после подтверждения пользователем кнопкой в чате.
+  - Умная фильтрация обращений: не-драйверные проблемы (BIOS, БП, кабель, разгон, игры/моды) разбираются локально без спама; подтверждённые подозрения на баг драйвера автоматически отправляются разработчику в Telegram с полным `.txt` логом и техническим комментарием («В чём дело» + «Подозрение»).
+  - Серверная часть на Vercel (`/api/ai-support`, `thinkingLevel: HIGH`, автопереключение по 4 API-ключам) — ключи хранятся только на сервере и работают без VPN.
 
 - **Драйвер:** официальный пакет **Adrenalin `26.12.1`** (`32.0.21045.35002`, `u0206915.inf`, `u0206915.cat`). `amdkmdag.sys` и все DLL в `DriverStore` остаются оригинальными с подписью Microsoft WHQL (`Status = Valid`). Перед `DiInstallDevice` восстанавливается стоковый `amdgcf.dat` (убирает предупреждение Windows «драйвер не подписан»), а патч `B026884\amdgcf.dat` (`0x7360`, ревизии `0xC0..0xC7`, `MetroHash64` BE `seed = 0`) применяется строго после `DiInstallDevice`.
 - **Чистая установка, OpenCL/Vulkan, производительность (MSI / ShaderCache / ReBAR) и права реестра:**
@@ -127,7 +136,14 @@ Standalone tools:
 </details>
 
 <details>
-<summary>Expand Technical Details v4.2.4 (EN)</summary>
+<summary>Expand Technical Details v4.2.5 (EN)</summary>
+
+- **Built-in Agentic Support (SUPPORT tab in `BC160_Updater.exe`):**
+  - Modern animated chat UI with rich Markdown rendering (headings, bold, inline code chips, lists), progressive text streaming, persistent multi-chat history (`SupportChats\chats.json`), and sliding pop-up toast notifications.
+  - Automatic read-only local diagnostic toolbox (auto-masking Windows username as `<USER>`): fast BC-160 diagnostics, `BC160_Readiness`, Windows Event Log (TDR / WHEA / crashes), install log tail, GPU/MPO/HAGS registry inspection, EAC signature audit, and game folder inspection.
+  - Safe whitelisted fixes (`ApplyHotfix`, MPO, Hybrid, AM5 BootWake, `RepairAdrenalin`, `FixSecondAmd`, `FixRe9`, FSR 4 switching, shader cache cleanup, BC-160 device restart, per-game GPU preference) always require explicit 1-click user confirmation.
+  - Smart triage: non-driver issues (BIOS, PSU, cable, manual OC, game mods) are explained locally without spamming reports; confirmed suspected driver bugs are escalated automatically to Telegram with the full `.txt` log and technical triage commentary.
+  - Server-side Vercel backend (`/api/ai-support`, `thinkingLevel: HIGH`, 4-key automatic failover) — keys stay strictly server-side with zero secrets in `.exe`.
 
 - **Driver stack:** official **Adrenalin `26.12.1`** (`32.0.21045.35002`, `u0206915.inf`, `u0206915.cat`). `amdkmdag.sys` and all DriverStore DLLs stay unmodified Microsoft WHQL signed (`Status = Valid`). Stock `amdgcf.dat` is ensured before `DiInstallDevice` so catalog verification passes with zero unsigned driver warnings; BC-160 revisions `(0x7360, 0xC0..0xC7)` with recalculated `MetroHash64` (BE, `seed = 0`) are applied strictly after `DiInstallDevice`.
 - **Clean Install, OpenCL/Vulkan, Performance (MSI / ShaderCache / ReBAR) & Registry ACLs:**
