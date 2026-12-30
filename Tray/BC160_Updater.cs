@@ -310,7 +310,7 @@ namespace BC160Updater
     // =========================================================================
     internal sealed class LocalStatus
     {
-        public string PackageVersion = "4.2.4";
+        public string PackageVersion = "4.2.5";
         public string Edition        = "FSR4-Auto";
         public string BcKeyIndex     = "";
         public string BcKeyPath      = "";
@@ -363,6 +363,7 @@ namespace BC160Updater
         public string ExpectedSha256  = "";
         public long   ExpectedSize    = 0;
         public List<string> LogUploadUrls = new List<string>();
+        public List<string> AiSupportUrls = new List<string>();
         public string ErrorMessage    = "";
     }
 
@@ -1092,12 +1093,22 @@ namespace BC160Updater
                 m.ChangelogEn   = Str(root, "changelog_en");
                 string singleLogUrl = Str(root, "log_upload_url");
                 if (!string.IsNullOrWhiteSpace(singleLogUrl)) m.LogUploadUrls.Add(singleLogUrl.Trim());
-                if (root.ContainsKey("log_upload_urls") && root["log_upload_urls"] is object[])
+                if (root.ContainsKey("log_upload_urls") && root["log_upload_urls"] is System.Collections.IEnumerable && !(root["log_upload_urls"] is string))
                 {
-                    foreach (var o in (object[])root["log_upload_urls"])
+                    foreach (var o in (System.Collections.IEnumerable)root["log_upload_urls"])
                     {
                         string u = o != null ? o.ToString().Trim() : "";
                         if (!string.IsNullOrEmpty(u) && !m.LogUploadUrls.Contains(u)) m.LogUploadUrls.Add(u);
+                    }
+                }
+                string singleAiUrl = Str(root, "ai_support_url");
+                if (!string.IsNullOrWhiteSpace(singleAiUrl)) m.AiSupportUrls.Add(singleAiUrl.Trim());
+                if (root.ContainsKey("ai_support_urls") && root["ai_support_urls"] is System.Collections.IEnumerable && !(root["ai_support_urls"] is string))
+                {
+                    foreach (var o in (System.Collections.IEnumerable)root["ai_support_urls"])
+                    {
+                        string u = o != null ? o.ToString().Trim() : "";
+                        if (!string.IsNullOrEmpty(u) && !m.AiSupportUrls.Contains(u)) m.AiSupportUrls.Add(u);
                     }
                 }
 
@@ -1714,7 +1725,8 @@ namespace BC160Updater
             return Sanitize(sb.ToString());
         }
 
-        public static string UploadLogToRelay(List<string> relayUrls, string category, string contact, string description, string filePath)
+        public static string UploadLogToRelay(List<string> relayUrls, string category, string contact, string description, string filePath,
+            string source = "manual", string aiSummary = "", string aiSuspicion = "", string fixesTried = "")
         {
             ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12;
             var st = CollectLocalStatus();
@@ -1724,13 +1736,17 @@ namespace BC160Updater
             var js = new JavaScriptSerializer { MaxJsonLength = 8 * 1024 * 1024 };
             var bodyObj = new Dictionary<string, object>
             {
-                { "category",    category ?? "Другое" },
-                { "contact",     contact ?? "" },
-                { "description", description ?? "" },
-                { "version",     st.PackageVersion + " (" + st.Edition + ")" },
-                { "kernel",      st.DriverVer },
-                { "filename",    Path.GetFileName(filePath) },
-                { "content",     content }
+                { "source",       string.IsNullOrWhiteSpace(source) ? "manual" : source },
+                { "category",     category ?? "Другое" },
+                { "contact",      contact ?? "" },
+                { "description",  description ?? "" },
+                { "ai_summary",   aiSummary ?? "" },
+                { "ai_suspicion", aiSuspicion ?? "" },
+                { "fixes_tried",  fixesTried ?? "" },
+                { "version",      st.PackageVersion + " (" + st.Edition + ")" },
+                { "kernel",       st.DriverVer },
+                { "filename",     Path.GetFileName(filePath) },
+                { "content",      content }
             };
             byte[] payload = Encoding.UTF8.GetBytes(js.Serialize(bodyObj));
 
@@ -1742,7 +1758,7 @@ namespace BC160Updater
                 {
                     var req = (HttpWebRequest)WebRequest.Create(url.Trim());
                     req.Method = "POST";
-                    req.UserAgent = "BC160-Updater/3.0";
+                    req.UserAgent = "BC160-Updater/4.2.5";
                     req.ContentType = "application/json; charset=utf-8";
                     req.Timeout = 25000;
                     req.ContentLength = payload.Length;
@@ -2001,13 +2017,20 @@ namespace BC160Updater
         private ListBox _lbReady;
         private bool _readyLoading;
 
-        // Send Log tab controls
-        private ComboBox _cmbCategory;
-        private TextBox _txtContact, _txtProblemDesc, _txtLogPreview;
-        private AdrenalinToggle _togIncInstallLog, _togIncEvents;
-        private FlatButton _btnSendLog, _btnSaveLog, _btnBuildPreview;
-        private Label _lblSendStatus;
-        private string _lastBuiltLogText = "";
+        // Support Chat tab controls
+        private TextBox _txtContact, _txtAiInput;
+        private ChatFeedControl _chatFeed;
+        private ChatHistoryListControl _chatHistoryList;
+        private SupportToastPopup _supportToast;
+        private SharpPanel _aiChatBox, _pnlFixConfirm;
+        private Label _lblAiStatus, _lblAiSysSummary, _lblFixConfirmTitle, _lblFixConfirmBody;
+        private FlatButton _btnAiSend, _btnAiNewChat, _btnSaveLog, _btnFixApply, _btnFixSkip;
+        private List<SupportChatSession> _chatSessions = new List<SupportChatSession>();
+        private SupportChatSession _activeChat;
+        private List<AiProposedFix> _aiPendingFixes = new List<AiProposedFix>();
+        private string _aiSnapshot = "";
+        private string _aiCachedFullDiag = "";
+        private bool _aiBusy = false;
 
         // Updates tab controls
         private Label _lblUpdBannerTitle, _lblUpdBannerSub, _lblUpdProgress;
@@ -2311,7 +2334,7 @@ namespace BC160Updater
             _tabBackups  = K(MakeTabLabel("БЭКАПЫ", 488, 3), "tab_backups");
             _tabVerify   = K(MakeTabLabel("АУДИТ", 564, 4), "tab_verify");
             _tabSystem   = K(MakeTabLabel("СИСТЕМА", 654, 5), "tab_system");
-            _tabSendLog  = K(MakeTabLabel("ЛОГ", 734, 6), "tab_sendlog");
+            _tabSendLog  = K(MakeTabLabel("ПОДДЕРЖКА", 734, 6), "tab_sendlog");
             _tabLang     = K(MakeTabLabel("ЯЗЫКИ", 790, 7), "tab_lang");
 
             _tabUnderline = new Panel
@@ -2385,16 +2408,11 @@ namespace BC160Updater
                 _lvBackups.Columns[5].Text = Loc.T("col_size");
                 _lvBackups.Invalidate();
             }
-            if (_cmbCategory != null)
-            {
-                int prevIdx = Math.Max(0, _cmbCategory.SelectedIndex);
-                _cmbCategory.Items.Clear();
-                for (int ci = 0; ci < 8; ci++) _cmbCategory.Items.Add(RLoc.T("cat_" + ci));
-                _cmbCategory.SelectedIndex = Math.Min(prevIdx, _cmbCategory.Items.Count - 1);
-            }
             if (_lblMaxBackupsVal != null && Engine.GetMaxBackups() <= 0)
                 _lblMaxBackupsVal.Text = RLoc.T("no_limit");
             UpdateLangButtons();
+            if (_chatFeed != null) { _chatFeed.IsRu = IsRu; _chatFeed.NotifyEntriesChanged(false); }
+            if (_chatHistoryList != null) { _chatHistoryList.IsRu = IsRu; _chatHistoryList.Invalidate(); }
             LayoutHeaderTabs();
             if (_local != null) RefreshLocalState();
             if (_readyReport != null) RenderReadinessReport();
@@ -3495,44 +3513,47 @@ namespace BC160Updater
         }
 
         // =====================================================================
-        // TAB 6: ОТПРАВИТЬ ЛОГ
+        // TAB 6: ПОДДЕРЖКА (Multi-Chat Support Agent with Live Animations & Pop-ups)
         // =====================================================================
         private void BuildSendLogPage()
         {
             _pageSendLog = new Panel { Location = new Point(1, 49), Size = new Size(Width - 2, Height - 50), BackColor = Theme.BgWindow, Visible = false };
 
-            // Left column
-            var cardLeft = new SharpPanel { Location = new Point(20, 18), Size = new Size(305, 542) };
+            // Left sidebar: Chats + Telegram contact + Export .txt (250 x 542)
+            var cardLeft = new SharpPanel { Location = new Point(20, 18), Size = new Size(250, 542) };
 
-            var lblCat = K(new Label { Font = Theme.FontSection, ForeColor = Theme.TextSecondary, Location = new Point(14, 14), AutoSize = true }, "lbl_cat");
-            _cmbCategory = new ComboBox
+            _btnAiNewChat = K(new FlatButton { IsPrimary = true, Location = new Point(12, 12), Size = new Size(226, 34) }, "ai_new_chat");
+            _btnAiNewChat.Click += (s, e) => StartNewSupportChat();
+
+            var lblChats = K(new Label { Font = Theme.FontSection, ForeColor = Theme.TextSecondary, Location = new Point(12, 56), AutoSize = true }, "ai_chats_hdr");
+
+            _chatHistoryList = new ChatHistoryListControl
             {
-                Location      = new Point(14, 38),
-                Size          = new Size(277, 26),
-                DropDownStyle = ComboBoxStyle.DropDownList,
-                FlatStyle     = FlatStyle.Flat,
-                BackColor     = Theme.BgInput,
-                ForeColor     = Theme.TextPrimary,
-                Font          = Theme.FontBody
+                Location = new Point(4, 78),
+                Size     = new Size(242, 310),
+                IsRu     = IsRu
             };
-            _cmbCategory.Items.AddRange(new object[] {
-                "TDR / Crash",
-                "White / Black Screen (Mini-DP)",
-                "Code 43 / Code 31 (AM5 / AM4)",
-                "SPPT / Tuning / Fan",
-                "FSR 4 / Anti-Cheat",
-                "Mini-DP Audio (1002:AB38)",
-                "Game Crash / Hang",
-                "Other"
-            });
-            _cmbCategory.SelectedIndex = 0;
+            _chatHistoryList.SessionSelected += id => SelectSupportChat(id);
+            _chatHistoryList.SessionDeleted  += id => DeleteSupportChat(id);
 
-            var lblTg = K(new Label { Font = Theme.FontSection, ForeColor = Theme.TextSecondary, Location = new Point(14, 82), AutoSize = true }, "lbl_tg");
-            var tgBox = new SharpPanel { Location = new Point(14, 104), Size = new Size(277, 30), BackColor = Theme.BgInput };
+            var sepBottom = new Panel { Location = new Point(12, 394), Size = new Size(226, 1), BackColor = Theme.Divider };
+
+            _lblAiSysSummary = new Label
+            {
+                Text = "AMD BC-160",
+                Font = Theme.FontSmall,
+                ForeColor = Theme.TextMuted,
+                Location = new Point(12, 402),
+                Size = new Size(226, 28),
+                UseMnemonic = false
+            };
+
+            var lblTg = K(new Label { Font = Theme.FontSmall, ForeColor = Theme.TextSecondary, Location = new Point(12, 434), AutoSize = true }, "lbl_tg");
+            var tgBox = new SharpPanel { Location = new Point(12, 452), Size = new Size(226, 28), BackColor = Theme.BgInput };
             _txtContact = new TextBox
             {
-                Location    = new Point(8, 6),
-                Size        = new Size(261, 20),
+                Location    = new Point(8, 5),
+                Size        = new Size(210, 19),
                 BackColor   = Theme.BgInput,
                 ForeColor   = Theme.TextPrimary,
                 BorderStyle = BorderStyle.None,
@@ -3540,34 +3561,81 @@ namespace BC160Updater
                 Text        = ""
             };
             tgBox.Controls.Add(_txtContact);
-            var lblTgHint = K(new Label { Font = Theme.FontSmall, ForeColor = Theme.TextMuted, Location = new Point(14, 138), Size = new Size(277, 18) }, "tg_hint");
 
-            var sep1 = new Panel { Location = new Point(14, 168), Size = new Size(277, 1), BackColor = Theme.Divider };
-            var lblInc = K(new Label { Font = Theme.FontSection, ForeColor = Theme.TextSecondary, Location = new Point(14, 182), AutoSize = true }, "lbl_inc_diag");
+            _btnSaveLog = K(new FlatButton { IsPrimary = false, Location = new Point(12, 492), Size = new Size(226, 34) }, "btn_save_txt");
+            _btnSaveLog.Click += async (s, e) => await RunSaveLocalLogOnlyAsync();
 
-            _togIncInstallLog = AddToggleRowK(cardLeft, "opt_inc_inst", 214, true);
-            _togIncEvents     = AddToggleRowK(cardLeft, "opt_inc_evt",  254, true);
+            cardLeft.Controls.AddRange(new Control[] { _btnAiNewChat, lblChats, _chatHistoryList, sepBottom, _lblAiSysSummary, lblTg, tgBox, _btnSaveLog });
 
-            var sep2 = new Panel { Location = new Point(14, 296), Size = new Size(277, 1), BackColor = Theme.Divider };
-            var lblPriv = K(new Label
+            // Right main animated chat workspace (674 x 542)
+            var cardRight = new SharpPanel { Location = new Point(284, 18), Size = new Size(674, 542) };
+
+            var lblChatHdr = K(new Label { Font = Theme.FontSection, ForeColor = Theme.TextPrimary, Location = new Point(16, 13), AutoSize = true }, "ai_chat_hdr");
+            _lblAiStatus = new Label
+            {
+                Text      = IsRu ? "● Онлайн" : "● Online",
+                Font      = Theme.FontSmall,
+                ForeColor = Theme.OkGreen,
+                Location  = new Point(360, 13),
+                Size      = new Size(298, 18),
+                TextAlign = ContentAlignment.MiddleRight,
+                UseMnemonic = false
+            };
+
+            _aiChatBox = new SharpPanel { Location = new Point(14, 38), Size = new Size(646, 408), BackColor = Color.FromArgb(16, 16, 18) };
+            _chatFeed = new ChatFeedControl
+            {
+                Location = new Point(1, 1),
+                Size     = new Size(644, 406),
+                Anchor   = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right,
+                IsRu     = IsRu
+            };
+            _chatFeed.QuickPromptClicked += async prompt =>
+            {
+                if (_aiBusy) return;
+                _txtAiInput.Text = prompt;
+                await SendAiUserMessageAsync();
+            };
+            _chatFeed.TextCopied += msg => ShowSupportPopup(IsRu ? "Скопировано" : "Copied", msg, Theme.OkGreen);
+            _aiChatBox.Controls.Add(_chatFeed);
+
+            // Inline confirmation strip for proposed system fixes
+            _pnlFixConfirm = new SharpPanel
+            {
+                Location    = new Point(14, 344),
+                Size        = new Size(646, 102),
+                BackColor   = Color.FromArgb(26, 22, 24),
+                BorderColor = Theme.AmdRed,
+                LeftAccent  = Theme.AmdRed,
+                Visible     = false
+            };
+            _lblFixConfirmTitle = new Label
+            {
+                Font      = Theme.FontBodyBold,
+                ForeColor = Theme.WarnAmber,
+                Location  = new Point(14, 8),
+                Size      = new Size(618, 18),
+                UseMnemonic = false
+            };
+            _lblFixConfirmBody = new Label
             {
                 Font      = Theme.FontSmall,
-                ForeColor = Theme.TextSecondary,
-                Location  = new Point(14, 312),
-                Size      = new Size(277, 190)
-            }, "lbl_priv");
+                ForeColor = Theme.TextPrimary,
+                Location  = new Point(14, 27),
+                Size      = new Size(618, 36),
+                UseMnemonic = false
+            };
+            _btnFixApply = K(new FlatButton { IsPrimary = true, Location = new Point(14, 66), Size = new Size(196, 28) }, "ai_fix_apply");
+            _btnFixApply.Click += async (s, e) => await ApplyPendingFixesAsync();
+            _btnFixSkip = K(new FlatButton { IsPrimary = false, Location = new Point(220, 66), Size = new Size(130, 28) }, "ai_fix_skip");
+            _btnFixSkip.Click += (s, e) => CancelPendingFixes();
+            _pnlFixConfirm.Controls.AddRange(new Control[] { _lblFixConfirmTitle, _lblFixConfirmBody, _btnFixApply, _btnFixSkip });
 
-            cardLeft.Controls.AddRange(new Control[] { lblCat, _cmbCategory, lblTg, tgBox, lblTgHint, sep1, lblInc, sep2, lblPriv });
-
-            // Right column
-            var cardRight = new SharpPanel { Location = new Point(340, 18), Size = new Size(618, 542) };
-
-            var lblDesc = K(new Label { Font = Theme.FontSection, ForeColor = Theme.TextSecondary, Location = new Point(20, 14), AutoSize = true }, "lbl_desc");
-            var descBox = new SharpPanel { Location = new Point(20, 36), Size = new Size(578, 108), BackColor = Theme.BgInput };
-            _txtProblemDesc = new TextBox
+            var inputBox = new SharpPanel { Location = new Point(14, 456), Size = new Size(518, 72), BackColor = Theme.BgInput };
+            _txtAiInput = new TextBox
             {
                 Location    = new Point(10, 8),
-                Size        = new Size(558, 92),
+                Size        = new Size(498, 56),
                 Multiline   = true,
                 ScrollBars  = ScrollBars.Vertical,
                 BackColor   = Theme.BgInput,
@@ -3575,48 +3643,577 @@ namespace BC160Updater
                 BorderStyle = BorderStyle.None,
                 Font        = Theme.FontBody
             };
-            ApplyDarkTheme(_txtProblemDesc);
-            descBox.Controls.Add(_txtProblemDesc);
-
-            var lblPrev = K(new Label { Font = Theme.FontSection, ForeColor = Theme.TextSecondary, Location = new Point(20, 158), AutoSize = true }, "lbl_prev");
-            var prevBox = new SharpPanel { Location = new Point(20, 180), Size = new Size(578, 248), BackColor = Theme.BgInput };
-            _txtLogPreview = K(new TextBox
+            _txtAiInput.KeyDown += async (s, e) =>
             {
-                Location    = new Point(10, 8),
-                Size        = new Size(558, 232),
-                Multiline   = true,
-                ReadOnly    = true,
-                ScrollBars  = ScrollBars.Vertical,
-                BackColor   = Theme.BgInput,
-                ForeColor   = Color.FromArgb(195, 195, 195),
-                BorderStyle = BorderStyle.None,
-                Font        = Theme.FontMono
-            }, "send_hint");
-            ApplyDarkTheme(_txtLogPreview);
-            prevBox.Controls.Add(_txtLogPreview);
+                if (e.KeyCode == Keys.Enter && !e.Shift)
+                {
+                    e.SuppressKeyPress = true;
+                    await SendAiUserMessageAsync();
+                }
+            };
+            ApplyDarkTheme(_txtAiInput);
+            inputBox.Controls.Add(_txtAiInput);
 
-            _lblSendStatus = K(new Label
-            {
-                Font      = Theme.FontMono,
-                ForeColor = Theme.TextSecondary,
-                Location  = new Point(20, 440),
-                Size      = new Size(578, 22)
-            }, "send_ready");
+            _btnAiSend = K(new FlatButton { IsPrimary = true, Location = new Point(542, 456), Size = new Size(118, 72) }, "ai_send");
+            _btnAiSend.Click += async (s, e) => await SendAiUserMessageAsync();
 
-            _btnSendLog = K(new FlatButton { IsPrimary = true, Location = new Point(20, 480), Size = new Size(255, 36) }, "btn_send_log");
-            _btnSendLog.Click += async (s, e) => await RunSendLogAsync(upload: true);
+            _supportToast = new SupportToastPopup();
 
-            _btnBuildPreview = K(new FlatButton { IsPrimary = false, Location = new Point(287, 480), Size = new Size(148, 36) }, "btn_preview");
-            _btnBuildPreview.Click += async (s, e) => await RunSendLogAsync(upload: false, saveOnly: false);
-
-            _btnSaveLog = K(new FlatButton { IsPrimary = false, Location = new Point(447, 480), Size = new Size(151, 36) }, "btn_save_txt");
-            _btnSaveLog.Click += async (s, e) => await RunSendLogAsync(upload: false, saveOnly: true);
-
-            cardRight.Controls.AddRange(new Control[] { lblDesc, descBox, lblPrev, prevBox, _lblSendStatus, _btnSendLog, _btnBuildPreview, _btnSaveLog });
+            cardRight.Controls.AddRange(new Control[] { lblChatHdr, _lblAiStatus, _aiChatBox, _pnlFixConfirm, inputBox, _btnAiSend, _supportToast });
 
             _pageSendLog.Controls.Add(cardLeft);
             _pageSendLog.Controls.Add(cardRight);
             Controls.Add(_pageSendLog);
+
+            LoadSupportChats();
+        }
+
+        private void ShowSupportPopup(string title, string body, Color accent, bool alsoTray = false)
+        {
+            if (_supportToast != null && !_supportToast.IsDisposed && _supportToast.Parent != null)
+            {
+                _supportToast.ShowToast(_supportToast.Parent, title, body, accent);
+            }
+            if (alsoTray && _tray != null && (!Visible || WindowState == FormWindowState.Minimized))
+            {
+                try { _tray.ShowBalloonTip(3500, title, body, ToolTipIcon.Info); } catch { }
+            }
+        }
+
+        private void LoadSupportChats()
+        {
+            _chatSessions = SupportChatStore.LoadAll();
+            StartNewSupportChat();
+        }
+
+        private void StartNewSupportChat()
+        {
+            if (_aiBusy) return;
+            _activeChat = new SupportChatSession
+            {
+                Id        = Guid.NewGuid().ToString("N"),
+                Title     = IsRu ? "Новый чат" : "New chat",
+                UpdatedAt = DateTime.Now.ToString("HH:mm"),
+                Status    = "active"
+            };
+            _aiPendingFixes.Clear();
+            _aiSnapshot = "";
+            _aiCachedFullDiag = "";
+            HideFixConfirmBanner();
+            if (_chatFeed != null)
+            {
+                _chatFeed.SetThinking(false);
+                _chatFeed.SetEntries(_activeChat.UiEntries, true);
+            }
+            if (_chatHistoryList != null)
+                _chatHistoryList.SetSessions(_chatSessions, _activeChat.Id);
+            if (_lblAiStatus != null)
+            {
+                _lblAiStatus.ForeColor = Theme.OkGreen;
+                _lblAiStatus.Text = IsRu ? "● Онлайн" : "● Online";
+            }
+        }
+
+        private void SelectSupportChat(string id)
+        {
+            if (_aiBusy) return;
+            foreach (var s in _chatSessions)
+            {
+                if (string.Equals(s.Id, id, StringComparison.OrdinalIgnoreCase))
+                {
+                    _activeChat = s;
+                    _aiPendingFixes.Clear();
+                    HideFixConfirmBanner();
+                    if (_chatFeed != null)
+                    {
+                        _chatFeed.SetThinking(false);
+                        _chatFeed.SetEntries(_activeChat.UiEntries, true);
+                    }
+                    if (_chatHistoryList != null)
+                        _chatHistoryList.SetSessions(_chatSessions, _activeChat.Id);
+                    return;
+                }
+            }
+        }
+
+        private void DeleteSupportChat(string id)
+        {
+            if (_aiBusy) return;
+            _chatSessions.RemoveAll(x => string.Equals(x.Id, id, StringComparison.OrdinalIgnoreCase));
+            SupportChatStore.SaveAll(_chatSessions);
+            if (_activeChat != null && string.Equals(_activeChat.Id, id, StringComparison.OrdinalIgnoreCase))
+                StartNewSupportChat();
+            else if (_chatHistoryList != null)
+                _chatHistoryList.SetSessions(_chatSessions, _activeChat != null ? _activeChat.Id : "");
+        }
+
+        private void EnsureActiveChatInHistory(string firstText)
+        {
+            if (_activeChat == null) StartNewSupportChat();
+            if (string.IsNullOrEmpty(_activeChat.FirstUserIssue))
+            {
+                _activeChat.FirstUserIssue = firstText;
+                string shortTitle = firstText.Replace("\r", " ").Replace("\n", " ").Trim();
+                if (shortTitle.Length > 34) shortTitle = shortTitle.Substring(0, 34) + "…";
+                _activeChat.Title = shortTitle;
+            }
+            _activeChat.UpdatedAt = DateTime.Now.ToString("HH:mm");
+            int idx = _chatSessions.FindIndex(x => x.Id == _activeChat.Id);
+            if (idx >= 0) _chatSessions.RemoveAt(idx);
+            _chatSessions.Insert(0, _activeChat);
+            SupportChatStore.SaveAll(_chatSessions);
+            if (_chatHistoryList != null)
+                _chatHistoryList.SetSessions(_chatSessions, _activeChat.Id);
+        }
+
+        private void ShowFixConfirmBanner(List<AiProposedFix> fixes)
+        {
+            _aiPendingFixes = fixes ?? new List<AiProposedFix>();
+            if (_aiPendingFixes.Count == 0) { HideFixConfirmBanner(); return; }
+
+            var sb = new StringBuilder();
+            for (int i = 0; i < _aiPendingFixes.Count; i++)
+            {
+                var f = _aiPendingFixes[i];
+                if (i > 0) sb.Append("  •  ");
+                sb.Append(f.Title);
+                if (!string.IsNullOrWhiteSpace(f.Reason)) sb.Append(" — " + f.Reason);
+            }
+
+            _lblFixConfirmTitle.Text = IsRu
+                ? ("Предложено исправление (" + _aiPendingFixes.Count + ") — подтвердите выполнение:")
+                : ("Recommended fix (" + _aiPendingFixes.Count + ") — confirmation required:");
+            _lblFixConfirmBody.Text = sb.ToString();
+            _aiChatBox.Size = new Size(646, 298);
+            _pnlFixConfirm.Visible = true;
+            _pnlFixConfirm.BringToFront();
+            if (_supportToast != null) _supportToast.BringToFront();
+            if (_chatFeed != null) _chatFeed.ScrollToBottom();
+        }
+
+        private void HideFixConfirmBanner()
+        {
+            if (_pnlFixConfirm != null) _pnlFixConfirm.Visible = false;
+            if (_aiChatBox != null) _aiChatBox.Size = new Size(646, 408);
+        }
+
+        private void SetAiUiBusy(bool busy, string statusText = "", Color? statusColor = null)
+        {
+            _aiBusy = busy;
+            if (_btnAiSend != null) _btnAiSend.Enabled = !busy;
+            if (_btnAiNewChat != null) _btnAiNewChat.Enabled = !busy;
+            if (_btnSaveLog != null) _btnSaveLog.Enabled = !busy;
+            if (_btnFixApply != null) _btnFixApply.Enabled = !busy;
+            if (_btnFixSkip != null) _btnFixSkip.Enabled = !busy;
+            if (_txtAiInput != null) _txtAiInput.Enabled = !busy;
+            if (!string.IsNullOrEmpty(statusText) && _lblAiStatus != null)
+            {
+                _lblAiStatus.ForeColor = statusColor.HasValue ? statusColor.Value : Theme.TextSecondary;
+                _lblAiStatus.Text = statusText;
+            }
+        }
+
+        private async Task SendAiUserMessageAsync()
+        {
+            if (_aiBusy) return;
+            string userText = _txtAiInput != null ? _txtAiInput.Text.Trim() : "";
+            if (string.IsNullOrWhiteSpace(userText)) return;
+
+            _txtAiInput.Text = "";
+            HideFixConfirmBanner();
+            _aiPendingFixes.Clear();
+
+            EnsureActiveChatInHistory(userText);
+            _activeChat.UiEntries.Add(new UiChatEntry
+            {
+                Kind         = "user",
+                Title        = IsRu ? "Вы" : "You",
+                Text         = userText,
+                Timestamp    = DateTime.Now.ToString("HH:mm"),
+                AnimProgress = 0f
+            });
+            _activeChat.ApiHistory.Add(new AiChatMsg { Role = "user", Text = userText });
+            _chatFeed.NotifyEntriesChanged(true);
+
+            await RunAiAgentLoopAsync();
+        }
+
+        private async Task RunAiAgentLoopAsync()
+        {
+            SetAiUiBusy(true, IsRu ? "● Проверка системы..." : "● Checking system...", Theme.WarnAmber);
+            try
+            {
+                if (_remote == null || (_remote.AiSupportUrls.Count == 0 && _remote.LogUploadUrls.Count == 0))
+                {
+                    try { _remote = await Task.Run(() => Engine.FetchManifest(_local ?? Engine.CollectLocalStatus())); }
+                    catch { }
+                }
+
+                if (string.IsNullOrEmpty(_aiSnapshot))
+                {
+                    _chatFeed.SetThinking(true, IsRu ? "Считываю конфигурацию ПК..." : "Reading PC configuration...");
+                    _aiSnapshot = await Task.Run(() => AiAgentToolbox.BuildCompactSystemSnapshot(_local));
+                }
+
+                var endpoints = AiSupportClient.ResolveEndpoints(_remote);
+
+                // Up to 3 automatic agent read-tool rounds per user message
+                for (int round = 0; round < 4; round++)
+                {
+                    _chatFeed.SetThinking(true, round == 0 ? (IsRu ? "Анализирую обращение..." : "Analyzing issue...") : (IsRu ? "Обрабатываю результаты диагностики..." : "Analyzing diagnostic results..."));
+                    SetAiUiBusy(true, IsRu ? "● Анализ..." : "● Analyzing...", Theme.WarnAmber);
+
+                    AiTurnResult turn = await Task.Run(() => AiSupportClient.SendTurn(endpoints, Loc.Current, _aiSnapshot, _activeChat.ApiHistory));
+
+                    if (!turn.Ok)
+                    {
+                        _chatFeed.SetThinking(false);
+                        _activeChat.UiEntries.Add(new UiChatEntry
+                        {
+                            Kind         = "assistant",
+                            Title        = IsRu ? "Поддержка" : "Support",
+                            Text         = turn.Error + "\r\n" + (IsRu ? "Вы можете сохранить отчёт локально кнопкой «СОХРАНИТЬ .TXT» слева." : "You can export a local report with SAVE .TXT on the left."),
+                            Status       = "error",
+                            Timestamp    = DateTime.Now.ToString("HH:mm"),
+                            AnimProgress = 0f,
+                            VisibleChars = 0
+                        });
+                        _chatFeed.NotifyEntriesChanged(true);
+                        ShowSupportPopup(IsRu ? "Нет связи с поддержкой" : "Connection error", turn.Error, Theme.AmdRed);
+                        SetAiUiBusy(false, IsRu ? "● Нет связи" : "● Offline", Theme.AmdRed);
+                        return;
+                    }
+
+                    // Store assistant reply in API history
+                    if (!string.IsNullOrWhiteSpace(turn.Reply))
+                        _activeChat.ApiHistory.Add(new AiChatMsg { Role = "assistant", Text = turn.Reply });
+
+                    // AUTOMATIC AGENTIC READ TOOLS (with live animated progress card!)
+                    if (turn.ReadTools != null && turn.ReadTools.Count > 0 && round < 3)
+                    {
+                        _chatFeed.SetThinking(false);
+                        var actEntry = new UiChatEntry
+                        {
+                            Kind         = "activity",
+                            Title        = IsRu ? "Выполняю диагностику ПК..." : "Running PC diagnostics...",
+                            Status       = "running",
+                            Timestamp    = DateTime.Now.ToString("HH:mm"),
+                            AnimProgress = 0f
+                        };
+                        foreach (var call in turn.ReadTools)
+                            actEntry.Steps.Add("RUN|" + AiAgentToolbox.DescribeReadTool(call.Name, IsRu));
+                        _activeChat.UiEntries.Add(actEntry);
+                        _chatFeed.NotifyEntriesChanged(true);
+
+                        var toolResults = new StringBuilder();
+                        toolResults.AppendLine("[TOOL_RESULTS]");
+                        for (int ti = 0; ti < turn.ReadTools.Count; ti++)
+                        {
+                            var call = turn.ReadTools[ti];
+                            string desc = AiAgentToolbox.DescribeReadTool(call.Name, IsRu);
+                            SetAiUiBusy(true, "● " + desc + "...", Theme.WarnAmber);
+
+                            string cachedCopy = _aiCachedFullDiag;
+                            string resText = await Task.Run(() => AiAgentToolbox.ExecuteReadTool(call, _local, PsLang, ref cachedCopy));
+                            _aiCachedFullDiag = cachedCopy;
+
+                            bool isErr = resText.StartsWith("[tool error");
+                            actEntry.Steps[ti] = (isErr ? "ERR|" : "OK|") + desc;
+                            _chatFeed.NotifyEntriesChanged(true);
+
+                            toolResults.AppendLine("--- TOOL: " + call.Name + " ---");
+                            toolResults.AppendLine(resText);
+                        }
+                        toolResults.AppendLine("[/TOOL_RESULTS]");
+
+                        actEntry.Status = "done";
+                        actEntry.Title  = IsRu ? "Диагностика выполнена" : "Diagnostics completed";
+                        _chatFeed.NotifyEntriesChanged(true);
+
+                        _activeChat.ApiHistory.Add(new AiChatMsg { Role = "user", Text = toolResults.ToString() });
+                        continue;
+                    }
+
+                    // Final visible assistant bubble for this turn
+                    _chatFeed.SetThinking(false);
+
+                    string bubbleTitle = IsRu ? "Поддержка BC-160" : "BC-160 Support";
+                    if (turn.Status == "resolved")
+                    {
+                        bubbleTitle = IsRu ? "Поддержка BC-160 · Решено" : "BC-160 Support · Resolved";
+                        _activeChat.Status = "resolved";
+                    }
+                    else if (turn.Status == "not_driver")
+                    {
+                        bubbleTitle = IsRu ? "Причина не в драйвере" : "Not a driver issue";
+                        _activeChat.Status = "not_driver";
+                    }
+                    else if (turn.Status == "escalate_driver")
+                    {
+                        bubbleTitle = IsRu ? "Обнаружена проблема драйвера" : "Driver issue detected";
+                    }
+
+                    if (!string.IsNullOrWhiteSpace(turn.Reply))
+                    {
+                        _activeChat.UiEntries.Add(new UiChatEntry
+                        {
+                            Kind         = "assistant",
+                            Title        = bubbleTitle,
+                            Text         = turn.Reply,
+                            Status       = turn.Status,
+                            Timestamp    = DateTime.Now.ToString("HH:mm"),
+                            AnimProgress = 0f,
+                            VisibleChars = 0
+                        });
+                        _chatFeed.NotifyEntriesChanged(true);
+                    }
+
+                    _activeChat.UpdatedAt = DateTime.Now.ToString("HH:mm");
+                    SupportChatStore.SaveAll(_chatSessions);
+                    if (_chatHistoryList != null) _chatHistoryList.SetSessions(_chatSessions, _activeChat.Id);
+
+                    // Pop-up notifications for key outcomes
+                    if (turn.ProposedFixes != null && turn.ProposedFixes.Count > 0)
+                    {
+                        ShowFixConfirmBanner(turn.ProposedFixes);
+                        ShowSupportPopup(
+                            IsRu ? "Найдено решение" : "Fix available",
+                            IsRu ? "Нажмите «ПРИМЕНИТЬ ФИКС», чтобы выполнить исправление." : "Click APPLY FIX below to apply the recommended fix.",
+                            Theme.WarnAmber, true);
+                        SetAiUiBusy(false, IsRu ? "● Ожидает подтверждения" : "● Awaiting confirmation", Theme.WarnAmber);
+                        return;
+                    }
+
+                    if (turn.Escalation != null && turn.Escalation.ShouldEscalate && !_activeChat.Escalated)
+                    {
+                        await EscalateToTelegramAsync(turn.Escalation);
+                        return;
+                    }
+
+                    if (turn.Status == "not_driver")
+                        ShowSupportPopup(IsRu ? "Проблема не в драйвере" : "Not a driver bug", IsRu ? "Причина найдена — смотрите инструкцию в чате." : "Root cause found — see instructions in chat.", Theme.WarnAmber, true);
+                    else if (turn.Status == "resolved")
+                        ShowSupportPopup(IsRu ? "Готово" : "Resolved", IsRu ? "Диагностика завершена успешно." : "Diagnostics completed.", Theme.OkGreen, true);
+
+                    SetAiUiBusy(false, IsRu ? "● Онлайн" : "● Online", Theme.OkGreen);
+                    return;
+                }
+
+                _chatFeed.SetThinking(false);
+                SetAiUiBusy(false, IsRu ? "● Онлайн" : "● Online", Theme.OkGreen);
+            }
+            catch (Exception ex)
+            {
+                _chatFeed.SetThinking(false);
+                _activeChat.UiEntries.Add(new UiChatEntry
+                {
+                    Kind         = "assistant",
+                    Title        = IsRu ? "Ошибка" : "Error",
+                    Text         = ex.Message,
+                    Status       = "error",
+                    Timestamp    = DateTime.Now.ToString("HH:mm"),
+                    AnimProgress = 0f
+                });
+                _chatFeed.NotifyEntriesChanged(true);
+                ShowSupportPopup(IsRu ? "Ошибка" : "Error", ex.Message, Theme.AmdRed);
+                SetAiUiBusy(false, IsRu ? "● Ошибка" : "● Error", Theme.AmdRed);
+            }
+        }
+
+        private async Task ApplyPendingFixesAsync()
+        {
+            if (_aiBusy || _aiPendingFixes == null || _aiPendingFixes.Count == 0) return;
+            var toRun = new List<AiProposedFix>(_aiPendingFixes);
+            _aiPendingFixes.Clear();
+            HideFixConfirmBanner();
+
+            SetAiUiBusy(true, IsRu ? "● Применяю исправление..." : "● Applying fix...", Theme.WarnAmber);
+            var actEntry = new UiChatEntry
+            {
+                Kind         = "activity",
+                Title        = IsRu ? "Применяю исправления..." : "Applying fixes...",
+                Status       = "running",
+                Timestamp    = DateTime.Now.ToString("HH:mm"),
+                AnimProgress = 0f
+            };
+            foreach (var fx in toRun) actEntry.Steps.Add("RUN|" + fx.Title);
+            _activeChat.UiEntries.Add(actEntry);
+            _chatFeed.NotifyEntriesChanged(true);
+
+            var sb = new StringBuilder();
+            sb.AppendLine("[FIX_RESULTS]");
+            int okCount = 0;
+
+            try
+            {
+                for (int i = 0; i < toRun.Count; i++)
+                {
+                    var fix = toRun[i];
+                    bool ok = false;
+                    string outTxt = await Task.Run(() => AiAgentToolbox.ExecuteFixTool(fix, _local, PsLang, out ok));
+                    if (ok) okCount++;
+                    _activeChat.FixesTried.Add(fix.Name + (ok ? ":OK" : ":ERR"));
+                    actEntry.Steps[i] = (ok ? "OK|" : "ERR|") + fix.Title;
+                    _chatFeed.NotifyEntriesChanged(true);
+                    sb.AppendLine("--- FIX: " + fix.Name + " (ok=" + ok + ") ---");
+                    sb.AppendLine(outTxt);
+                }
+                sb.AppendLine("[/FIX_RESULTS]");
+
+                actEntry.Status = "done";
+                actEntry.Title  = (okCount == toRun.Count)
+                    ? (IsRu ? "Исправления применены" : "Fixes applied")
+                    : (IsRu ? "Выполнено с предупреждениями" : "Completed with warnings");
+                _chatFeed.NotifyEntriesChanged(true);
+
+                ShowSupportPopup(
+                    actEntry.Title,
+                    IsRu ? ("Выполнено: " + okCount + " из " + toRun.Count) : ("Applied: " + okCount + " of " + toRun.Count),
+                    okCount == toRun.Count ? Theme.OkGreen : Theme.WarnAmber, true);
+
+                RefreshLocalState();
+                _aiSnapshot = await Task.Run(() => AiAgentToolbox.BuildCompactSystemSnapshot(_local));
+                _activeChat.ApiHistory.Add(new AiChatMsg { Role = "user", Text = sb.ToString() });
+                SupportChatStore.SaveAll(_chatSessions);
+            }
+            catch (Exception ex)
+            {
+                actEntry.Status = "done";
+                actEntry.Steps.Add("ERR|" + ex.Message);
+                _chatFeed.NotifyEntriesChanged(true);
+                ShowSupportPopup(IsRu ? "Ошибка фикса" : "Fix error", ex.Message, Theme.AmdRed);
+                SetAiUiBusy(false, IsRu ? "● Ошибка" : "● Error", Theme.AmdRed);
+                return;
+            }
+
+            await RunAiAgentLoopAsync();
+        }
+
+        private void CancelPendingFixes()
+        {
+            if (_aiBusy) return;
+            _aiPendingFixes.Clear();
+            HideFixConfirmBanner();
+            _activeChat.ApiHistory.Add(new AiChatMsg { Role = "user", Text = "[USER_ACTION] Пользователь отменил применение предложенных фиксов." });
+            ShowSupportPopup(IsRu ? "Отменено" : "Skipped", IsRu ? "Изменения не применялись." : "No changes were made.", Theme.TextSecondary);
+            SetAiUiBusy(false, IsRu ? "● Онлайн" : "● Online", Theme.OkGreen);
+        }
+
+        private async Task EscalateToTelegramAsync(AiEscalation esc)
+        {
+            SetAiUiBusy(true, IsRu ? "● Отправка отчёта разработчику..." : "● Sending report to developer...", Theme.WarnAmber);
+            var actEntry = new UiChatEntry
+            {
+                Kind         = "activity",
+                Title        = IsRu ? "Отправка отчёта разработчику..." : "Sending bug report...",
+                Status       = "running",
+                Timestamp    = DateTime.Now.ToString("HH:mm"),
+                AnimProgress = 0f
+            };
+            actEntry.Steps.Add("RUN|" + (IsRu ? "Сбор полного диагностического отчёта" : "Building full diagnostic report"));
+            actEntry.Steps.Add("RUN|" + (IsRu ? "Передача лога и заключения в Telegram" : "Uploading log & analysis to Telegram"));
+            _activeChat.UiEntries.Add(actEntry);
+            _chatFeed.NotifyEntriesChanged(true);
+
+            try
+            {
+                string contact = _txtContact != null ? _txtContact.Text.Trim() : "";
+                string cat     = !string.IsNullOrWhiteSpace(esc.Category) ? esc.Category : "Other";
+                string verdict = !string.IsNullOrWhiteSpace(esc.DriverVerdict) ? esc.DriverVerdict : "Подозрение на проблему драйвера BC-160";
+                string susp    = !string.IsNullOrWhiteSpace(esc.Suspicion) ? esc.Suspicion : "";
+                string tried   = !string.IsNullOrWhiteSpace(esc.FixesTried) ? esc.FixesTried : string.Join(", ", _activeChat.FixesTried.ToArray());
+
+                string fullReport = _aiCachedFullDiag;
+                if (string.IsNullOrWhiteSpace(fullReport))
+                {
+                    fullReport = await Task.Run(() => Engine.BuildDiagnosticReport(cat, contact, _activeChat.FirstUserIssue, true, true));
+                    _aiCachedFullDiag = fullReport;
+                }
+                actEntry.Steps[0] = "OK|" + (IsRu ? "Диагностический отчёт собран" : "Diagnostic report collected");
+                _chatFeed.NotifyEntriesChanged(true);
+
+                string logDir = Path.Combine(Engine.CustomRoot, "Logs");
+                Directory.CreateDirectory(logDir);
+                string fileName = "BC160_AI_Report_" + DateTime.Now.ToString("yyyyMMdd_HHmmss") + ".txt";
+                string filePath = Path.Combine(logDir, fileName);
+                File.WriteAllText(filePath, fullReport, new UTF8Encoding(true));
+
+                var relayUrls = (_remote != null && _remote.LogUploadUrls != null && _remote.LogUploadUrls.Count > 0)
+                    ? _remote.LogUploadUrls
+                    : new List<string> { "https://bc160-log-relay.vercel.app/api/upload" };
+
+                await Task.Run(() => Engine.UploadLogToRelay(
+                    relayUrls, cat, contact, _activeChat.FirstUserIssue, filePath,
+                    "ai_support", verdict, susp, tried));
+
+                actEntry.Steps[1] = "OK|" + (IsRu ? "Отчёт передан разработчику" : "Report delivered to developer");
+                actEntry.Status = "done";
+                actEntry.Title  = IsRu ? "Отправлено разработчику" : "Sent to developer";
+
+                _activeChat.Escalated = true;
+                _activeChat.Status = "escalated";
+                _activeChat.UiEntries.Add(new UiChatEntry
+                {
+                    Kind         = "assistant",
+                    Title        = IsRu ? "Отчёт передан разработчику" : "Sent to developer",
+                    Text         = (IsRu ? "**В чём дело:** " : "**Summary:** ") + verdict + "\r\n" +
+                                   (string.IsNullOrWhiteSpace(susp) ? "" : ((IsRu ? "**Подозрение:** " : "**Suspicion:** ") + susp + "\r\n")) +
+                                   (IsRu ? "**Локальная копия:** `" : "**Local copy:** `") + filePath + "`",
+                    Status       = "resolved",
+                    Timestamp    = DateTime.Now.ToString("HH:mm"),
+                    AnimProgress = 0f,
+                    VisibleChars = 0
+                });
+                _chatFeed.NotifyEntriesChanged(true);
+                SupportChatStore.SaveAll(_chatSessions);
+                if (_chatHistoryList != null) _chatHistoryList.SetSessions(_chatSessions, _activeChat.Id);
+
+                ShowSupportPopup(
+                    IsRu ? "Отправлено разработчику" : "Report sent",
+                    IsRu ? "Лог и технический разбор переданы в Telegram." : "Log and analysis delivered to Telegram.",
+                    Theme.OkGreen, true);
+
+                SetAiUiBusy(false, IsRu ? "● Отчёт передан" : "● Escalated", Theme.OkGreen);
+            }
+            catch (Exception ex)
+            {
+                actEntry.Steps[1] = "ERR|" + ex.Message;
+                actEntry.Status = "done";
+                _chatFeed.NotifyEntriesChanged(true);
+                ShowSupportPopup(IsRu ? "Ошибка отправки" : "Upload failed", ex.Message, Theme.AmdRed);
+                SetAiUiBusy(false, IsRu ? "● Ошибка отправки" : "● Upload failed", Theme.AmdRed);
+            }
+        }
+
+        private async Task RunSaveLocalLogOnlyAsync()
+        {
+            if (_aiBusy) return;
+            SetAiUiBusy(true, IsRu ? "● Сбор отчёта..." : "● Collecting report...", Theme.WarnAmber);
+            try
+            {
+                string contact = _txtContact != null ? _txtContact.Text.Trim() : "";
+                string desc = (_activeChat != null && !string.IsNullOrWhiteSpace(_activeChat.FirstUserIssue)) ? _activeChat.FirstUserIssue : "Local diagnostic export";
+                string report = await Task.Run(() => Engine.BuildDiagnosticReport("Local Export", contact, desc, true, true));
+                _aiCachedFullDiag = report;
+
+                string logDir = Path.Combine(Engine.CustomRoot, "Logs");
+                Directory.CreateDirectory(logDir);
+                string fileName = "BC160_Report_" + DateTime.Now.ToString("yyyyMMdd_HHmmss") + ".txt";
+                string filePath = Path.Combine(logDir, fileName);
+                File.WriteAllText(filePath, report, new UTF8Encoding(true));
+
+                string deskPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), fileName);
+                try { File.Copy(filePath, deskPath, true); filePath = deskPath; } catch { }
+
+                ShowSupportPopup(IsRu ? "Отчёт сохранён" : "Report saved", fileName, Theme.OkGreen);
+                Process.Start("explorer.exe", "/select,\"" + filePath + "\"");
+                SetAiUiBusy(false, IsRu ? "● Онлайн" : "● Online", Theme.OkGreen);
+            }
+            catch (Exception ex)
+            {
+                ShowSupportPopup(IsRu ? "Ошибка" : "Error", ex.Message, Theme.AmdRed);
+                SetAiUiBusy(false, IsRu ? "● Ошибка" : "● Error", Theme.AmdRed);
+            }
         }
 
         // =====================================================================
@@ -3681,94 +4278,6 @@ namespace BC160Updater
             }
         }
 
-        private async Task RunSendLogAsync(bool upload, bool saveOnly = false)
-        {
-            if (_isBusy) return;
-            _isBusy = true;
-            _btnSendLog.Enabled = false;
-            _btnBuildPreview.Enabled = false;
-            _btnSaveLog.Enabled = false;
-
-            string cat  = _cmbCategory.SelectedItem != null ? _cmbCategory.SelectedItem.ToString() : "Другое";
-            string tg   = _txtContact.Text.Trim();
-            string desc = _txtProblemDesc.Text.Trim();
-            bool incInst = _togIncInstallLog.Checked;
-            bool incEvt  = _togIncEvents.Checked;
-
-            try
-            {
-                _lblSendStatus.ForeColor = Theme.TextSecondary;
-                _lblSendStatus.Text = RLoc.T("send_collecting");
-
-                string report = await Task.Run(() => Engine.BuildDiagnosticReport(cat, tg, desc, incInst, incEvt));
-                _lastBuiltLogText = report;
-                _txtLogPreview.Text = report;
-
-                string logDir = Path.Combine(Engine.CustomRoot, "Logs");
-                Directory.CreateDirectory(logDir);
-                string fileName = "BC160_Report_" + DateTime.Now.ToString("yyyyMMdd_HHmmss") + ".txt";
-                string filePath = Path.Combine(logDir, fileName);
-                File.WriteAllText(filePath, report, new UTF8Encoding(true));
-
-                if (!upload)
-                {
-                    if (saveOnly)
-                    {
-                        string deskPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), fileName);
-                        try { File.Copy(filePath, deskPath, true); filePath = deskPath; } catch { }
-                        _lblSendStatus.ForeColor = Theme.OkGreen;
-                        _lblSendStatus.Text = RLoc.F("send_saved", filePath);
-                        Process.Start("explorer.exe", "/select,\"" + filePath + "\"");
-                    }
-                    else
-                    {
-                        _lblSendStatus.ForeColor = Theme.OkGreen;
-                        _lblSendStatus.Text = RLoc.F("send_preview_ok", report.Length / 1024.0);
-                    }
-                    return;
-                }
-
-                // Resolve relay URLs from remote manifest (always fresh)
-                if (_remote == null || _remote.LogUploadUrls == null || _remote.LogUploadUrls.Count == 0)
-                    _remote = await Task.Run(() => Engine.FetchManifest(_local ?? Engine.CollectLocalStatus()));
-
-                var relayUrls = (_remote != null && _remote.LogUploadUrls != null) ? _remote.LogUploadUrls : new List<string>();
-                if (relayUrls.Count == 0)
-                {
-                    string deskPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), fileName);
-                    try { File.Copy(filePath, deskPath, true); filePath = deskPath; } catch { }
-                    _lblSendStatus.ForeColor = Theme.WarnAmber;
-                    _lblSendStatus.Text = "Сервер приёма логов ещё не подключён. Отчёт сохранён на Рабочий стол.";
-                    Process.Start("explorer.exe", "/select,\"" + filePath + "\"");
-                    MessageBox.Show(
-                        "Диагностический отчёт собран и сохранён:\n" + filePath + "\n\nОнлайн-приём логов пока не настроен автором — отправьте этот .txt файл в Telegram @Ex1zeQuat.",
-                        "Отчёт сохранён", MessageBoxButtons.OK, MessageBoxIcon.Information);
-                    return;
-                }
-
-                _lblSendStatus.Text = RLoc.T("send_uploading");
-                await Task.Run(() => Engine.UploadLogToRelay(relayUrls, cat, tg, desc, filePath));
-
-                _lblSendStatus.ForeColor = Theme.OkGreen;
-                _lblSendStatus.Text = RLoc.T("send_sent");
-                _tray.ShowBalloonTip(4000, "AMD BC-160 Software", RLoc.T("send_sent"), ToolTipIcon.Info);
-                MessageBox.Show(RLoc.T("send_sent") + "\n\n" + filePath, "AMD BC-160 Software", MessageBoxButtons.OK, MessageBoxIcon.Information);
-            }
-            catch (Exception ex)
-            {
-                _lblSendStatus.ForeColor = Theme.AmdRed;
-                _lblSendStatus.Text = "Ошибка отправки: " + ex.Message;
-                MessageBox.Show("Не удалось отправить лог:\n" + ex.Message, "Ошибка отправки", MessageBoxButtons.OK, MessageBoxIcon.Error);
-            }
-            finally
-            {
-                _isBusy = false;
-                _btnSendLog.Enabled = true;
-                _btnBuildPreview.Enabled = true;
-                _btnSaveLog.Enabled = true;
-            }
-        }
-
         // =====================================================================
         // State Refresh & Actions
         // =====================================================================
@@ -3798,6 +4307,12 @@ namespace BC160Updater
             AddKvRow(_kvConfigPanel, Loc.T("ver_dp"),   _local.HybridModeActive ? "Hybrid" : (_local.DceVm == 1 ? "Mini-DP (DCEVM)" : "Standard"), 7, Theme.OkGreen);
             _kvConfigPanel.ResumeLayout(true);
             _kvConfigPanel.Invalidate(true);
+
+            if (_lblAiSysSummary != null)
+            {
+                string topo = _local.HybridModeActive ? "Hybrid" : (_local.DceVm == 1 ? "Mini-DP" : "Standard");
+                _lblAiSysSummary.Text = "v" + _local.PackageVersion + " | KMD " + _local.DriverVer + "\r\n" + topo + " | " + _local.Fsr4Mode;
+            }
 
             var sb = new StringBuilder();
             sb.AppendLine("  GPU              : " + _local.DriverDesc);
