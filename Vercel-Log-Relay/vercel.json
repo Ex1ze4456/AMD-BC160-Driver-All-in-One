@@ -2,6 +2,9 @@
   "functions": {
     "api/upload.js": {
       "maxDuration": 15
+    },
+    "api/ai-support.js": {
+      "maxDuration": 60
     }
   }
 }
