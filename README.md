@@ -7,7 +7,7 @@
 [![Release](https://img.shields.io/github/v/release/Ex1ze4456/AMD-BC160-Driver-All-in-One?style=for-the-badge&color=red)](https://github.com/Ex1ze4456/AMD-BC160-Driver-All-in-One/releases/latest)
 [![Donate](https://img.shields.io/badge/Donate-Donatty-FF6B00?style=for-the-badge&logo=ko-fi&logoColor=white)](https://donatty.com/ex1ze923)
 
-[Русский](#русский) | [English](#english) | [Linux](#linux) | [Технические подробности](#технические-подробности--technical-details) | [Telegram](https://t.me/Ex1zeQuat) | [Автор (@Ex1ze456)](https://t.me/Ex1ze456) | [Donatty](https://donatty.com/ex1ze923)
+[Русский](#русский) | [Скриншоты](#интерфейс-и-функции) | [English](#english) | [Linux](#linux) | [Технические подробности](#технические-подробности--technical-details) | [Telegram](https://t.me/Ex1zeQuat) | [Автор (@Ex1ze456)](https://t.me/Ex1ze456) | [Donatty](https://donatty.com/ex1ze923)
 
 ---
 
@@ -30,6 +30,43 @@
 - [BC160-Audio-Unlocker-v1.1.zip](https://github.com/Ex1ze4456/AMD-BC160-Driver-All-in-One/releases/download/v4.0/BC160-Audio-Unlocker-v1.1.zip) *(уже в установщике)*
 - [OptiScaler-0.9.5-FSR4-RDNA1-BC160.zip](https://github.com/Ex1ze4456/AMD-BC160-Driver-All-in-One/releases/download/v4.0/OptiScaler-0.9.5-FSR4-RDNA1-BC160.zip) — OptiScaler для игр без нативного FSR 3.1/4
 - [BC160-Linux-Unlocker.7z](https://github.com/Ex1ze4456/AMD-BC160-Driver-All-in-One/releases/download/v4.0/BC160-Linux-Unlocker.7z) — скрипт разблокировки под Linux
+
+### Интерфейс и функции
+
+#### Центр обновлений и статус драйвера
+Мониторинг установленного ядра WHQL, UMD, режима FSR 4, профиля SPPT и вывода изображения, автопроверка и установка хотфиксов в 1 клик с автоматическим перезапуском приложения.
+
+<p align="center">
+  <img src="assets/screenshots/01_updates.png" alt="AMD BC-160 Software — Обновления и статус драйвера" width="840" />
+</p>
+
+#### Проверка готовности ПК (`Readiness`)
+Автоматический аудит системы: реальный **Resizable BAR / SAM (BAR0 8 ГБ)**, **MSI-Mode**, **Shader Cache Always On**, подписи **WHQL**, **UEFI**, **ASPM**, профиль **SPPT** и автоисправление найденных проблем в 1 клик.
+
+<p align="center">
+  <img src="assets/screenshots/02_readiness.png" alt="AMD BC-160 Software — Проверка готовности ПК" width="840" />
+</p>
+
+#### Инструменты, режимы работы и Auto-FSR 4.1.2
+Быстрое переключение **Hybrid Mode**, **Windows MPO**, **AM5 BootWake (Код 43)**, встроенный **UEFI-анлокер звука Mini-DP (`1002:AB38`)**, починка Adrenalin и управление **Zero-Tray Auto-FSR 4.1.2** (`Navi 12` / `Lite` / `Full` / `OFF`) с автосканированием одиночных игр.
+
+<p align="center">
+  <img src="assets/screenshots/03_tools_fsr4.png" alt="AMD BC-160 Software — Инструменты и Auto-FSR 4.1.2" width="840" />
+</p>
+
+#### Встроенная ИИ-техподдержка и проверка приватности (`Support`)
+Интерактивный помощник с агентской диагностикой ПК (сам читает логи Windows, реестр, подписи и готовность), историей чатов, безопасными фиксами по подтверждению и кнопкой **«Приватность / Код»** (открытый код на GitHub + просмотр последнего отправленного JSON). Подтверждённые баги драйвера автоматически передаются разработчику с техническим разбором.
+
+<p align="center">
+  <img src="assets/screenshots/04_ai_support.png" alt="AMD BC-160 Software — Встроенная ИИ-поддержка" width="840" />
+</p>
+
+#### 11 языков интерфейса
+Мгновенное переключение языка для установщика, `AMD BC-160 Software` и ответов встроенной ИИ-поддержки: Русский, English, Українська, 简体中文, 日本語, 한국어, Español, Português (BR), Türkçe, Deutsch, Français.
+
+<p align="center">
+  <img src="assets/screenshots/05_languages.png" alt="AMD BC-160 Software — 11 языков интерфейса" width="840" />
+</p>
 
 ### Установка
 
@@ -77,6 +114,43 @@ Standalone tools:
 - [BC160-Audio-Unlocker-v1.1.zip](https://github.com/Ex1ze4456/AMD-BC160-Driver-All-in-One/releases/download/v4.0/BC160-Audio-Unlocker-v1.1.zip) *(bundled in installer)*
 - [OptiScaler-0.9.5-FSR4-RDNA1-BC160.zip](https://github.com/Ex1ze4456/AMD-BC160-Driver-All-in-One/releases/download/v4.0/OptiScaler-0.9.5-FSR4-RDNA1-BC160.zip) — OptiScaler for games without native FSR 3.1/4
 - [BC160-Linux-Unlocker.7z](https://github.com/Ex1ze4456/AMD-BC160-Driver-All-in-One/releases/download/v4.0/BC160-Linux-Unlocker.7z)
+
+### Interface & Features
+
+#### Updates & Driver Status
+Live overview of installed WHQL kernel, UMD, FSR 4 mode, SPPT profile, and display topology, plus 1-click delta hotfix updates with automatic app self-restart.
+
+<p align="center">
+  <img src="assets/screenshots/01_updates.png" alt="AMD BC-160 Software — Updates & Driver Overview" width="840" />
+</p>
+
+#### System Readiness Check
+Automated platform audit covering real hardware **Resizable BAR / SAM (8 GB BAR0)**, **MSI-Mode**, **Shader Cache Always On**, **WHQL signatures**, **UEFI**, **ASPM**, and **SPPT** profiles with 1-click auto-fix.
+
+<p align="center">
+  <img src="assets/screenshots/02_readiness.png" alt="AMD BC-160 Software — System Readiness Check" width="840" />
+</p>
+
+#### Tools, Live Modes & Zero-Tray Auto-FSR 4.1.2
+Instant toggles for **Hybrid Mode**, **Windows MPO**, and **AM5 BootWake (Code 43)**, bundled **Mini-DP UEFI Audio Unlocker (`1002:AB38`)**, Adrenalin repair, and **Auto-FSR 4.1.2** (`Navi 12` / `Lite` / `Full` / `OFF`) with automatic single-player game scanning.
+
+<p align="center">
+  <img src="assets/screenshots/03_tools_fsr4.png" alt="AMD BC-160 Software — Tools & Auto-FSR 4.1.2" width="840" />
+</p>
+
+#### Built-in AI Support & Privacy Inspector
+Interactive diagnostics assistant that checks Windows Event Logs, registry, signatures, and readiness automatically, keeps multi-chat history, proposes safe 1-click confirmed fixes, and includes a **Privacy / Source** inspector (open-source GitHub links + live JSON payload viewer). Confirmed driver bugs are escalated to the developer automatically.
+
+<p align="center">
+  <img src="assets/screenshots/04_ai_support.png" alt="AMD BC-160 Software — Built-in AI Support" width="840" />
+</p>
+
+#### 11 Interface Languages
+Instant language switching across Installer, `AMD BC-160 Software`, and AI Support replies: Russian, English, Ukrainian, Simplified Chinese, Japanese, Korean, Spanish, Brazilian Portuguese, Turkish, German, and French.
+
+<p align="center">
+  <img src="assets/screenshots/05_languages.png" alt="AMD BC-160 Software — 11 Interface Languages" width="840" />
+</p>
 
 ### Installation
 
