@@ -299,12 +299,11 @@ function Ensure-DceVmMiniDpFix([string]$SvcName = '', [bool]$DirectDpMode = $tru
         Set-ItemProperty -LiteralPath $sp -Name 'PP_EnableBACOSupportFeature' -Type DWord -Value 0  -ErrorAction SilentlyContinue
         Set-ItemProperty -LiteralPath $sp -Name 'PP_UserBACOEnable'           -Type DWord -Value 0  -ErrorAction SilentlyContinue
         Set-ItemProperty -LiteralPath $sp -Name 'KMD_TdrDelayInSeconds'       -Type DWord -Value 10 -ErrorAction SilentlyContinue
+        Set-ItemProperty -LiteralPath $sp -Name 'KMD_BackingStoreMgrEnabled' -Type DWord -Value 0 -ErrorAction SilentlyContinue
         if ($wantDceVm -and (-not $HasAmdIgpu)) {
           Set-ItemProperty -LiteralPath $sp -Name 'KMD_EnableDceVmSupport'     -Type DWord -Value 1 -ErrorAction SilentlyContinue
-          Set-ItemProperty -LiteralPath $sp -Name 'KMD_BackingStoreMgrEnabled' -Type DWord -Value 0 -ErrorAction SilentlyContinue
         } else {
           Remove-ItemProperty -LiteralPath $sp -Name 'KMD_EnableDceVmSupport'  -ErrorAction SilentlyContinue
-          Set-ItemProperty -LiteralPath $sp -Name 'KMD_BackingStoreMgrEnabled' -Type DWord -Value 1 -ErrorAction SilentlyContinue
         }
       }
     } elseif ($wantDceVm -and (-not $HasAmdIgpu) -and ($sn -ne 'amduw23g-206089-9b4af6e9')) {
@@ -324,12 +323,11 @@ function Ensure-DceVmMiniDpFix([string]$SvcName = '', [bool]$DirectDpMode = $tru
       Set-ItemProperty -LiteralPath $adItem.PSPath -Name 'PP_EnableBACOSupportFeature' -Type DWord -Value 0  -ErrorAction SilentlyContinue
       Set-ItemProperty -LiteralPath $adItem.PSPath -Name 'PP_UserBACOEnable'           -Type DWord -Value 0  -ErrorAction SilentlyContinue
       Set-ItemProperty -LiteralPath $adItem.PSPath -Name 'KMD_TdrDelayInSeconds'       -Type DWord -Value 10 -ErrorAction SilentlyContinue
+      Set-ItemProperty -LiteralPath $adItem.PSPath -Name 'KMD_BackingStoreMgrEnabled' -Type DWord -Value 0 -ErrorAction SilentlyContinue
       if ($wantDceVm) {
         Set-ItemProperty -LiteralPath $adItem.PSPath -Name 'KMD_EnableDceVmSupport'     -Type DWord -Value 1 -ErrorAction SilentlyContinue
-        Set-ItemProperty -LiteralPath $adItem.PSPath -Name 'KMD_BackingStoreMgrEnabled' -Type DWord -Value 0 -ErrorAction SilentlyContinue
       } else {
         Remove-ItemProperty -LiteralPath $adItem.PSPath -Name 'KMD_EnableDceVmSupport'  -ErrorAction SilentlyContinue
-        Set-ItemProperty -LiteralPath $adItem.PSPath -Name 'KMD_BackingStoreMgrEnabled' -Type DWord -Value 1 -ErrorAction SilentlyContinue
       }
       Remove-ItemProperty -LiteralPath $adItem.PSPath -Name 'DalDCELogFilePath' -ErrorAction SilentlyContinue
     } else {
@@ -1710,9 +1708,22 @@ function Apply-PowerAndStabilityKnobs([bool]$IsAm5Kernel, [bool]$DirectDpMode = 
           Remove-ItemProperty -LiteralPath $adItem.PSPath -Name 'KMD_FlipIndependent'          -ErrorAction SilentlyContinue
           Remove-ItemProperty -LiteralPath $adItem.PSPath -Name 'KmdEnableHwFlipQueue'         -ErrorAction SilentlyContinue
         } else {
-          Set-ItemProperty -LiteralPath $adItem.PSPath -Name 'PP_GfxOffControl'              -Type DWord  -Value 0          -ErrorAction SilentlyContinue
-          Set-ItemProperty -LiteralPath $adItem.PSPath -Name 'DisableGfxCGPowerGating'       -Type DWord  -Value 1          -ErrorAction SilentlyContinue
-          Set-ItemProperty -LiteralPath $adItem.PSPath -Name 'DisableDynamicGfxMGPowerGating' -Type DWord -Value 1          -ErrorAction SilentlyContinue
+          Set-ItemProperty -LiteralPath $adItem.PSPath -Name 'PP_GfxOffControl'                      -Type DWord -Value 0 -ErrorAction SilentlyContinue
+          Set-ItemProperty -LiteralPath $adItem.PSPath -Name 'DisableGfxCGPowerGating'               -Type DWord -Value 1 -ErrorAction SilentlyContinue
+          Set-ItemProperty -LiteralPath $adItem.PSPath -Name 'DisableDynamicGfxMGPowerGating'        -Type DWord -Value 1 -ErrorAction SilentlyContinue
+          # v4.2.7 Intel/Hybrid SDMA Copy-Engine Anti-Deadlock Fix (fixes NodeOrdinal=1 SDMA stall & NtGdiDdDDIDestroyAllocation2 VRAM lock on Win11 26H2 / Intel UHD):
+          Set-ItemProperty -LiteralPath $adItem.PSPath -Name 'KMD_BackingStoreMgrEnabled'            -Type DWord -Value 0 -ErrorAction SilentlyContinue
+          Set-ItemProperty -LiteralPath $adItem.PSPath -Name 'KMD_EnableContextBasedPowerManagement' -Type DWord -Value 0 -ErrorAction SilentlyContinue
+          Set-ItemProperty -LiteralPath $adItem.PSPath -Name 'DisableDrmdmaPowerGating'              -Type DWord -Value 1 -ErrorAction SilentlyContinue
+          Set-ItemProperty -LiteralPath $adItem.PSPath -Name 'DisableDrmdmaMGCG'                     -Type DWord -Value 1 -ErrorAction SilentlyContinue
+          Set-ItemProperty -LiteralPath $adItem.PSPath -Name 'DisableSdmaMGCG'                       -Type DWord -Value 1 -ErrorAction SilentlyContinue
+          Set-ItemProperty -LiteralPath $adItem.PSPath -Name 'DisableSdmaMGLS'                       -Type DWord -Value 1 -ErrorAction SilentlyContinue
+          Set-ItemProperty -LiteralPath $adItem.PSPath -Name 'KMD_EnableSDMAPreemption'              -Type DWord -Value 0 -ErrorAction SilentlyContinue
+          Set-ItemProperty -LiteralPath $adItem.PSPath -Name 'KMD_EnableSdmaRefetchPageBugWA'        -Type DWord -Value 1 -ErrorAction SilentlyContinue
+          $dxvaHybKey = Join-Path $adItem.PSPath 'UMD\DXVA'
+          if (Test-Path -LiteralPath $dxvaHybKey) {
+            Set-ItemProperty -LiteralPath $dxvaHybKey -Name 'Cm_EnableContextBasedPowerManagement'   -Type String -Value '0' -ErrorAction SilentlyContinue
+          }
           if ($isWin11Now) {
             # Win11 Hybrid Anti-Freeze (per-adapter BC-160 ONLY — zero global DWM 10-bit/HDR color regression!):
             # Disables WDDM 3.x CASO/Displayable, headless MPO, cross-adapter iFlip & HwFlipQueue on headless BC-160 so Win11 matches Win10 stability
@@ -1724,11 +1735,9 @@ function Apply-PowerAndStabilityKnobs([bool]$IsAm5Kernel, [bool]$DirectDpMode = 
           if ($hasLegacyNv) {
             # Legacy NVIDIA (<470 / WDDM 2.x on Win10) needs DceVm=1 + BackStore=0 to avoid 5 FPS WARP fallback
             Set-ItemProperty -LiteralPath $adItem.PSPath -Name 'KMD_EnableDceVmSupport'      -Type DWord  -Value 1          -ErrorAction SilentlyContinue
-            Set-ItemProperty -LiteralPath $adItem.PSPath -Name 'KMD_BackingStoreMgrEnabled'  -Type DWord  -Value 0          -ErrorAction SilentlyContinue
           } else {
             # Headless WDDM 3.0+ (Intel UHD / AM4 5600G / AM5): no phantom display / DceVm to prevent DWM Alt-Tab & TV hangs
             Remove-ItemProperty -LiteralPath $adItem.PSPath -Name 'KMD_EnableDceVmSupport'   -ErrorAction SilentlyContinue
-            Set-ItemProperty -LiteralPath $adItem.PSPath -Name 'KMD_BackingStoreMgrEnabled'  -Type DWord  -Value 1          -ErrorAction SilentlyContinue
           }
         }
       } else {
@@ -1856,6 +1865,19 @@ function Set-HybridMode([bool]$Enable, [bool]$IsAm5Kernel = $false) {
         Set-ItemProperty -LiteralPath $adItem.PSPath -Name 'DisableGfxCGPowerGating'               -Type DWord -Value 1 -ErrorAction SilentlyContinue
         Set-ItemProperty -LiteralPath $adItem.PSPath -Name 'DisableDynamicGfxMGPowerGating'        -Type DWord -Value 1 -ErrorAction SilentlyContinue
         Set-ItemProperty -LiteralPath $adItem.PSPath -Name 'PP_GfxOffControl'                      -Type DWord -Value 0 -ErrorAction SilentlyContinue
+        # v4.2.7 Intel/Hybrid SDMA & BackingStore Anti-Deadlock Fix (matches 24.Q4 Pro BackingStore=0 + disables SDMA power/clock gating & preemption)
+        Set-ItemProperty -LiteralPath $adItem.PSPath -Name 'KMD_BackingStoreMgrEnabled'            -Type DWord -Value 0 -ErrorAction SilentlyContinue
+        Set-ItemProperty -LiteralPath $adItem.PSPath -Name 'KMD_EnableContextBasedPowerManagement' -Type DWord -Value 0 -ErrorAction SilentlyContinue
+        Set-ItemProperty -LiteralPath $adItem.PSPath -Name 'DisableDrmdmaPowerGating'              -Type DWord -Value 1 -ErrorAction SilentlyContinue
+        Set-ItemProperty -LiteralPath $adItem.PSPath -Name 'DisableDrmdmaMGCG'                     -Type DWord -Value 1 -ErrorAction SilentlyContinue
+        Set-ItemProperty -LiteralPath $adItem.PSPath -Name 'DisableSdmaMGCG'                       -Type DWord -Value 1 -ErrorAction SilentlyContinue
+        Set-ItemProperty -LiteralPath $adItem.PSPath -Name 'DisableSdmaMGLS'                       -Type DWord -Value 1 -ErrorAction SilentlyContinue
+        Set-ItemProperty -LiteralPath $adItem.PSPath -Name 'KMD_EnableSDMAPreemption'              -Type DWord -Value 0 -ErrorAction SilentlyContinue
+        Set-ItemProperty -LiteralPath $adItem.PSPath -Name 'KMD_EnableSdmaRefetchPageBugWA'        -Type DWord -Value 1 -ErrorAction SilentlyContinue
+        $dxvaKeySet = Join-Path $adItem.PSPath 'UMD\DXVA'
+        if (Test-Path -LiteralPath $dxvaKeySet) {
+          Set-ItemProperty -LiteralPath $dxvaKeySet -Name 'Cm_EnableContextBasedPowerManagement'   -Type String -Value '0' -ErrorAction SilentlyContinue
+        }
         if ([Environment]::OSVersion.Version.Build -ge 22000) {
           Set-ItemProperty -LiteralPath $adItem.PSPath -Name 'KMD_EnableDisplayableSupport'        -Type DWord -Value 0 -ErrorAction SilentlyContinue
           Set-ItemProperty -LiteralPath $adItem.PSPath -Name 'KMD_MPOSupport'                      -Type DWord -Value 0 -ErrorAction SilentlyContinue
@@ -1864,10 +1886,8 @@ function Set-HybridMode([bool]$Enable, [bool]$IsAm5Kernel = $false) {
         }
         if ($hasLegacyNv) {
           Set-ItemProperty -LiteralPath $adItem.PSPath -Name 'KMD_EnableDceVmSupport'     -Type DWord -Value 1 -ErrorAction SilentlyContinue
-          Set-ItemProperty -LiteralPath $adItem.PSPath -Name 'KMD_BackingStoreMgrEnabled' -Type DWord -Value 0 -ErrorAction SilentlyContinue
         } else {
           Remove-ItemProperty -LiteralPath $adItem.PSPath -Name 'KMD_EnableDceVmSupport' -ErrorAction SilentlyContinue
-          Set-ItemProperty -LiteralPath $adItem.PSPath -Name 'KMD_BackingStoreMgrEnabled' -Type DWord -Value 1 -ErrorAction SilentlyContinue
         }
       }
     }
@@ -1879,12 +1899,18 @@ function Set-HybridMode([bool]$Enable, [bool]$IsAm5Kernel = $false) {
       Set-ItemProperty -LiteralPath $svc26 -Name 'KMD_HybridGraphicsSupport'             -Type DWord -Value 1 -ErrorAction SilentlyContinue
       Set-ItemProperty -LiteralPath $svc26 -Name 'KMD_HybridGraphicsLocalDisplaySupport' -Type DWord -Value 0 -ErrorAction SilentlyContinue
       Set-ItemProperty -LiteralPath $svc26 -Name 'KMD_EnableMultiadapter'                -Type DWord -Value 1 -ErrorAction SilentlyContinue
+      Set-ItemProperty -LiteralPath $svc26 -Name 'KMD_BackingStoreMgrEnabled'            -Type DWord -Value 0 -ErrorAction SilentlyContinue
+      Set-ItemProperty -LiteralPath $svc26 -Name 'KMD_EnableContextBasedPowerManagement' -Type DWord -Value 0 -ErrorAction SilentlyContinue
+      Set-ItemProperty -LiteralPath $svc26 -Name 'DisableDrmdmaPowerGating'              -Type DWord -Value 1 -ErrorAction SilentlyContinue
+      Set-ItemProperty -LiteralPath $svc26 -Name 'DisableDrmdmaMGCG'                     -Type DWord -Value 1 -ErrorAction SilentlyContinue
+      Set-ItemProperty -LiteralPath $svc26 -Name 'DisableSdmaMGCG'                       -Type DWord -Value 1 -ErrorAction SilentlyContinue
+      Set-ItemProperty -LiteralPath $svc26 -Name 'DisableSdmaMGLS'                       -Type DWord -Value 1 -ErrorAction SilentlyContinue
+      Set-ItemProperty -LiteralPath $svc26 -Name 'KMD_EnableSDMAPreemption'              -Type DWord -Value 0 -ErrorAction SilentlyContinue
+      Set-ItemProperty -LiteralPath $svc26 -Name 'KMD_EnableSdmaRefetchPageBugWA'        -Type DWord -Value 1 -ErrorAction SilentlyContinue
       if ($hasLegacyNv) {
         Set-ItemProperty -LiteralPath $svc26 -Name 'KMD_EnableDceVmSupport'     -Type DWord -Value 1 -ErrorAction SilentlyContinue
-        Set-ItemProperty -LiteralPath $svc26 -Name 'KMD_BackingStoreMgrEnabled' -Type DWord -Value 0 -ErrorAction SilentlyContinue
       } else {
         Remove-ItemProperty -LiteralPath $svc26 -Name 'KMD_EnableDceVmSupport' -ErrorAction SilentlyContinue
-        Set-ItemProperty -LiteralPath $svc26 -Name 'KMD_BackingStoreMgrEnabled' -Type DWord -Value 1 -ErrorAction SilentlyContinue
       }
     }
     # Ensure AMD External Events Utility is running (powers amdhdl64.dll DList GPU auto-selection)
@@ -1938,6 +1964,9 @@ function Set-HybridMode([bool]$Enable, [bool]$IsAm5Kernel = $false) {
         Remove-ItemProperty -LiteralPath $adItem.PSPath -Name 'KMD_MPOSupport'               -ErrorAction SilentlyContinue
         Remove-ItemProperty -LiteralPath $adItem.PSPath -Name 'KMD_FlipIndependent'          -ErrorAction SilentlyContinue
         Remove-ItemProperty -LiteralPath $adItem.PSPath -Name 'KmdEnableHwFlipQueue'         -ErrorAction SilentlyContinue
+        foreach ($sdmaK in @('DisableDrmdmaPowerGating','DisableDrmdmaMGCG','DisableSdmaMGCG','DisableSdmaMGLS','KMD_EnableSDMAPreemption','KMD_EnableSdmaRefetchPageBugWA')) {
+          Remove-ItemProperty -LiteralPath $adItem.PSPath -Name $sdmaK -ErrorAction SilentlyContinue
+        }
       }
     }
     Ensure-DceVmMiniDpFix -DirectDpMode:$true -HasAmdIgpu:$hasAmdNow
@@ -2749,7 +2778,7 @@ function Install-UpdaterApp([string]$EditionName = 'FSR4-Lite', [string]$KernelV
   }
   $validPackRoot = if ((Test-Path -LiteralPath (Join-Path $PackRoot 'BC160_Installer.exe')) -and (Test-Path -LiteralPath (Join-Path $PackRoot 'Data\KMD_26.12.1')) -and ($PackRoot.TrimEnd('\') -ne [IO.Path]::GetPathRoot($PackRoot).TrimEnd('\'))) { $PackRoot } else { '' }
   $verObj = [ordered]@{
-    version = '4.2.6'
+    version = '4.2.7'
     edition      = $EditionName
     kernel       = $KernelVer
     umd          = $SwVersion
@@ -4050,7 +4079,7 @@ if ($GuiAction) {
           } catch {}
         }
       }
-      $verObj = [ordered]@{ version = '4.2.6'; edition = $ed; kernel = $kv; umd = $SwVersion; install_dir = $safeDir; installed_at = (Get-Date -Format 'yyyy-MM-dd HH:mm:ss') }
+      $verObj = [ordered]@{ version = '4.2.7'; edition = $ed; kernel = $kv; umd = $SwVersion; install_dir = $safeDir; installed_at = (Get-Date -Format 'yyyy-MM-dd HH:mm:ss') }
       [System.IO.File]::WriteAllText((Join-Path $CustomRoot 'installed_version.json'), ($verObj | ConvertTo-Json -Depth 3), (New-Object System.Text.UTF8Encoding($false)))
       Write-Host '[PROGRESS:100]'
     }

@@ -845,11 +845,12 @@ namespace BC160Updater
 
             if (_entries.Count == 0 && !_isThinking)
             {
-                int cardW = Math.Min(268, (availW - 52) / 2);
+                int cardW = Math.Min(340, Math.Max(220, (availW - 52) / 2));
                 int cardH = 40;
                 int gapX = 12, gapY = 10;
-                int startX = (availW - (cardW * 2 + gapX)) / 2;
-                int startY = 148;
+                int startX = Math.Max(16, (availW - (cardW * 2 + gapX)) / 2);
+                int heroBaseY = Math.Max(18, Math.Min(110, (Height - 310) / 2));
+                int startY = heroBaseY + 124;
                 for (int i = 0; i < _quickCards.Count; i++)
                 {
                     int col = i % 2;
@@ -1088,13 +1089,15 @@ namespace BC160Updater
         private void PaintWelcomeHero(Graphics g)
         {
             int cx = (Width - 10) / 2;
-            var badgeRect = new Rectangle(cx - 22, 26, 44, 44);
+            int heroBaseY = Math.Max(18, Math.Min(110, (Height - 310) / 2));
+            var badgeRect = new Rectangle(cx - 22, heroBaseY + 2, 44, 44);
             using (var br = new SolidBrush(Theme.AmdRed))
                 g.FillRectangle(br, badgeRect);
             using (var wb = new SolidBrush(Color.White))
             {
-                Point[] tr = { new Point(cx - 8, 38), new Point(cx + 10, 38), new Point(cx + 10, 56), new Point(cx + 4, 50), new Point(cx + 4, 44), new Point(cx - 2, 44) };
-                Point[] bl = { new Point(cx - 9, 46), new Point(cx - 2, 46), new Point(cx - 2, 51), new Point(cx + 3, 51), new Point(cx + 3, 57), new Point(cx - 9, 57) };
+                int by = heroBaseY + 2;
+                Point[] tr = { new Point(cx - 8, by + 12), new Point(cx + 10, by + 12), new Point(cx + 10, by + 30), new Point(cx + 4, by + 24), new Point(cx + 4, by + 18), new Point(cx - 2, by + 18) };
+                Point[] bl = { new Point(cx - 9, by + 20), new Point(cx - 2, by + 20), new Point(cx - 2, by + 25), new Point(cx + 3, by + 25), new Point(cx + 3, by + 31), new Point(cx - 9, by + 31) };
                 g.FillPolygon(wb, tr);
                 g.FillPolygon(wb, bl);
             }
@@ -1102,9 +1105,9 @@ namespace BC160Updater
             string h1 = SLoc.T("hero_title");
             string sub = SLoc.T("hero_sub");
 
-            TextRenderer.DrawText(g, h1, Theme.FontTitle, new Rectangle(20, 80, Width - 40, 26), Color.White,
+            TextRenderer.DrawText(g, h1, Theme.FontTitle, new Rectangle(20, heroBaseY + 56, Width - 40, 26), Color.White,
                 TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
-            TextRenderer.DrawText(g, sub, Theme.FontSmall, new Rectangle(24, 108, Width - 48, 36), Theme.TextSecondary,
+            TextRenderer.DrawText(g, sub, Theme.FontSmall, new Rectangle(24, heroBaseY + 84, Width - 48, 36), Theme.TextSecondary,
                 TextFormatFlags.HorizontalCenter | TextFormatFlags.Top | TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix);
 
             for (int i = 0; i < _quickCards.Count; i++)

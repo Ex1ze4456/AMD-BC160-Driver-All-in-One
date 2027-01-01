@@ -13,12 +13,13 @@
 
 ## Русский
 
-### Скачать (`v4.2.6`)
+### Скачать (`v4.2.7`)
 
-**[BC160-WHQL-AllInOne-26.12.1-Native-v4.2.6.7z](https://github.com/Ex1ze4456/AMD-BC160-Driver-All-in-One/releases/download/v4.2.6/BC160-WHQL-AllInOne-26.12.1-Native-v4.2.6.7z)** *(~985 МБ — всё в одном архиве)*
+**[BC160-WHQL-AllInOne-26.12.1-Native-v4.2.7.7z](https://github.com/Ex1ze4456/AMD-BC160-Driver-All-in-One/releases/download/v4.2.7/BC160-WHQL-AllInOne-26.12.1-Native-v4.2.7.7z)** *(~985 МБ — всё в одном архиве)*
 
 Что внутри:
-- **AMD Adrenalin 26.12.1 (WHQL)** — без тестового режима и Radeon.ID, рабочая панель Adrenalin, разгон, полный **OpenCL / HIP / Vulkan**, стабильные частоты в нагрузке, фикс чёрного экрана в простое на Mini-DP (`PP_GfxOffControl=0`), **MSI-Mode** (минимум DPC-задержек), **Shader Cache Always On** (меньше статтеров), поддержка и проверка реального **ReBAR / SAM (BAR0)**, нативный статус **FSR 4 (`UPSCALE UPGRADE`)** и задержка **Anti-Lag 2** в оверлее, авто-разблокировка прав реестра (фикс белого экрана / SPPT). Карта отображается как **AMD BC-160**.
+- **AMD Adrenalin 26.12.1 (WHQL)** — без тестового режима и Radeon.ID, рабочая панель Adrenalin, разгон, полный **OpenCL / HIP / Vulkan**, стабильные частоты в нагрузке, фикс чёрного экрана в простое на Mini-DP (`PP_GfxOffControl=0`), **фикс зависаний Intel UHD / Hybrid SDMA (`KMD_BackingStoreMgrEnabled=0` + анти-дедлок движка копирования SDMA)**, **MSI-Mode** (минимум DPC-задержек), **Shader Cache Always On** (меньше статтеров), поддержка и проверка реального **ReBAR / SAM (BAR0)**, нативный статус **FSR 4 (`UPSCALE UPGRADE`)** и задержка **Anti-Lag 2** в оверлее, авто-разблокировка прав реестра (фикс белого экрана / SPPT). Карта отображается как **AMD BC-160**.
+- **Обновлённый интерфейс `AMD BC-160 Software` (`BC160_Updater.exe`)** — разгруженная шапка из 5 вкладок (`Обновления`, `Инструменты` [с подвкладками `Утилиты`, `Проверка ПК`, `Бэкапы`, `Аудит`], `Система`, `Поддержка`, `Языки`), свободное изменение размера окна за края/углы и полноэкранный режим (`□` / двойной клик по шапке / `F11`) с адаптивной вёрсткой всех вкладок и 11 языками.
 - **Встроенная ИИ-поддержка (вкладка «ПОДДЕРЖКА», все 11 языков)** — интерактивный помощник в `AMD BC-160 Software`: сам проверяет драйвер, BIOS/ReBAR/PCIe, реестр, подписи и журналы Windows, предлагает безопасные фиксы в 1 клик (с подтверждением), отвечает строго на языке приложения (11 языков), хранит историю чатов, имеет окно проверки приватности/открытого кода (живой просмотр отправленного JSON + ссылки на GitHub) и автоматически передаёт подтверждённые баги драйвера разработчику.
 - **Вторая карта или встройка AMD** — AM5 (Ryzen 7000/9000) и RDNA 1/2 работают сразу; для AM4 Vega (2200G–5700G), RX Vega, RX 400/500, R7/R9/HD 7000, AM5 8000G и RX 7000/9000 установщик сам докачивает официальный WHQL-драйвер из Microsoft Catalog и ставит его параллельно.
 - **Авто-FSR 4.1.2 (без трея)** — новый режим **FSR 4.1.2 Navi 12** (оптимизирован под BC-160, быстрее стокового Lite на ~0.4 мс в 1080p и ~1.3 мс в 4K без пропуска кадров) + переключение на стоковые **Lite / Full** в установщике и AMD BC-160 Software. Онлайн-игры с античитами пропускаются, системный WHQL-драйвер не меняется.
@@ -97,12 +98,13 @@ sudo reboot
 
 ## English
 
-### Download (`v4.2.6`)
+### Download (`v4.2.7`)
 
-**[BC160-WHQL-AllInOne-26.12.1-Native-v4.2.6.7z](https://github.com/Ex1ze4456/AMD-BC160-Driver-All-in-One/releases/download/v4.2.6/BC160-WHQL-AllInOne-26.12.1-Native-v4.2.6.7z)** *(~985 MB — all-in-one archive)*
+**[BC160-WHQL-AllInOne-26.12.1-Native-v4.2.7.7z](https://github.com/Ex1ze4456/AMD-BC160-Driver-All-in-One/releases/download/v4.2.7/BC160-WHQL-AllInOne-26.12.1-Native-v4.2.7.7z)** *(~985 MB — all-in-one archive)*
 
 Included:
-- **AMD Adrenalin 26.12.1 (WHQL)** — no Test Signing, no Radeon.ID, working Adrenalin panel, tuning, full **OpenCL / HIP / Vulkan**, stable clocks under load, Mini-DP idle black-screen fix (`PP_GfxOffControl=0`), **MSI-Mode** (lower DPC latency), **Shader Cache Always On** (less stutter), **ReBAR / SAM (BAR0)** support & detection, native **FSR 4 (`UPSCALE UPGRADE`)** status and **Anti-Lag 2** latency in overlay, and automatic GPU registry ACL unlock (white-screen / SPPT fix). Adapter name: **AMD BC-160**.
+- **AMD Adrenalin 26.12.1 (WHQL)** — no Test Signing, no Radeon.ID, working Adrenalin panel, tuning, full **OpenCL / HIP / Vulkan**, stable clocks under load, Mini-DP idle black-screen fix (`PP_GfxOffControl=0`), **Intel UHD / Hybrid SDMA anti-deadlock fix (`KMD_BackingStoreMgrEnabled=0` + SDMA copy-engine stability)**, **MSI-Mode** (lower DPC latency), **Shader Cache Always On** (less stutter), **ReBAR / SAM (BAR0)** support & detection, native **FSR 4 (`UPSCALE UPGRADE`)** status and **Anti-Lag 2** latency in overlay, and automatic GPU registry ACL unlock (white-screen / SPPT fix). Adapter name: **AMD BC-160**.
+- **Redesigned `AMD BC-160 Software` (`BC160_Updater.exe`)** — de-cluttered 5-tab top navigation (`Updates`, `Tools` [with `Utilities`, `Readiness`, `Backups`, `Audit` sub-tabs], `System`, `Support`, `Language`), full edge/corner window resizing, and Maximize / Full-Screen (`□` / header double-click / `F11`) with responsive layouts across all 11 languages.
 - **Built-in AI Support (SUPPORT tab, all 11 languages)** — interactive diagnostics assistant inside `AMD BC-160 Software`: automatically inspects your driver, BIOS/ReBAR/PCIe, registry, signatures, and Windows Event Logs, offers 1-click safe fixes (with confirmation), responds in the app's UI language across all 11 languages, includes a built-in Privacy & Open-Source Inspector (live JSON payload preview + GitHub links), and escalates confirmed driver bugs to the developer.
 - **Secondary AMD GPU / iGPU** — AM5 Ryzen 7000/9000 and RDNA 1/2 work out of the box; for AM4 Vega (2200G–5700G), RX Vega, RX 400/500, R7/R9/HD 7000, AM5 8000G, and RX 7000/9000 the installer fetches the matching official WHQL driver from Microsoft Update Catalog side-by-side.
 - **Zero-Tray Auto-FSR 4.1.2** — new **FSR 4.1.2 Navi 12** mode (optimized for BC-160, ~0.4 ms faster at 1080p and ~1.3 ms faster at 4K with zero frame-skip) plus instant switching to stock **Lite / Full** in the installer and AMD BC-160 Software. Online anti-cheat titles are skipped and system WHQL DriverStore files stay unmodified.
@@ -172,7 +174,7 @@ Instant language switching across Installer, `AMD BC-160 Software`, and AI Suppo
 ## Технические подробности / Technical Details
 
 <details>
-<summary>Развернуть технические детали v4.2.6 (RU)</summary>
+<summary>Развернуть технические детали v4.2.7 (RU)</summary>
 
 - **Встроенная агентская техподдержка (вкладка «ПОДДЕРЖКА» в `BC160_Updater.exe`):**
   - Современный анимированный чат с поддержкой Markdown (заголовки, жирный текст, код-плашки, списки), потоковым выводом текста, историей нескольких чатов (`SupportChats\chats.json`) и всплывающими pop-up уведомлениями.
@@ -195,7 +197,8 @@ Instant language switching across Installer, `AMD BC-160 Software`, and AI Suppo
   - Онлайн-игры с античитами (EAC, BattlEye, Vanguard, Faceit, ACE, nProtect, XIGNCODE, HoYoKProtect и др.) пропускаются.
   - Внутри процесса игры через `LdrRegisterDllNotification` патчатся `amdxc64.dll` (gate FSR 4 под `26.12.1`/`26.11.2` + фикс зависания компилятора `pass 0x37` в UE5) и `amdxcffx64.dll` (`Navi 12` / `Lite` / `Full`), файлы в Windows `DriverStore` остаются нетронутыми.
 - **Гибридные системы (Intel / AMD / NVIDIA) и Windows 11 Anti-Freeze / MPO:**
-  - Для слепой BC-160 на WDDM 3.0+ (Intel UHD/Arc, AMD 5600G, AM5, NVIDIA): `KMD_HybridGraphicsLocalDisplaySupport=0`, `KMD_BackingStoreMgrEnabled=1`, без `KMD_EnableDceVmSupport` и с `HighPerfAdapter=1002&7360&A341002;`.
+  - Для слепой BC-160 на WDDM 3.0+ (Intel UHD/Arc, AMD 5600G, AM5, NVIDIA): `KMD_HybridGraphicsLocalDisplaySupport=0`, `KMD_BackingStoreMgrEnabled=0` (как в `24.Q4 Pro` / `R-ID 2210`, устраняет блокировку `NtGdiDdDDIDestroyAllocation2` и утечку VRAM), без `KMD_EnableDceVmSupport` и с `HighPerfAdapter=1002&7360&A341002;`.
+  - **Фикс дедлока SDMA (`NodeOrdinal=1`) в Hybrid Mode (v4.2.7):** для BC-160 (на ключе класса и в службе `amduw23g-206915-0f6fb46c`) отключаются SDMA/DRMDMA power/clock gating и preemption (`DisableDrmdmaPowerGating=1`, `DisableDrmdmaMGCG=1`, `DisableSdmaMGCG=1`, `DisableSdmaMGLS=1`, `KMD_EnableContextBasedPowerManagement=0`, `KMD_EnableSDMAPreemption=0`, `KMD_EnableSdmaRefetchPageBugWA=1`), что устраняет зависания межадаптерного копирования BC-160 → Intel UHD в DX11/DX12 на Win11 26H2+. В `Tools\BC160_Hybrid_SDMA_AB_Test.bat` также вложен расширенный A/B тестер.
   - **На Windows 11 (`Build >= 22000`) в Hybrid-режиме** автоматически применяются per-adapter фиксы только на BC-160 (`KMD_EnableDisplayableSupport=0` — отключает WDDM 3.x CASO, `KMD_MPOSupport=0`, `KMD_FlipIndependent=0`, `KmdEnableHwFlipQueue=0`), плюс `SwapEffectUpgradeEnable=0` и `HwSchMode=1` (HAGS OFF) — устраняет зависание картинки при идущем звуке без ухудшения цветопередачи / 10-бит / HDR (на Mini-DP эти флаги не ставятся).
   - Стоковый глобальный Windows MPO сохраняется по умолчанию; ручное отключение MPO в Инструментах ставит сразу оба ключа `Dwm\OverlayTestMode=5` + `GraphicsDrivers\DisableOverlays=1` (для Win11 24H2/25H2) и сохраняется между обновлениями.
   - Для старых NVIDIA `<470` (Win10 GT 610 и др.) сохраняются `KMD_EnableDceVmSupport=1` и `KMD_BackingStoreMgrEnabled=0`.
@@ -210,7 +213,7 @@ Instant language switching across Installer, `AMD BC-160 Software`, and AI Suppo
 </details>
 
 <details>
-<summary>Expand Technical Details v4.2.6 (EN)</summary>
+<summary>Expand Technical Details v4.2.7 (EN)</summary>
 
 - **Built-in Agentic Support (SUPPORT tab in `BC160_Updater.exe`):**
   - Modern animated chat UI with rich Markdown rendering (headings, bold, inline code chips, lists), progressive text streaming, persistent multi-chat history (`SupportChats\chats.json`), and sliding pop-up toast notifications.
@@ -233,7 +236,8 @@ Instant language switching across Installer, `AMD BC-160 Software`, and AI Suppo
   - Online titles with anti-cheat (EAC, BattlEye, Vanguard, Faceit, ACE, nProtect, XIGNCODE, HoYoKProtect, etc.) are skipped.
   - Inside the game process, `LdrRegisterDllNotification` patches `amdxc64.dll` (FSR 4 gate for `26.12.1`/`26.11.2` + UE5 compiler `pass 0x37` hang fix) and `amdxcffx64.dll` (`Lite` / `Full`) in RAM only, keeping Windows `DriverStore` untouched.
 - **Hybrid setups (Intel / AMD / NVIDIA) & Windows 11 Anti-Freeze / MPO:**
-  - Headless BC-160 on WDDM 3.0+ (Intel UHD/Arc, AMD 5600G, AM5, NVIDIA): `KMD_HybridGraphicsLocalDisplaySupport=0`, `KMD_BackingStoreMgrEnabled=1`, `KMD_EnableDceVmSupport` removed, `HighPerfAdapter=1002&7360&A341002;`.
+  - Headless BC-160 on WDDM 3.0+ (Intel UHD/Arc, AMD 5600G, AM5, NVIDIA): `KMD_HybridGraphicsLocalDisplaySupport=0`, `KMD_BackingStoreMgrEnabled=0` (matching official `24.Q4 Pro` / `R-ID 2210`, fixing `NtGdiDdDDIDestroyAllocation2` hangs and stuck VRAM), `KMD_EnableDceVmSupport` removed, `HighPerfAdapter=1002&7360&A341002;`.
+  - **Hybrid Mode SDMA (`NodeOrdinal=1`) Anti-Deadlock Fix (v4.2.7):** applies SDMA/DRMDMA power/clock-gating & preemption stability flags (`DisableDrmdmaPowerGating=1`, `DisableDrmdmaMGCG=1`, `DisableSdmaMGCG=1`, `DisableSdmaMGLS=1`, `KMD_EnableContextBasedPowerManagement=0`, `KMD_EnableSDMAPreemption=0`, `KMD_EnableSdmaRefetchPageBugWA=1`) across both BC-160 adapter Class and `amduw23g-206915-0f6fb46c` service to prevent cross-adapter copy stalls on Intel UHD + Win11 26H2+ in DX11/DX12. An extended A/B tester is also bundled at `Tools\BC160_Hybrid_SDMA_AB_Test.bat`.
   - **On Windows 11 (`Build >= 22000`) Hybrid**, per-adapter BC-160 anti-freeze flags (`KMD_EnableDisplayableSupport=0` disabling WDDM 3.x CASO, `KMD_MPOSupport=0`, `KMD_FlipIndependent=0`, `KmdEnableHwFlipQueue=0`) plus `SwapEffectUpgradeEnable=0` and `HwSchMode=1` (HAGS OFF) are applied automatically — fixes video freezes while audio keeps playing with zero 10-bit/HDR color regression (Mini-DP stays untouched).
   - Global Windows MPO stays stock by default; manual MPO disable in Tools sets both `Dwm\OverlayTestMode=5` + `GraphicsDrivers\DisableOverlays=1` (for Win11 24H2/25H2) and persists across updates.
   - Legacy NVIDIA `<470` (Win10 GT 610, etc.) keeps `KMD_EnableDceVmSupport=1` and `KMD_BackingStoreMgrEnabled=0`.

@@ -1,4 +1,4 @@
-AMD BC-160 Driver All-in-One v4.2.6 (WHQL 26.12.1) — by @Ex1zeQuat
+AMD BC-160 Driver All-in-One v4.2.7 (WHQL 26.12.1) — by @Ex1zeQuat
 ====================================================================
 
 УСТАНОВКА / INSTALL:
@@ -8,11 +8,12 @@ AMD BC-160 Driver All-in-One v4.2.6 (WHQL 26.12.1) — by @Ex1zeQuat
 
 СОСТАВ / INCLUDED:
   - AMD Adrenalin 26.12.1 WHQL (32.0.21045.35002, WDDM 3.2) для AMD BC-160.
-  - Встроенная вкладка «ПОДДЕРЖКА» в AMD BC-160 Software (BC160_Updater.exe): интерактивный ИИ-помощник с автоматической диагностикой ПК/логов/реестра, историей чатов, безопасными фиксами по подтверждению и авто-передачей подтверждённых багов драйвера разработчику в Telegram.
-  - Фикс чёрного экрана в простое на Mini-DP (PP_GfxOffControl=0 для всех режимов) + фикс зависаний игр на Windows 11 Hybrid (CASO/Displayable/KMD_MPO/IFlip/HwFlipQueue + SwapEffectUpgradeEnable=0 + HAGS=OFF + MPO Win11 24H2/25H2).
-  - Оптимизация производительности: MSI-Mode (MSISupported=1), кэш шейдеров Always On (UMD\ShaderCache=32 00), точная проверка ReBAR / Large Memory Range (8 ГБ BAR0) через cfgmgr32.dll и авто-разблокировка прав реестра (фикс белого экрана / SPPT).
+  - Обновлённый интерфейс AMD BC-160 Software (BC160_Updater.exe): разгруженная шапка (5 вкладок — Проверка ПК, Бэкапы и Аудит перенесены внутрь «ИНСТРУМЕНТЫ»), свободное изменение размера окна за любые края/углы и разворачивание на весь экран (кнопка в шапке / двойной клик / F11) с полностью адаптивной вёрсткой всех вкладок.
+  - Фикс зависаний Intel UHD / Hybrid Mode (Win11 26H2+ / DX11 & DX12): KMD_BackingStoreMgrEnabled=0 на ключе адаптера и службе amduw23g-206915-0f6fb46c + отключение power/clock gating и preemption движка копирования SDMA (DisableDrmdmaPowerGating, DisableDrmdmaMGCG, DisableSdmaMGCG, DisableSdmaMGLS, KMD_EnableContextBasedPowerManagement=0, KMD_EnableSDMAPreemption=0, KMD_EnableSdmaRefetchPageBugWA=1) против дедлоков NodeOrdinal=1 и NtGdiDdDDIDestroyAllocation2.
+  - Встроенная вкладка «ПОДДЕРЖКА» (все 11 языков): интерактивный ИИ-помощник с диагностикой ПК/логов/реестра, окном «Приватность / Код», безопасными фиксами по подтверждению и авто-передачей багов драйвера разработчику.
+  - Фикс чёрного экрана в простое на Mini-DP (PP_GfxOffControl=0) + Win11 Hybrid Anti-Freeze (CASO/Displayable/KMD_MPO/IFlip/HwFlipQueue + SwapEffectUpgradeEnable=0 + HAGS=OFF + MPO Win11 24H2/25H2/26H2).
+  - Производительность: MSI-Mode (MSISupported=1), Shader Cache Always On (UMD\ShaderCache=32 00), проверка ReBAR / Large Memory Range (8 ГБ BAR0) и авто-разблокировка прав реестра.
   - Автодокачка WHQL-драйвера с Microsoft Catalog для второй GPU/встройки AMD.
   - Авто-FSR 4.1.2: быстрый режим Navi 12 + переключение на стоковые Lite / Full (без трея, пропускает античиты и OptiScaler, WHQL не трогается).
-  - Нативные функции Adrenalin: переключатель/метрика FSR 4 и метрика задержки System Lag / Anti-Lag 2 (Alt+Shift+L).
-  - Анлокер звука Mini-DP (Tools\BC160-Audio-Unlocker) и MorePowerTool (Tools\MorePowerTool).
-  - AMD BC-160 Software (BC160_Updater.exe) — обновления, поддержка, бэкапы, аудит, 11 языков.
+  - Нативные функции Adrenalin: статус FSR 4 и метрика задержки System Lag / Anti-Lag 2 (Alt+Shift+L).
+  - Утилиты: анлокер звука Mini-DP (Tools\BC160-Audio-Unlocker), MorePowerTool (Tools\MorePowerTool) и A/B тестер Hybrid SDMA (Tools\BC160_Hybrid_SDMA_AB_Test.bat).

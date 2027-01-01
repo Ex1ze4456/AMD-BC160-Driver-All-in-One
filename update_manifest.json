@@ -1,5 +1,5 @@
 {
-  "latest_version": "4.2.6",
+  "latest_version": "4.2.7",
   "update_type": "hotfix",
   "force_clean_install": false,
   "wipe_old_package": false,
@@ -7,27 +7,27 @@
   "base_version": "4.1.0",
   "umd_version": "26.12.1",
   "kmd_versions": "Native WHQL 26.12.1 (32.0.21045.35002)",
-  "release_url": "https://github.com/Ex1ze4456/AMD-BC160-Driver-All-in-One/releases/tag/v4.2.6",
-  "changelog_ru": "• Хотфикс v4.2.6 — полная локализация ИИ-поддержки на все 11 языков, проверка приватности и автоперезапуск:\n• Вкладка «ПОДДЕРЖКА» (приветствие, все 5 быстрых карточек и их промпты, кнопки, статусы, шаги диагностики и уведомления) полностью переведена на все 11 языков (RU, EN, UK, ZH, JA, KO, ES, PT-BR, TR, DE, FR).\n• ИИ-агент на сервере теперь строго отвечает и формирует названия фиксов на выбранном языке приложения (с сохранением технических заметок эскалации для разработчика).\n• Добавлено окно «Приватность / Код» прямо в шапке поддержки: открытые ссылки на исходный код сервера и клиента на GitHub + живой просмотр последнего отправленного JSON-запроса (доказательство, что данные идут напрямую в Google API без сторонней телеметрии).\n• Добавлен автоматический перезапуск AMD BC-160 Software после установки обновлений (начиная с v4.2.6, больше не нужно перезапускать вручную).\n• Включены все исправления v4.1.1–v4.2.5.",
-  "changelog_en": "• Hotfix v4.2.6 — full 11-language Support localization, Privacy & Open-Source Inspector, and auto-restart:\n• SUPPORT tab (welcome hero, all 5 quick-start cards & prompts, buttons, statuses, diagnostic steps, and pop-up toasts) is now fully localized across all 11 languages (RU, EN, UK, ZH, JA, KO, ES, PT-BR, TR, DE, FR).\n• Server AI agent now strictly replies and titles proposed fixes in the app's active UI language.\n• Added built-in 'Privacy / Source' inspector in the Support header: direct links to open-source server & client code on GitHub + live preview of the exact last JSON payload sent (verifying requests go straight to Google API with zero third-party telemetry).\n• Added automatic self-restart of AMD BC-160 Software after applying updates (from v4.2.6 onward, no manual restart required).\n• Includes all v4.1.1–v4.2.5 fixes.",
+  "release_url": "https://github.com/Ex1ze4456/AMD-BC160-Driver-All-in-One/releases/tag/v4.2.7",
+  "changelog_ru": "• Обновление v4.2.7 — обновлённый адаптивный интерфейс AMD BC-160 Software и фикс зависаний Intel UHD / Hybrid SDMA:\n• Разгружена верхняя шапка приложения (5 вкладок вместо 8): «Проверка ПК», «Бэкапы» и «Аудит» перенесены в аккуратные подвкладки внутри раздела «ИНСТРУМЕНТЫ».\n• Добавлено свободное изменение размера окна за любые края и углы + кнопка «Развернуть / На весь экран» (также двойной клик по шапке и F11) с сохранением размера и полностью адаптивной вёрсткой всех вкладок на всех 11 языках.\n• Фикс зависаний Hybrid Mode (Intel UHD / Win11 26H2+ в DX11 и DX12): переведён KMD_BackingStoreMgrEnabled=0 на ключе адаптера и службе amduw23g-206915-0f6fb46c (как в 24.Q4 Pro / 2210 — устраняет блокировку NtGdiDdDDIDestroyAllocation2 и утечку VRAM) + отключён power/clock gating и preemption движка копирования SDMA (DisableDrmdmaPowerGating, DisableDrmdmaMGCG, DisableSdmaMGCG, DisableSdmaMGLS, KMD_EnableContextBasedPowerManagement=0, KMD_EnableSDMAPreemption=0, KMD_EnableSdmaRefetchPageBugWA=1).\n• В папку Tools добавлен безопасный A/B тестер BC160_Hybrid_SDMA_AB_Test.bat (с бэкапом и откатом в 1 клик) для глубокой проверки гибридных систем.\n• Включены все исправления v4.1.1–v4.2.6.",
+  "changelog_en": "• Release v4.2.7 — redesigned resizable/full-screen AMD BC-160 Software UI & Intel UHD / Hybrid SDMA anti-deadlock fix:\n• De-cluttered top navigation bar (5 tabs instead of 8): PC Readiness, Backups, and Audit are now organized as clean sub-tabs inside TOOLS.\n• Added full edge/corner window resizing and Maximize / Full-Screen support (title-bar button, double-click header, or F11) with remembered bounds and responsive layouts across every page in all 11 languages.\n• Intel UHD / Hybrid Mode SDMA Copy-Engine Anti-Deadlock Fix (Win11 26H2+ DX11 & DX12): sets KMD_BackingStoreMgrEnabled=0 across both the BC-160 adapter Class key and amduw23g-206915-0f6fb46c service (matching official 24.Q4 Pro / 2210 to prevent NtGdiDdDDIDestroyAllocation2 VRAM deadlocks) and disables SDMA/DRMDMA power/clock gating & preemption (DisableDrmdmaPowerGating, DisableDrmdmaMGCG, DisableSdmaMGCG, DisableSdmaMGLS, KMD_EnableContextBasedPowerManagement=0, KMD_EnableSDMAPreemption=0, KMD_EnableSdmaRefetchPageBugWA=1).\n• Bundled Tools\\BC160_Hybrid_SDMA_AB_Test.bat (1-click backup & rollback A/B tester) for hybrid systems.\n• Includes all v4.1.1–v4.2.6 fixes.",
   "delta": {
     "min_from_version": "4.1.0",
     "requires_offline": false,
-    "fsr4_url": "https://github.com/Ex1ze4456/AMD-BC160-Driver-All-in-One/releases/download/v4.2.6/BC160-v4.2.6-Hotfix-Patch.zip",
-    "fsr4_sha256": "465A1A8414AA737EB9092243EA73A23F6A2115A2295F57671B17FCBE6E56768E",
-    "fsr4_size": 23029896,
-    "clean_url": "https://github.com/Ex1ze4456/AMD-BC160-Driver-All-in-One/releases/download/v4.2.6/BC160-v4.2.6-Hotfix-Patch.zip",
-    "clean_sha256": "465A1A8414AA737EB9092243EA73A23F6A2115A2295F57671B17FCBE6E56768E",
-    "clean_size": 23029896
+    "fsr4_url": "https://github.com/Ex1ze4456/AMD-BC160-Driver-All-in-One/releases/download/v4.2.7/BC160-v4.2.7-Hotfix-Patch.zip",
+    "fsr4_sha256": "29EF539FB9A6008A59B8037A71885CC91050300AB190BF9B6E0E6C3B64516DF0",
+    "fsr4_size": 23548407,
+    "clean_url": "https://github.com/Ex1ze4456/AMD-BC160-Driver-All-in-One/releases/download/v4.2.7/BC160-v4.2.7-Hotfix-Patch.zip",
+    "clean_sha256": "29EF539FB9A6008A59B8037A71885CC91050300AB190BF9B6E0E6C3B64516DF0",
+    "clean_size": 23548407
   },
   "full": {
     "requires_offline": true,
-    "fsr4_url": "https://github.com/Ex1ze4456/AMD-BC160-Driver-All-in-One/releases/download/v4.2.6/BC160-WHQL-AllInOne-26.12.1-Native-v4.2.6.7z",
-    "fsr4_sha256": "92CE57EB35379B61DE9C371E3FBEF7FCD92582613AC06E9B42A22435FB78C894",
-    "fsr4_size": 1033280582,
-    "clean_url": "https://github.com/Ex1ze4456/AMD-BC160-Driver-All-in-One/releases/download/v4.2.6/BC160-WHQL-AllInOne-26.12.1-Native-v4.2.6.7z",
-    "clean_sha256": "92CE57EB35379B61DE9C371E3FBEF7FCD92582613AC06E9B42A22435FB78C894",
-    "clean_size": 1033280582
+    "fsr4_url": "https://github.com/Ex1ze4456/AMD-BC160-Driver-All-in-One/releases/download/v4.2.7/BC160-WHQL-AllInOne-26.12.1-Native-v4.2.7.7z",
+    "fsr4_sha256": "B65F5C4181B27B250914325208E980E09293850A8F147AFE72143662417A08B3",
+    "fsr4_size": 1033358561,
+    "clean_url": "https://github.com/Ex1ze4456/AMD-BC160-Driver-All-in-One/releases/download/v4.2.7/BC160-WHQL-AllInOne-26.12.1-Native-v4.2.7.7z",
+    "clean_sha256": "B65F5C4181B27B250914325208E980E09293850A8F147AFE72143662417A08B3",
+    "clean_size": 1033358561
   },
   "log_upload_url": "https://bc160-log-relay.vercel.app/api/upload",
   "log_upload_urls": [

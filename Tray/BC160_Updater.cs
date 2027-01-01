@@ -310,7 +310,7 @@ namespace BC160Updater
     // =========================================================================
     internal sealed class LocalStatus
     {
-        public string PackageVersion = "4.2.6";
+        public string PackageVersion = "4.2.7";
         public string Edition        = "FSR4-Auto";
         public string BcKeyIndex     = "";
         public string BcKeyPath      = "";
@@ -1758,7 +1758,7 @@ namespace BC160Updater
                 {
                     var req = (HttpWebRequest)WebRequest.Create(url.Trim());
                     req.Method = "POST";
-                    req.UserAgent = "BC160-Updater/4.2.5";
+                    req.UserAgent = "BC160-Updater/4.2.7";
                     req.ContentType = "application/json; charset=utf-8";
                     req.Timeout = 25000;
                     req.ContentLength = payload.Length;
@@ -1966,9 +1966,134 @@ namespace BC160Updater
             if (c.IsHandleCreated) { try { SetWindowTheme(c.Handle, "DarkMode_Explorer", null); } catch { } }
         }
 
-        private const int WM_NCLBUTTONDOWN = 0xA1;
-        private const int HT_CAPTION = 0x2;
-        private const int WM_SHOWWINDOW = 0x0018;
+        private const int WM_GETMINMAXINFO = 0x0024;
+        private const int WM_SETCURSOR     = 0x0020;
+        private const int WM_NCLBUTTONDOWN = 0x00A1;
+        private const int WM_MOUSEMOVE     = 0x0200;
+        private const int WM_LBUTTONDOWN   = 0x0201;
+        private const int WM_SHOWWINDOW    = 0x0018;
+
+        private const int HT_CAPTION     = 2;
+        private const int HT_LEFT        = 10;
+        private const int HT_RIGHT       = 11;
+        private const int HT_TOP         = 12;
+        private const int HT_TOPLEFT     = 13;
+        private const int HT_TOPRIGHT    = 14;
+        private const int HT_BOTTOM      = 15;
+        private const int HT_BOTTOMLEFT  = 16;
+        private const int HT_BOTTOMRIGHT = 17;
+
+        private const int WS_MINIMIZEBOX = 0x00020000;
+        private const int WS_MAXIMIZEBOX = 0x00010000;
+        private const int WS_SYSMENU     = 0x00080000;
+
+        private const int TAB_UPDATES = 0;
+        private const int TAB_TOOLS   = 1;
+        private const int TAB_SYSTEM  = 2;
+        private const int TAB_SUPPORT = 3;
+        private const int TAB_LANG    = 4;
+
+        private const int SUB_UTILITIES = 0;
+        private const int SUB_READINESS = 1;
+        private const int SUB_BACKUPS   = 2;
+        private const int SUB_AUDIT     = 3;
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct POINT_API { public int X, Y; }
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct MINMAXINFO
+        {
+            public POINT_API ptReserved;
+            public POINT_API ptMaxSize;
+            public POINT_API ptMaxPosition;
+            public POINT_API ptMinTrackSize;
+            public POINT_API ptMaxTrackSize;
+        }
+
+        private sealed class BorderResizeFilter : IMessageFilter
+        {
+            private readonly MainForm _form;
+            public BorderResizeFilter(MainForm form) { _form = form; }
+
+            public bool PreFilterMessage(ref Message m)
+            {
+                if (_form == null || _form.IsDisposed || !_form.Visible || _form.WindowState != FormWindowState.Normal)
+                    return false;
+                if (m.Msg != WM_MOUSEMOVE && m.Msg != WM_SETCURSOR && m.Msg != WM_LBUTTONDOWN)
+                    return false;
+
+                Control c = Control.FromHandle(m.HWnd);
+                if (c == null || c.FindForm() != _form) return false;
+
+                Point cp = _form.PointToClient(Control.MousePosition);
+                int ht = _form.GetResizeHitTest(cp);
+                if (ht == 0) return false;
+
+                if (m.Msg == WM_LBUTTONDOWN)
+                {
+                    ReleaseCapture();
+                    SendMessage(_form.Handle, WM_NCLBUTTONDOWN, ht, 0);
+                    return true;
+                }
+                if (Control.MouseButtons == MouseButtons.None)
+                {
+                    Cursor cur = CursorForHitTest(ht);
+                    if (cur != null)
+                    {
+                        Cursor.Current = cur;
+                        if (m.Msg == WM_SETCURSOR) return true;
+                    }
+                }
+                return false;
+            }
+
+            private static Cursor CursorForHitTest(int ht)
+            {
+                switch (ht)
+                {
+                    case HT_LEFT:
+                    case HT_RIGHT:       return Cursors.SizeWE;
+                    case HT_TOP:
+                    case HT_BOTTOM:      return Cursors.SizeNS;
+                    case HT_TOPLEFT:
+                    case HT_BOTTOMRIGHT: return Cursors.SizeNWSE;
+                    case HT_TOPRIGHT:
+                    case HT_BOTTOMLEFT:  return Cursors.SizeNESW;
+                    default:             return null;
+                }
+            }
+        }
+
+        private sealed class ResizeGripControl : Control
+        {
+            private bool _hover;
+            public ResizeGripControl()
+            {
+                SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer, true);
+                Size = new Size(14, 14);
+                BackColor = Theme.BgWindow;
+                Cursor = Cursors.SizeNWSE;
+            }
+            protected override void OnMouseEnter(EventArgs e) { _hover = true; Invalidate(); base.OnMouseEnter(e); }
+            protected override void OnMouseLeave(EventArgs e) { _hover = false; Invalidate(); base.OnMouseLeave(e); }
+            protected override void OnPaint(PaintEventArgs e)
+            {
+                var g = e.Graphics;
+                g.Clear(Theme.BgWindow);
+                Color col = _hover ? Theme.AmdRed : Theme.BorderLight;
+                using (var br = new SolidBrush(col))
+                {
+                    // Subtle 3-step diagonal Adrenalin grip dots
+                    g.FillRectangle(br, 10, 10, 2, 2);
+                    g.FillRectangle(br, 6,  10, 2, 2);
+                    g.FillRectangle(br, 10, 6,  2, 2);
+                    g.FillRectangle(br, 2,  10, 2, 2);
+                    g.FillRectangle(br, 6,  6,  2, 2);
+                    g.FillRectangle(br, 10, 2,  2, 2);
+                }
+            }
+        }
 
         private readonly bool _startInTray;
         private bool _allowVisible = true;
@@ -1978,6 +2103,11 @@ namespace BC160Updater
         private readonly uint _wmWake;
         private bool _forceExit;
         private int _activeTab;
+        private int _activeToolsSub;
+        private bool _uiBuilt;
+        private Rectangle _lastNormalBounds;
+        private BorderResizeFilter _resizeFilter;
+        private ResizeGripControl _resizeGrip;
         private readonly List<Action> _i18n = new List<Action>();
         private readonly List<FlatButton> _langBtns = new List<FlatButton>();
         private Label _lblLangActive;
@@ -2000,24 +2130,32 @@ namespace BC160Updater
         private System.Windows.Forms.Timer _bgTimer;
         private System.Windows.Forms.Timer _compatTimer;
 
-        // Top nav controls
+        // Top nav controls (5 clean top-level tabs)
         private Panel _header;
-        private Label _lblBrand, _tabUpdates, _tabReady, _tabTools, _tabBackups, _tabVerify, _tabSystem, _tabSendLog, _tabLang;
+        private Label _lblBrand, _tabUpdates, _tabTools, _tabSystem, _tabSendLog, _tabLang;
         private Panel _tabUnderline;
-        private Button _btnMin, _btnClose;
+        private Button _btnMin, _btnMax, _btnClose;
+
+        // Tools sub-navigation bar (Utilities / Readiness / Backups / Audit)
+        private Panel _pageToolsHub, _toolsSubBar, _toolsSubContent, _subTabUnderline;
+        private Label _subTabUtil, _subTabReady, _subTabBackups, _subTabVerify;
 
         // Pages
         private Panel _pageUpdates, _pageReady, _pageTools, _pageBackups, _pageVerify, _pageSystem, _pageSendLog, _pageLang;
 
         // Readiness tab controls
         private ReadinessReport _readyReport;
-        private SharpPanel _readyBanner;
+        private SharpPanel _readyBanner, _readyListHost;
         private Label _lblReadyVerdict, _lblReadyStats;
         private FlatButton _btnReadyRecheck, _btnReadyFix, _btnReadyCopy;
         private ListBox _lbReady;
         private bool _readyLoading;
+        private int _lastReadyWidth;
 
         // Support Chat tab controls
+        private SharpPanel _supCardLeft, _supCardRight, _supTgBox, _supInputBox;
+        private Panel _supSepBottom;
+        private Label _supLblTg;
         private TextBox _txtContact, _txtAiInput;
         private ChatFeedControl _chatFeed;
         private ChatHistoryListControl _chatHistoryList;
@@ -2033,25 +2171,32 @@ namespace BC160Updater
         private bool _aiBusy = false;
 
         // Updates tab controls
-        private Label _lblUpdBannerTitle, _lblUpdBannerSub, _lblUpdProgress;
-        private SharpPanel _cardUpdate;
+        private Label _lblUpdBannerTitle, _lblUpdBannerSub, _lblUpdProgress, _updLblChgHdr, _updLblDirHdr;
+        private SharpPanel _updCardCfg, _updCardPrefs, _cardUpdate, _updChgBox, _updDirBox;
         private TextBox _txtChangelog, _txtInstallDir;
         private FlatProgressBar _pbDownload;
         private FlatButton _btnPrimaryAction, _btnCheckNow, _btnOpenGitHub, _btnBrowseDir;
         private Panel _kvConfigPanel;
         private AdrenalinToggle _togAutostart, _togNotify, _togAutoBackup, _togDesktopMenu;
+        private readonly List<Tuple<Label, AdrenalinToggle, int>> _updToggleRows = new List<Tuple<Label, AdrenalinToggle, int>>();
 
         // Tools tab controls
+        private SharpPanel _toolsCardMaint, _toolsCardModes, _toolsCardFsr, _toolsLogBox;
+        private readonly List<Tuple<Label, FlatButton, Panel, int>> _toolsMaintRows = new List<Tuple<Label, FlatButton, Panel, int>>();
+        private readonly List<Tuple<Label, Label, Label, AdrenalinToggle, Panel, int>> _toolsModeRows = new List<Tuple<Label, Label, Label, AdrenalinToggle, Panel, int>>();
         private AdrenalinToggle _dtHybrid, _dtMpo, _dtBootWake;
         private Label _stHybrid, _stMpo, _stBootWake, _lblFsrHeader, _lblToolsStatus;
         private FlatButton _btnToolFsrNavi12, _btnToolFsrLite, _btnToolFsrFull, _btnToolFsrStock, _btnToolScanGames, _btnToolAddGame;
         private TextBox _txtToolsLog;
 
         // Verify tab controls
+        private SharpPanel _verBar, _verBox;
         private TextBox _txtVerifyLog;
-        private FlatButton _btnVerifyEac, _btnVerifyDiag;
+        private FlatButton _btnVerifyEac, _btnVerifyDiag, _verBtnToSend, _verBtnOpenLogs;
 
         // Backups tab controls
+        private SharpPanel _bakActionBar, _bakCfgBar, _bakDirBox, _bakValBox, _bakListHost, _bakLogBox;
+        private Label _bakLblDir, _bakLblMax, _bakLblLog;
         private ListView _lvBackups;
         private FlatButton _btnCreateBackup, _btnRestoreBackup, _btnDeleteBackup, _btnOpenBackupDir;
         private FlatButton _btnBrowseBackupDir, _btnMaxBakMinus, _btnMaxBakPlus;
@@ -2059,8 +2204,14 @@ namespace BC160Updater
         private Label _lblMaxBackupsVal;
 
         // System tab controls
+        private SharpPanel _sysCard, _sysBox;
         private TextBox _txtSysInfo;
         private FlatButton _btnRefreshSys, _btnOpenCustomDir;
+
+        // Language tab controls
+        private SharpPanel _langCard;
+        private Label _langLblSub;
+        private Panel _langSep;
 
         // State
         private LocalStatus _local;
@@ -2078,12 +2229,19 @@ namespace BC160Updater
 
             FormBorderStyle = FormBorderStyle.None;
             StartPosition   = FormStartPosition.CenterScreen;
-            Size            = new Size(980, 630);
+            MinimumSize     = new Size(940, 620);
+            int savedW      = Engine.GetIntPref("WinW", 1020);
+            int savedH      = Engine.GetIntPref("WinH", 668);
+            Rectangle wa    = Screen.PrimaryScreen.WorkingArea;
+            savedW          = Math.Max(MinimumSize.Width,  Math.Min(wa.Width  - 20, savedW));
+            savedH          = Math.Max(MinimumSize.Height, Math.Min(wa.Height - 20, savedH));
+            Size            = new Size(savedW, savedH);
             BackColor       = Theme.BgWindow;
             ForeColor       = Theme.TextPrimary;
             Font            = Theme.FontBody;
             Text            = "AMD BC-160 Software";
             DoubleBuffered  = true;
+            KeyPreview      = true;
 
             _icoIdle   = CreateSharpIcon(Theme.BgHeader, Theme.AmdRed, "BC");
             _icoUpdate = CreateSharpIcon(Theme.AmdRed, Color.White, "UP");
@@ -2092,18 +2250,35 @@ namespace BC160Updater
             BuildTray();
             BuildHeader();
             BuildUpdatesPage();
-            BuildReadinessPage();
-            BuildToolsPage();
-            BuildBackupsPage();
-            BuildVerifyPage();
+            BuildToolsHubPage();
             BuildSystemPage();
             BuildSendLogPage();
             BuildLanguagePage();
 
+            _resizeGrip = new ResizeGripControl();
+            _resizeGrip.MouseDown += (s, e) =>
+            {
+                if (e.Button == MouseButtons.Left && WindowState == FormWindowState.Normal)
+                {
+                    ReleaseCapture();
+                    SendMessage(Handle, WM_NCLBUTTONDOWN, HT_BOTTOMRIGHT, 0);
+                }
+            };
+            Controls.Add(_resizeGrip);
+
+            _resizeFilter = new BorderResizeFilter(this);
+            Application.AddMessageFilter(_resizeFilter);
+
+            _uiBuilt = true;
             SetLanguage(Loc.Current);
-            SwitchTab(0);
+            SwitchToolsSubTab(SUB_UTILITIES);
+            SwitchTab(TAB_UPDATES);
+            LayoutAll();
             RefreshLocalState();
             RefreshBackupList();
+
+            if (!startInTray && Engine.GetBoolPref("WinMax", false))
+                WindowState = FormWindowState.Maximized;
 
             // Background update checker timer (every 6 hours + initial check after 12s in tray or 1s in GUI)
             _bgTimer = new System.Windows.Forms.Timer();
@@ -2158,11 +2333,168 @@ namespace BC160Updater
             base.SetVisibleCore(value);
         }
 
+        protected override CreateParams CreateParams
+        {
+            get
+            {
+                CreateParams cp = base.CreateParams;
+                cp.Style |= WS_MINIMIZEBOX | WS_MAXIMIZEBOX | WS_SYSMENU;
+                return cp;
+            }
+        }
+
+        private int GetResizeHitTest(Point cp)
+        {
+            if (WindowState != FormWindowState.Normal) return 0;
+            int w = ClientSize.Width;
+            int h = ClientSize.Height;
+            if (cp.X < 0 || cp.Y < 0 || cp.X > w || cp.Y > h) return 0;
+
+            const int edge = 6;
+            const int corner = 14;
+
+            // Keep top-right window close/max/min buttons easily clickable (only outer 3px rim resizes there)
+            if (cp.Y < 48 && cp.X >= w - 144)
+            {
+                if (cp.Y <= 3 && cp.X >= w - 4) return HT_TOPRIGHT;
+                if (cp.Y <= 3) return HT_TOP;
+                if (cp.X >= w - 3) return HT_RIGHT;
+                return 0;
+            }
+
+            bool left   = cp.X < edge;
+            bool right  = cp.X >= w - edge;
+            bool top    = cp.Y < edge;
+            bool bottom = cp.Y >= h - edge;
+
+            if (cp.X < corner && cp.Y < corner) return HT_TOPLEFT;
+            if (cp.X >= w - corner && cp.Y < corner) return HT_TOPRIGHT;
+            if (cp.X < corner && cp.Y >= h - corner) return HT_BOTTOMLEFT;
+            if (cp.X >= w - corner && cp.Y >= h - corner) return HT_BOTTOMRIGHT;
+
+            if (left)   return HT_LEFT;
+            if (right)  return HT_RIGHT;
+            if (top)    return HT_TOP;
+            if (bottom) return HT_BOTTOM;
+            return 0;
+        }
+
+        private void ToggleMaximize()
+        {
+            if (WindowState == FormWindowState.Maximized)
+            {
+                WindowState = FormWindowState.Normal;
+                if (_lastNormalBounds.Width >= MinimumSize.Width && _lastNormalBounds.Height >= MinimumSize.Height)
+                    Bounds = _lastNormalBounds;
+            }
+            else
+            {
+                if (WindowState == FormWindowState.Normal)
+                    _lastNormalBounds = Bounds;
+                Screen scr = Screen.FromHandle(Handle);
+                MaximizedBounds = new Rectangle(
+                    scr.WorkingArea.Left - scr.Bounds.Left,
+                    scr.WorkingArea.Top  - scr.Bounds.Top,
+                    scr.WorkingArea.Width,
+                    scr.WorkingArea.Height);
+                WindowState = FormWindowState.Maximized;
+            }
+            if (_btnMax != null) _btnMax.Invalidate();
+            LayoutAll();
+        }
+
+        private void HandleHeaderMouseDown(MouseEventArgs e, Control src)
+        {
+            if (e.Button != MouseButtons.Left) return;
+            if (e.Clicks == 2)
+            {
+                ToggleMaximize();
+                return;
+            }
+            if (WindowState == FormWindowState.Maximized)
+            {
+                Point formPt = PointToClient(src.PointToScreen(e.Location));
+                double ratio = (double)formPt.X / Math.Max(1, Width);
+                WindowState = FormWindowState.Normal;
+                if (_lastNormalBounds.Width >= MinimumSize.Width && _lastNormalBounds.Height >= MinimumSize.Height)
+                    Size = _lastNormalBounds.Size;
+                Point cur = Cursor.Position;
+                Location = new Point(cur.X - (int)(Width * ratio), Math.Max(0, cur.Y - Math.Min(40, formPt.Y)));
+                if (_btnMax != null) _btnMax.Invalidate();
+                LayoutAll();
+            }
+            ReleaseCapture();
+            SendMessage(Handle, WM_NCLBUTTONDOWN, HT_CAPTION, 0);
+        }
+
+        protected override void OnKeyDown(KeyEventArgs e)
+        {
+            if (e.KeyCode == Keys.F11)
+            {
+                ToggleMaximize();
+                e.Handled = true;
+                return;
+            }
+            base.OnKeyDown(e);
+        }
+
+        protected override void OnResize(EventArgs e)
+        {
+            base.OnResize(e);
+            if (!_uiBuilt || WindowState == FormWindowState.Minimized) return;
+            if (WindowState == FormWindowState.Normal && Width >= MinimumSize.Width && Height >= MinimumSize.Height)
+                _lastNormalBounds = Bounds;
+            if (_btnMax != null) _btnMax.Invalidate();
+            LayoutAll();
+        }
+
+        protected override void OnResizeEnd(EventArgs e)
+        {
+            base.OnResizeEnd(e);
+            SaveWindowBounds();
+        }
+
+        private void SaveWindowBounds()
+        {
+            try
+            {
+                bool isMax = (WindowState == FormWindowState.Maximized);
+                Engine.SetBoolPref("WinMax", isMax);
+                Rectangle b = isMax ? _lastNormalBounds : Bounds;
+                if (b.Width >= MinimumSize.Width && b.Height >= MinimumSize.Height)
+                {
+                    Engine.SetIntPref("WinW", b.Width);
+                    Engine.SetIntPref("WinH", b.Height);
+                }
+            }
+            catch { }
+        }
+
         protected override void WndProc(ref Message m)
         {
             if (_wmWake != 0 && (uint)m.Msg == _wmWake)
             {
                 BringToFrontWindow();
+                return;
+            }
+            if (m.Msg == WM_GETMINMAXINFO)
+            {
+                base.WndProc(ref m);
+                try
+                {
+                    var mmi = (MINMAXINFO)Marshal.PtrToStructure(m.LParam, typeof(MINMAXINFO));
+                    Screen scr = Screen.FromHandle(Handle);
+                    Rectangle wa = scr.WorkingArea;
+                    Rectangle ma = scr.Bounds;
+                    mmi.ptMaxPosition.X  = wa.Left - ma.Left;
+                    mmi.ptMaxPosition.Y  = wa.Top  - ma.Top;
+                    mmi.ptMaxSize.X      = wa.Width;
+                    mmi.ptMaxSize.Y      = wa.Height;
+                    mmi.ptMinTrackSize.X = MinimumSize.Width  > 0 ? MinimumSize.Width  : 940;
+                    mmi.ptMinTrackSize.Y = MinimumSize.Height > 0 ? MinimumSize.Height : 620;
+                    Marshal.StructureToPtr(mmi, m.LParam, true);
+                }
+                catch { }
                 return;
             }
             if (m.Msg == WM_SHOWWINDOW && m.WParam != IntPtr.Zero && !_allowVisible)
@@ -2176,8 +2508,11 @@ namespace BC160Updater
         protected override void OnPaint(PaintEventArgs e)
         {
             base.OnPaint(e);
-            using (var pen = new Pen(Theme.BorderLight, 1))
-                e.Graphics.DrawRectangle(pen, 0, 0, Width - 1, Height - 1);
+            if (WindowState != FormWindowState.Maximized)
+            {
+                using (var pen = new Pen(Theme.BorderLight, 1))
+                    e.Graphics.DrawRectangle(pen, 0, 0, Width - 1, Height - 1);
+            }
         }
 
         private static Icon CreateSharpIcon(Color bg, Color accent, string text)
@@ -2208,19 +2543,19 @@ namespace BC160Updater
             menu.ShowImageMargin = false;
 
             _miOpen   = new ToolStripMenuItem(Loc.T("tray_open"), null, (s, e) => BringToFrontWindow());
-            _miCheck  = new ToolStripMenuItem(Loc.T("tray_check"), null, async (s, e) => { BringToFrontWindow(); SwitchTab(0); await CheckForUpdatesAsync(false); });
-            _miReady  = new ToolStripMenuItem(Loc.T("tab_ready"), null, (s, e) => { BringToFrontWindow(); SwitchTab(1); });
-            _miTools  = new ToolStripMenuItem(Loc.T("tab_tools"), null, (s, e) => { BringToFrontWindow(); SwitchTab(2); });
-            _miBackup = new ToolStripMenuItem(Loc.T("tab_backups"), null, (s, e) => { BringToFrontWindow(); SwitchTab(3); });
-            _miVerify = new ToolStripMenuItem(Loc.T("tab_verify"), null, (s, e) => { BringToFrontWindow(); SwitchTab(4); });
-            _miLog    = new ToolStripMenuItem(Loc.T("tab_sendlog"), null, (s, e) => { BringToFrontWindow(); SwitchTab(6); });
-            _miLang   = new ToolStripMenuItem(Loc.T("tab_lang"), null, (s, e) => { BringToFrontWindow(); SwitchTab(7); });
+            _miCheck  = new ToolStripMenuItem(Loc.T("tray_check"), null, async (s, e) => { BringToFrontWindow(); SwitchTab(TAB_UPDATES); await CheckForUpdatesAsync(false); });
+            _miTools  = new ToolStripMenuItem(Loc.T("tab_tools"), null, (s, e) => { BringToFrontWindow(); OpenToolsSubTab(SUB_UTILITIES); });
+            _miReady  = new ToolStripMenuItem(Loc.T("tab_ready"), null, (s, e) => { BringToFrontWindow(); OpenToolsSubTab(SUB_READINESS); });
+            _miBackup = new ToolStripMenuItem(Loc.T("tab_backups"), null, (s, e) => { BringToFrontWindow(); OpenToolsSubTab(SUB_BACKUPS); });
+            _miVerify = new ToolStripMenuItem(Loc.T("tab_verify"), null, (s, e) => { BringToFrontWindow(); OpenToolsSubTab(SUB_AUDIT); });
+            _miLog    = new ToolStripMenuItem(Loc.T("tab_sendlog"), null, (s, e) => { BringToFrontWindow(); SwitchTab(TAB_SUPPORT); });
+            _miLang   = new ToolStripMenuItem(Loc.T("tab_lang"), null, (s, e) => { BringToFrontWindow(); SwitchTab(TAB_LANG); });
             _miExit   = new ToolStripMenuItem(Loc.T("tray_exit"), null, (s, e) => { _forceExit = true; _tray.Visible = false; Application.Exit(); });
 
             menu.Items.Add(_miOpen);
             menu.Items.Add(_miCheck);
-            menu.Items.Add(_miReady);
             menu.Items.Add(_miTools);
+            menu.Items.Add(_miReady);
             menu.Items.Add(_miBackup);
             menu.Items.Add(_miVerify);
             menu.Items.Add(_miLog);
@@ -2236,7 +2571,7 @@ namespace BC160Updater
                 Visible = true
             };
             _tray.DoubleClick += (s, e) => BringToFrontWindow();
-            _tray.BalloonTipClicked += (s, e) => { BringToFrontWindow(); SwitchTab(0); };
+            _tray.BalloonTipClicked += (s, e) => { BringToFrontWindow(); SwitchTab(TAB_UPDATES); };
         }
 
         public void BringToFrontWindow()
@@ -2271,6 +2606,7 @@ namespace BC160Updater
 
         protected override void OnFormClosing(FormClosingEventArgs e)
         {
+            SaveWindowBounds();
             if (!_forceExit && e.CloseReason == CloseReason.UserClosing && Engine.GetBoolPref("AutostartTray", Engine.IsAutostartEnabled()))
             {
                 e.Cancel = true;
@@ -2279,6 +2615,7 @@ namespace BC160Updater
                 ShowInTaskbar = false;
                 return;
             }
+            if (_resizeFilter != null) { try { Application.RemoveMessageFilter(_resizeFilter); } catch { } _resizeFilter = null; }
             try { _exitEvent.Set(); } catch { }
             if (_tray != null) { _tray.Visible = false; _tray.Dispose(); }
             if (_icoIdle != null) _icoIdle.Dispose();
@@ -2315,7 +2652,7 @@ namespace BC160Updater
                 using (var pen = new Pen(Theme.Border, 1))
                     e.Graphics.DrawLine(pen, 0, 47, _header.Width, 47);
             };
-            _header.MouseDown += (s, e) => { if (e.Button == MouseButtons.Left) { ReleaseCapture(); SendMessage(Handle, WM_NCLBUTTONDOWN, HT_CAPTION, 0); } };
+            _header.MouseDown += (s, e) => HandleHeaderMouseDown(e, _header);
 
             _lblBrand = new Label
             {
@@ -2326,16 +2663,14 @@ namespace BC160Updater
                 Location  = new Point(62, 15),
                 BackColor = Color.Transparent
             };
-            _lblBrand.MouseDown += (s, e) => { if (e.Button == MouseButtons.Left) { ReleaseCapture(); SendMessage(Handle, WM_NCLBUTTONDOWN, HT_CAPTION, 0); } };
+            _lblBrand.MouseDown += (s, e) => HandleHeaderMouseDown(e, _lblBrand);
 
-            _tabUpdates  = K(MakeTabLabel("ОБНОВЛЕНИЯ", 136, 0), "tab_updates");
-            _tabReady    = K(MakeTabLabel("ПРОВЕРКА ПК", 240, 1), "tab_ready");
-            _tabTools    = K(MakeTabLabel("ИНСТРУМЕНТЫ", 372, 2), "tab_tools");
-            _tabBackups  = K(MakeTabLabel("БЭКАПЫ", 488, 3), "tab_backups");
-            _tabVerify   = K(MakeTabLabel("АУДИТ", 564, 4), "tab_verify");
-            _tabSystem   = K(MakeTabLabel("СИСТЕМА", 654, 5), "tab_system");
-            _tabSendLog  = K(MakeTabLabel("ПОДДЕРЖКА", 734, 6), "tab_sendlog");
-            _tabLang     = K(MakeTabLabel("ЯЗЫКИ", 790, 7), "tab_lang");
+            // Clean 5-tab top navigation bar (Readiness, Backups & Audit live inside Tools)
+            _tabUpdates = K(MakeTabLabel("ОБНОВЛЕНИЯ", 136, TAB_UPDATES), "tab_updates");
+            _tabTools   = K(MakeTabLabel("ИНСТРУМЕНТЫ", 260, TAB_TOOLS), "tab_tools");
+            _tabSystem  = K(MakeTabLabel("СИСТЕМА", 390, TAB_SYSTEM), "tab_system");
+            _tabSendLog = K(MakeTabLabel("ПОДДЕРЖКА", 490, TAB_SUPPORT), "tab_sendlog");
+            _tabLang    = K(MakeTabLabel("ЯЗЫКИ", 600, TAB_LANG), "tab_lang");
 
             _tabUnderline = new Panel
             {
@@ -2344,8 +2679,32 @@ namespace BC160Updater
                 Location  = new Point(136, 46)
             };
 
-            _btnMin = MakeCaptionBtn("—", Width - 94);
+            _btnMin = MakeCaptionBtn("—", Width - 140);
             _btnMin.Click += (s, e) => { WindowState = FormWindowState.Minimized; };
+
+            _btnMax = MakeCaptionBtn("", Width - 94);
+            _btnMax.Paint += (s, e) =>
+            {
+                var g = e.Graphics;
+                using (var pen = new Pen(Theme.TextPrimary, 1))
+                {
+                    if (WindowState == FormWindowState.Maximized)
+                    {
+                        // Crisp overlapping restore squares
+                        g.DrawRectangle(pen, 17, 20, 8, 8);
+                        g.DrawLine(pen, 20, 17, 28, 17);
+                        g.DrawLine(pen, 28, 17, 28, 25);
+                        g.DrawLine(pen, 20, 17, 20, 20);
+                        g.DrawLine(pen, 25, 25, 28, 25);
+                    }
+                    else
+                    {
+                        // Crisp single maximize square
+                        g.DrawRectangle(pen, 18, 18, 10, 10);
+                    }
+                }
+            };
+            _btnMax.Click += (s, e) => ToggleMaximize();
 
             _btnClose = MakeCaptionBtn("×", Width - 48);
             _btnClose.Font = new Font("Segoe UI", 13f, FontStyle.Regular);
@@ -2353,22 +2712,28 @@ namespace BC160Updater
             _btnClose.MouseLeave += (s, e) => _btnClose.BackColor = Theme.BgHeader;
             _btnClose.Click += (s, e) => Close();
 
-            _header.Controls.AddRange(new Control[] { _lblBrand, _tabUpdates, _tabReady, _tabTools, _tabBackups, _tabVerify, _tabSystem, _tabSendLog, _tabLang, _tabUnderline, _btnMin, _btnClose });
+            _header.Controls.AddRange(new Control[] { _lblBrand, _tabUpdates, _tabTools, _tabSystem, _tabSendLog, _tabLang, _tabUnderline, _btnMin, _btnMax, _btnClose });
             Controls.Add(_header);
             LayoutHeaderTabs();
         }
 
         private void LayoutHeaderTabs()
         {
-            if (_lblBrand == null || _tabUpdates == null) return;
-            int x = _lblBrand.Left + _lblBrand.PreferredWidth + 18;
-            Label[] tabs = { _tabUpdates, _tabReady, _tabTools, _tabBackups, _tabVerify, _tabSystem, _tabSendLog, _tabLang };
-            int maxRight = Width - 100;
+            if (_header == null || _lblBrand == null || _tabUpdates == null) return;
+            int hw = _header.Width;
+            if (_btnClose != null) _btnClose.Location = new Point(hw - 46, 0);
+            if (_btnMax   != null) _btnMax.Location   = new Point(hw - 92, 0);
+            if (_btnMin   != null) _btnMin.Location   = new Point(hw - 138, 0);
+
+            int x = _lblBrand.Left + _lblBrand.PreferredWidth + 24;
+            Label[] tabs = { _tabUpdates, _tabTools, _tabSystem, _tabSendLog, _tabLang };
+            int maxRight = hw - 150;
             foreach (var tb in tabs) tb.Font = Theme.FontTab;
-            int gap = 15;
+            int gap = 22;
             int totalW = 0;
             foreach (var tb in tabs) totalW += tb.PreferredWidth;
-            if (x + totalW + gap * (tabs.Length - 1) > maxRight) gap = 11;
+            if (x + totalW + gap * (tabs.Length - 1) > maxRight) gap = 16;
+            if (x + totalW + gap * (tabs.Length - 1) > maxRight) gap = 12;
             if (x + totalW + gap * (tabs.Length - 1) > maxRight)
             {
                 foreach (var tb in tabs) tb.Font = Theme.FontSection;
@@ -2376,7 +2741,6 @@ namespace BC160Updater
                 foreach (var tb in tabs) totalW += tb.PreferredWidth;
                 gap = 10;
             }
-            if (x + totalW + gap * (tabs.Length - 1) > maxRight) gap = 7;
             foreach (var tb in tabs)
             {
                 tb.Location = new Point(x, 16);
@@ -2413,6 +2777,8 @@ namespace BC160Updater
             UpdateLangButtons();
             RefreshSupportLocalization();
             LayoutHeaderTabs();
+            LayoutToolsSubTabs();
+            if (_uiBuilt) LayoutAll();
             if (_local != null) RefreshLocalState();
             if (_readyReport != null) RenderReadinessReport();
             if (_remote != null && string.IsNullOrEmpty(_remote.ErrorMessage))
@@ -2462,10 +2828,17 @@ namespace BC160Updater
             return b;
         }
 
+        private void OpenToolsSubTab(int subIdx)
+        {
+            SwitchToolsSubTab(subIdx);
+            SwitchTab(TAB_TOOLS);
+        }
+
         private void SwitchTab(int idx)
         {
+            if (idx < 0 || idx > TAB_LANG) idx = TAB_UPDATES;
             _activeTab = idx;
-            Panel[] pages = { _pageUpdates, _pageReady, _pageTools, _pageBackups, _pageVerify, _pageSystem, _pageSendLog, _pageLang };
+            Panel[] pages = { _pageUpdates, _pageToolsHub, _pageSystem, _pageSendLog, _pageLang };
             SuspendLayout();
             for (int i = 0; i < pages.Length; i++)
             {
@@ -2473,31 +2846,557 @@ namespace BC160Updater
             }
             ResumeLayout(true);
 
-            Panel activePage = pages[Math.Max(0, Math.Min(pages.Length - 1, idx))];
+            Panel activePage = pages[idx];
             if (activePage != null)
             {
                 activePage.BringToFront();
                 activePage.PerformLayout();
                 activePage.Invalidate(true);
             }
+            if (_resizeGrip != null && _resizeGrip.Visible) _resizeGrip.BringToFront();
 
-            _tabUpdates.ForeColor = idx == 0 ? Color.White : Theme.TextSecondary;
-            _tabReady.ForeColor   = idx == 1 ? Color.White : Theme.TextSecondary;
-            _tabTools.ForeColor   = idx == 2 ? Color.White : Theme.TextSecondary;
-            _tabBackups.ForeColor = idx == 3 ? Color.White : Theme.TextSecondary;
-            _tabVerify.ForeColor  = idx == 4 ? Color.White : Theme.TextSecondary;
-            _tabSystem.ForeColor  = idx == 5 ? Color.White : Theme.TextSecondary;
-            _tabSendLog.ForeColor = idx == 6 ? Color.White : Theme.TextSecondary;
-            _tabLang.ForeColor    = idx == 7 ? Color.White : Theme.TextSecondary;
+            _tabUpdates.ForeColor = idx == TAB_UPDATES ? Color.White : Theme.TextSecondary;
+            _tabTools.ForeColor   = idx == TAB_TOOLS   ? Color.White : Theme.TextSecondary;
+            _tabSystem.ForeColor  = idx == TAB_SYSTEM  ? Color.White : Theme.TextSecondary;
+            _tabSendLog.ForeColor = idx == TAB_SUPPORT ? Color.White : Theme.TextSecondary;
+            _tabLang.ForeColor    = idx == TAB_LANG    ? Color.White : Theme.TextSecondary;
 
-            Label[] tabs = { _tabUpdates, _tabReady, _tabTools, _tabBackups, _tabVerify, _tabSystem, _tabSendLog, _tabLang };
-            Label cur = tabs[Math.Max(0, Math.Min(tabs.Length - 1, idx))];
+            Label[] tabs = { _tabUpdates, _tabTools, _tabSystem, _tabSendLog, _tabLang };
+            Label cur = tabs[idx];
             _tabUnderline.Location = new Point(cur.Left, 46);
             _tabUnderline.Width    = cur.PreferredWidth;
 
-            if (idx == 1 && _readyReport == null && !_readyLoading) { var _ = RunReadinessCheckAsync(); }
-            if (idx == 2 || idx == 5) RefreshLocalState();
-            if (idx == 3) RefreshBackupList();
+            if (idx == TAB_TOOLS)
+            {
+                if (_activeToolsSub == SUB_READINESS && _readyReport == null && !_readyLoading) { var _ = RunReadinessCheckAsync(); }
+                if (_activeToolsSub == SUB_UTILITIES) RefreshLocalState();
+                if (_activeToolsSub == SUB_BACKUPS) RefreshBackupList();
+                LayoutToolsSubTabs();
+            }
+            if (idx == TAB_SYSTEM) RefreshLocalState();
+        }
+
+        // =====================================================================
+        // Tools Hub Container (Utilities / PC Readiness / Backups / Audit)
+        // =====================================================================
+        private void BuildToolsHubPage()
+        {
+            _pageToolsHub = new Panel { Location = new Point(1, 49), Size = new Size(Width - 2, Height - 50), BackColor = Theme.BgWindow, Visible = false };
+
+            _toolsSubBar = new Panel
+            {
+                Location  = new Point(0, 0),
+                Size      = new Size(_pageToolsHub.Width, 40),
+                BackColor = Color.FromArgb(22, 22, 22)
+            };
+            _toolsSubBar.Paint += (s, e) =>
+            {
+                using (var pen = new Pen(Theme.Border, 1))
+                    e.Graphics.DrawLine(pen, 0, _toolsSubBar.Height - 1, _toolsSubBar.Width, _toolsSubBar.Height - 1);
+            };
+
+            _subTabUtil    = K(MakeToolsSubTabLabel("УТИЛИТЫ",     20,  SUB_UTILITIES), "card_maint");
+            _subTabReady   = K(MakeToolsSubTabLabel("ПРОВЕРКА ПК", 110, SUB_READINESS), "tab_ready");
+            _subTabBackups = K(MakeToolsSubTabLabel("БЭКАПЫ",      230, SUB_BACKUPS),   "tab_backups");
+            _subTabVerify  = K(MakeToolsSubTabLabel("АУДИТ",       320, SUB_AUDIT),     "tab_verify");
+
+            _subTabUnderline = new Panel
+            {
+                Height    = 2,
+                BackColor = Theme.AmdRed,
+                Location  = new Point(20, 38)
+            };
+
+            _toolsSubBar.Controls.AddRange(new Control[] { _subTabUtil, _subTabReady, _subTabBackups, _subTabVerify, _subTabUnderline });
+
+            _toolsSubContent = new Panel
+            {
+                Location  = new Point(0, 40),
+                Size      = new Size(_pageToolsHub.Width, _pageToolsHub.Height - 40),
+                BackColor = Theme.BgWindow
+            };
+
+            BuildToolsPage(_toolsSubContent);
+            BuildReadinessPage(_toolsSubContent);
+            BuildBackupsPage(_toolsSubContent);
+            BuildVerifyPage(_toolsSubContent);
+
+            _pageToolsHub.Controls.Add(_toolsSubBar);
+            _pageToolsHub.Controls.Add(_toolsSubContent);
+            Controls.Add(_pageToolsHub);
+            LayoutToolsSubTabs();
+        }
+
+        private Label MakeToolsSubTabLabel(string text, int x, int subIdx)
+        {
+            var lbl = new Label
+            {
+                Text        = text,
+                Font        = Theme.FontSection,
+                ForeColor   = Theme.TextSecondary,
+                AutoSize    = true,
+                UseMnemonic = false,
+                Location    = new Point(x, 12),
+                Cursor      = Cursors.Hand,
+                BackColor   = Color.Transparent
+            };
+            lbl.Click += (s, e) => SwitchToolsSubTab(subIdx);
+            lbl.MouseEnter += (s, e) => { if (_activeToolsSub != subIdx) lbl.ForeColor = Theme.TextPrimary; };
+            lbl.MouseLeave += (s, e) => { if (_activeToolsSub != subIdx) lbl.ForeColor = Theme.TextSecondary; };
+            return lbl;
+        }
+
+        private void LayoutToolsSubTabs()
+        {
+            if (_toolsSubBar == null || _subTabUtil == null) return;
+            Label[] subs = { _subTabUtil, _subTabReady, _subTabBackups, _subTabVerify };
+            int x = 22;
+            int gap = 24;
+            int maxRight = Math.Max(400, _toolsSubBar.Width - 20);
+            int totalW = 0;
+            foreach (var tb in subs) totalW += tb.PreferredWidth;
+            if (x + totalW + gap * (subs.Length - 1) > maxRight) gap = 14;
+            foreach (var tb in subs)
+            {
+                tb.Location = new Point(x, 12);
+                x += tb.PreferredWidth + gap;
+            }
+            Label cur = subs[Math.Max(0, Math.Min(subs.Length - 1, _activeToolsSub))];
+            _subTabUnderline.Location = new Point(cur.Left, 38);
+            _subTabUnderline.Width    = cur.PreferredWidth;
+        }
+
+        private void SwitchToolsSubTab(int subIdx)
+        {
+            if (subIdx < 0 || subIdx > SUB_AUDIT) subIdx = SUB_UTILITIES;
+            _activeToolsSub = subIdx;
+            Panel[] subPages = { _pageTools, _pageReady, _pageBackups, _pageVerify };
+            if (_toolsSubContent != null) _toolsSubContent.SuspendLayout();
+            for (int i = 0; i < subPages.Length; i++)
+            {
+                if (subPages[i] != null) subPages[i].Visible = (i == subIdx);
+            }
+            if (_toolsSubContent != null) _toolsSubContent.ResumeLayout(true);
+
+            Panel activeSub = subPages[subIdx];
+            if (activeSub != null)
+            {
+                activeSub.BringToFront();
+                activeSub.PerformLayout();
+                activeSub.Invalidate(true);
+            }
+            if (_resizeGrip != null && _resizeGrip.Visible) _resizeGrip.BringToFront();
+
+            if (_subTabUtil    != null) _subTabUtil.ForeColor    = subIdx == SUB_UTILITIES ? Color.White : Theme.TextSecondary;
+            if (_subTabReady   != null) _subTabReady.ForeColor   = subIdx == SUB_READINESS ? Color.White : Theme.TextSecondary;
+            if (_subTabBackups != null) _subTabBackups.ForeColor = subIdx == SUB_BACKUPS   ? Color.White : Theme.TextSecondary;
+            if (_subTabVerify  != null) _subTabVerify.ForeColor  = subIdx == SUB_AUDIT     ? Color.White : Theme.TextSecondary;
+
+            LayoutToolsSubTabs();
+
+            if (subIdx == SUB_READINESS && _readyReport == null && !_readyLoading) { var _ = RunReadinessCheckAsync(); }
+            if (subIdx == SUB_UTILITIES && _local != null) RefreshLocalState();
+            if (subIdx == SUB_BACKUPS) RefreshBackupList();
+        }
+
+        // =====================================================================
+        // Responsive Layout Engine (Adapts all tabs to any size or full-screen)
+        // =====================================================================
+        private void LayoutAll()
+        {
+            if (!_uiBuilt) return;
+            int pad = (WindowState == FormWindowState.Maximized) ? 0 : 1;
+            int cw = ClientSize.Width - pad * 2;
+            int ch = ClientSize.Height - pad * 2;
+            if (cw < 400 || ch < 300) return;
+
+            SuspendLayout();
+
+            if (_header != null)
+            {
+                _header.Bounds = new Rectangle(pad, pad, cw, 48);
+                LayoutHeaderTabs();
+            }
+
+            Rectangle pageRect = new Rectangle(pad, pad + 48, cw, ch - 48);
+            Panel[] topPages = { _pageUpdates, _pageToolsHub, _pageSystem, _pageSendLog, _pageLang };
+            foreach (var p in topPages)
+            {
+                if (p != null) p.Bounds = pageRect;
+            }
+
+            LayoutUpdatesPage();
+            LayoutToolsHubPage();
+            LayoutSystemPage();
+            LayoutSupportPage();
+            LayoutLanguagePage();
+
+            if (_resizeGrip != null)
+            {
+                bool showGrip = (WindowState == FormWindowState.Normal);
+                _resizeGrip.Visible = showGrip;
+                if (showGrip)
+                {
+                    _resizeGrip.Location = new Point(ClientSize.Width - _resizeGrip.Width - 1, ClientSize.Height - _resizeGrip.Height - 1);
+                    _resizeGrip.BringToFront();
+                }
+            }
+
+            ResumeLayout(true);
+            Invalidate(false);
+        }
+
+        private void LayoutUpdatesPage()
+        {
+            if (_pageUpdates == null || _updCardCfg == null || _cardUpdate == null) return;
+            int pw = _pageUpdates.Width;
+            int ph = _pageUpdates.Height;
+            int m = 20, topM = 16, botM = 16, gap = 14;
+            int leftW = Math.Max(305, Math.Min(370, (int)(pw * 0.30)));
+            int prefsH = 198;
+            int cfgH = Math.Max(316, ph - topM - botM - 12 - prefsH);
+
+            _updCardCfg.Bounds = new Rectangle(m, topM, leftW, cfgH);
+            _kvConfigPanel.Bounds = new Rectangle(14, 38, leftW - 28, cfgH - 48);
+            LayoutKvRows(_kvConfigPanel);
+
+            _updCardPrefs.Bounds = new Rectangle(m, _updCardCfg.Bottom + 12, leftW, prefsH);
+            foreach (var row in _updToggleRows)
+            {
+                row.Item1.Bounds = new Rectangle(14, row.Item3, Math.Max(160, leftW - 74), 22);
+                row.Item2.Location = new Point(leftW - 52, row.Item3 + 1);
+            }
+
+            int rx = m + leftW + gap;
+            int rw = Math.Max(420, pw - rx - m);
+            int rh = Math.Max(460, ph - topM - botM);
+            _cardUpdate.Bounds = new Rectangle(rx, topM, rw, rh);
+
+            _lblUpdBannerTitle.Bounds = new Rectangle(20, 18, rw - 40, 28);
+            _lblUpdBannerSub.Bounds   = new Rectangle(20, 48, rw - 40, 20);
+            _updLblChgHdr.Location    = new Point(20, 82);
+
+            int btnY = rh - 54;
+            int ghW  = 114;
+            int chkW = Math.Max(155, Math.Min(210, (int)((rw - 40) * 0.27)));
+            _btnOpenGitHub.Bounds    = new Rectangle(rw - 20 - ghW, btnY, ghW, 36);
+            _btnCheckNow.Bounds      = new Rectangle(_btnOpenGitHub.Left - 12 - chkW, btnY, chkW, 36);
+            _btnPrimaryAction.Bounds = new Rectangle(20, btnY, Math.Max(180, _btnCheckNow.Left - 12 - 20), 36);
+
+            _lblUpdProgress.Bounds = new Rectangle(20, btnY - 36, rw - 40, 22);
+            _pbDownload.Bounds     = new Rectangle(20, btnY - 48, rw - 40, 6);
+
+            int dirY = btnY - 92;
+            int brW  = 104;
+            _btnBrowseDir.Bounds  = new Rectangle(rw - 20 - brW, dirY, brW, 30);
+            _updDirBox.Bounds     = new Rectangle(20, dirY, Math.Max(200, _btnBrowseDir.Left - 8 - 20), 30);
+            _txtInstallDir.Bounds = new Rectangle(8, 6, Math.Max(100, _updDirBox.Width - 16), 18);
+            _updLblDirHdr.Location = new Point(20, dirY - 20);
+
+            int chgH = Math.Max(100, _updLblDirHdr.Top - 10 - 104);
+            _updChgBox.Bounds    = new Rectangle(20, 104, rw - 40, chgH);
+            _txtChangelog.Bounds = new Rectangle(10, 10, Math.Max(100, _updChgBox.Width - 20), Math.Max(60, chgH - 20));
+        }
+
+        private static void LayoutKvRows(Panel host)
+        {
+            if (host == null || host.Controls.Count == 0) return;
+            int w = host.Width;
+            int keyW = Math.Max(110, Math.Min(145, (int)(w * 0.44)));
+            for (int i = 0; i + 2 < host.Controls.Count; i += 3)
+            {
+                var lk  = host.Controls[i];
+                var lv  = host.Controls[i + 1];
+                var sep = host.Controls[i + 2];
+                lk.Width  = keyW;
+                lv.Left   = keyW + 4;
+                lv.Width  = Math.Max(80, w - keyW - 4);
+                sep.Width = w;
+            }
+        }
+
+        private void LayoutToolsHubPage()
+        {
+            if (_pageToolsHub == null || _toolsSubBar == null || _toolsSubContent == null) return;
+            int pw = _pageToolsHub.Width;
+            int ph = _pageToolsHub.Height;
+            _toolsSubBar.Bounds = new Rectangle(0, 0, pw, 40);
+            LayoutToolsSubTabs();
+            _toolsSubContent.Bounds = new Rectangle(0, 40, pw, Math.Max(200, ph - 40));
+
+            Rectangle subRect = new Rectangle(0, 0, _toolsSubContent.Width, _toolsSubContent.Height);
+            if (_pageTools   != null) _pageTools.Bounds   = subRect;
+            if (_pageReady   != null) _pageReady.Bounds   = subRect;
+            if (_pageBackups != null) _pageBackups.Bounds = subRect;
+            if (_pageVerify  != null) _pageVerify.Bounds  = subRect;
+
+            LayoutToolsUtilitiesPage();
+            LayoutReadinessPage();
+            LayoutBackupsPage();
+            LayoutVerifyPage();
+        }
+
+        private void LayoutToolsUtilitiesPage()
+        {
+            if (_pageTools == null || _toolsCardMaint == null) return;
+            int sw = _pageTools.Width;
+            int sh = _pageTools.Height;
+            int m = 20, topM = 14, botM = 14, gap = 14;
+            int availW = Math.Max(500, sw - m * 2);
+
+            int topCardsH = 262;
+            int c1W = Math.Max(390, (int)((availW - gap) * 0.46));
+            int c2W = Math.Max(410, availW - gap - c1W);
+
+            _toolsCardMaint.Bounds = new Rectangle(m, topM, c1W, topCardsH);
+            int btnW = Math.Max(156, Math.Min(194, (int)(c1W * 0.37)));
+            foreach (var row in _toolsMaintRows)
+            {
+                row.Item2.Bounds = new Rectangle(c1W - 16 - btnW, row.Item4 + 4, btnW, 34);
+                row.Item1.Bounds = new Rectangle(16, row.Item4 + 4, Math.Max(160, row.Item2.Left - 24), 36);
+                if (row.Item3 != null) row.Item3.Bounds = new Rectangle(16, row.Item4 + 46, c1W - 32, 1);
+            }
+
+            _toolsCardModes.Bounds = new Rectangle(m + c1W + gap, topM, c2W, topCardsH);
+            foreach (var row in _toolsModeRows)
+            {
+                row.Item4.Location = new Point(c2W - 16 - 38, row.Item6 + 9);
+                row.Item3.Bounds   = new Rectangle(row.Item4.Left - 8 - 84, row.Item6 + 10, 84, 16);
+                int txtW = Math.Max(200, row.Item3.Left - 22);
+                row.Item1.Bounds   = new Rectangle(16, row.Item6, txtW, 18);
+                row.Item2.Bounds   = new Rectangle(16, row.Item6 + 18, txtW, 16);
+                if (row.Item5 != null) row.Item5.Bounds = new Rectangle(16, row.Item6 + 48, c2W - 32, 1);
+            }
+
+            int fsrY = topM + topCardsH + 12;
+            int fsrH = 92;
+            _toolsCardFsr.Bounds = new Rectangle(m, fsrY, availW, fsrH);
+            FlatButton[] fsrBtns = { _btnToolFsrNavi12, _btnToolFsrLite, _btnToolFsrFull, _btnToolFsrStock, _btnToolScanGames, _btnToolAddGame };
+            double[] weights = { 1.06, 0.92, 0.92, 0.84, 1.13, 1.13 };
+            double sumW = 6.0;
+            int bGap = 8;
+            int innerW = availW - 32 - bGap * (fsrBtns.Length - 1);
+            int bx = 16;
+            for (int i = 0; i < fsrBtns.Length; i++)
+            {
+                int bw = (i == fsrBtns.Length - 1) ? (availW - 16 - bx) : Math.Max(90, (int)Math.Round(innerW * (weights[i] / sumW)));
+                fsrBtns[i].Bounds = new Rectangle(bx, 40, bw, 36);
+                bx += bw + bGap;
+            }
+
+            int stY = fsrY + fsrH + 10;
+            _lblToolsStatus.Bounds = new Rectangle(m, stY, availW, 20);
+            int logY = stY + 24;
+            int logH = Math.Max(74, sh - logY - botM);
+            _toolsLogBox.Bounds = new Rectangle(m, logY, availW, logH);
+            _txtToolsLog.Bounds = new Rectangle(10, 8, Math.Max(100, availW - 20), Math.Max(40, logH - 16));
+        }
+
+        private void LayoutReadinessPage()
+        {
+            if (_pageReady == null || _readyBanner == null || _readyListHost == null) return;
+            int sw = _pageReady.Width;
+            int sh = _pageReady.Height;
+            int m = 20, topM = 14, botM = 14;
+            int availW = Math.Max(500, sw - m * 2);
+
+            _readyBanner.Bounds = new Rectangle(m, topM, availW, 70);
+            int copyW = 94, rechW = 122, fixW = 172;
+            _btnReadyCopy.Bounds    = new Rectangle(availW - 14 - copyW, 18, copyW, 34);
+            _btnReadyRecheck.Bounds = new Rectangle(_btnReadyCopy.Left - 8 - rechW, 18, rechW, 34);
+            _btnReadyFix.Bounds     = new Rectangle(_btnReadyRecheck.Left - 8 - fixW, 18, fixW, 34);
+            int textW = Math.Max(200, _btnReadyFix.Left - 28);
+            _lblReadyVerdict.Bounds = new Rectangle(18, 12, textW, 26);
+            _lblReadyStats.Bounds   = new Rectangle(18, 41, textW, 18);
+
+            int listY = topM + 70 + 12;
+            int listH = Math.Max(140, sh - listY - botM);
+            _readyListHost.Bounds = new Rectangle(m, listY, availW, listH);
+            _lbReady.Bounds       = new Rectangle(2, 2, Math.Max(200, availW - 4), Math.Max(100, listH - 4));
+
+            if (_lbReady.Items.Count > 0 && Math.Abs(_lbReady.Width - _lastReadyWidth) >= 24)
+            {
+                _lastReadyWidth = _lbReady.Width;
+                int sel = _lbReady.SelectedIndex;
+                var items = new List<object>(_lbReady.Items.Count);
+                foreach (var it in _lbReady.Items) items.Add(it);
+                _lbReady.BeginUpdate();
+                _lbReady.Items.Clear();
+                foreach (var it in items) _lbReady.Items.Add(it);
+                if (sel >= 0 && sel < _lbReady.Items.Count) _lbReady.SelectedIndex = sel;
+                _lbReady.EndUpdate();
+            }
+            else if (_lbReady != null)
+            {
+                _lbReady.Invalidate();
+            }
+        }
+
+        private void LayoutBackupsPage()
+        {
+            if (_pageBackups == null || _bakActionBar == null || _bakCfgBar == null) return;
+            int sw = _pageBackups.Width;
+            int sh = _pageBackups.Height;
+            int m = 20, topM = 14, botM = 14;
+            int availW = Math.Max(500, sw - m * 2);
+
+            _bakActionBar.Bounds     = new Rectangle(m, topM, availW, 52);
+            _btnOpenBackupDir.Bounds = new Rectangle(availW - 12 - 150, 9, 150, 34);
+
+            int cfgY = topM + 52 + 10;
+            _bakCfgBar.Bounds = new Rectangle(m, cfgY, availW, 50);
+            _btnMaxBakPlus.Location  = new Point(availW - 12 - 32, 10);
+            _bakValBox.Location      = new Point(_btnMaxBakPlus.Left - 4 - 80, 10);
+            _btnMaxBakMinus.Location = new Point(_bakValBox.Left - 4 - 32, 10);
+            _bakLblMax.Location      = new Point(_btnMaxBakMinus.Left - 10 - _bakLblMax.PreferredWidth, 17);
+            _btnBrowseBackupDir.Bounds = new Rectangle(_bakLblMax.Left - 18 - 96, 10, 96, 30);
+            int dirLeft = Math.Max(130, _bakLblDir.Left + _bakLblDir.PreferredWidth + 10);
+            int dirW = Math.Max(160, _btnBrowseBackupDir.Left - 8 - dirLeft);
+            _bakDirBox.Bounds     = new Rectangle(dirLeft, 10, dirW, 30);
+            _txtBackupDir.Bounds  = new Rectangle(8, 6, Math.Max(80, dirW - 16), 18);
+
+            int listY = cfgY + 50 + 10;
+            int logH  = Math.Max(92, Math.Min(165, (int)((sh - listY - botM) * 0.28)));
+            int logY  = sh - botM - logH;
+            _bakLogBox.Bounds    = new Rectangle(m, logY, availW, logH);
+            _txtBackupLog.Bounds = new Rectangle(10, 8, Math.Max(100, availW - 20), Math.Max(50, logH - 16));
+            _bakLblLog.Location  = new Point(m, logY - 22);
+
+            int listH = Math.Max(110, _bakLblLog.Top - 10 - listY);
+            _bakListHost.Bounds = new Rectangle(m, listY, availW, listH);
+            _lvBackups.Bounds   = new Rectangle(1, 1, Math.Max(200, availW - 2), Math.Max(80, listH - 2));
+
+            if (_lvBackups.Columns.Count >= 6)
+            {
+                int cw = Math.Max(500, _lvBackups.ClientSize.Width);
+                double[] pcts = { 0.16, 0.29, 0.17, 0.18, 0.10, 0.10 };
+                int used = 0;
+                for (int i = 0; i < 6; i++)
+                {
+                    int colW = (i == 5) ? Math.Max(70, cw - used) : Math.Max(75, (int)Math.Round(cw * pcts[i]));
+                    _lvBackups.Columns[i].Width = colW;
+                    used += colW;
+                }
+            }
+        }
+
+        private void LayoutVerifyPage()
+        {
+            if (_pageVerify == null || _verBar == null || _verBox == null) return;
+            int sw = _pageVerify.Width;
+            int sh = _pageVerify.Height;
+            int m = 20, topM = 14, botM = 14;
+            int availW = Math.Max(500, sw - m * 2);
+
+            _verBar.Bounds = new Rectangle(m, topM, availW, 54);
+            _verBtnOpenLogs.Bounds = new Rectangle(availW - 12 - 186, 10, 186, 34);
+
+            int boxY = topM + 54 + 12;
+            int boxH = Math.Max(140, sh - boxY - botM);
+            _verBox.Bounds       = new Rectangle(m, boxY, availW, boxH);
+            _txtVerifyLog.Bounds = new Rectangle(12, 10, Math.Max(100, availW - 24), Math.Max(80, boxH - 20));
+        }
+
+        private void LayoutSystemPage()
+        {
+            if (_pageSystem == null || _sysCard == null || _sysBox == null) return;
+            int pw = _pageSystem.Width;
+            int ph = _pageSystem.Height;
+            int m = 20, topM = 18, botM = 16;
+            int availW = Math.Max(500, pw - m * 2);
+
+            int btnY = ph - botM - 36;
+            _btnRefreshSys.Location    = new Point(m, btnY);
+            _btnOpenCustomDir.Location = new Point(m + 192, btnY);
+
+            int cardH = Math.Max(180, btnY - 14 - topM);
+            _sysCard.Bounds   = new Rectangle(m, topM, availW, cardH);
+            _sysBox.Bounds    = new Rectangle(16, 40, availW - 32, Math.Max(100, cardH - 56));
+            _txtSysInfo.Bounds = new Rectangle(10, 10, Math.Max(100, _sysBox.Width - 20), Math.Max(60, _sysBox.Height - 20));
+        }
+
+        private void LayoutSupportPage()
+        {
+            if (_pageSendLog == null || _supCardLeft == null || _supCardRight == null) return;
+            int pw = _pageSendLog.Width;
+            int ph = _pageSendLog.Height;
+            int m = 20, topM = 16, botM = 16, gap = 14;
+            int cardH = Math.Max(380, ph - topM - botM);
+            int lw = Math.Max(250, Math.Min(310, (int)(pw * 0.25)));
+
+            _supCardLeft.Bounds = new Rectangle(m, topM, lw, cardH);
+            _btnAiNewChat.Bounds = new Rectangle(12, 12, lw - 24, 34);
+            _lblChatsHdr.Location = new Point(12, 56);
+
+            int saveY = cardH - 14 - 34;
+            _btnSaveLog.Bounds = new Rectangle(12, saveY, lw - 24, 34);
+            int tgY = saveY - 12 - 28;
+            _supTgBox.Bounds = new Rectangle(12, tgY, lw - 24, 28);
+            _txtContact.Bounds = new Rectangle(8, 5, Math.Max(80, lw - 40), 19);
+            _supLblTg.Location = new Point(12, tgY - 18);
+            _lblAiSysSummary.Bounds = new Rectangle(12, _supLblTg.Top - 32, lw - 24, 28);
+            _supSepBottom.Bounds = new Rectangle(12, _lblAiSysSummary.Top - 8, lw - 24, 1);
+            _chatHistoryList.Bounds = new Rectangle(4, 78, lw - 8, Math.Max(80, _supSepBottom.Top - 6 - 78));
+
+            int rx = m + lw + gap;
+            int rw = Math.Max(420, pw - rx - m);
+            _supCardRight.Bounds = new Rectangle(rx, topM, rw, cardH);
+
+            _lblChatHdr.Location = new Point(16, 13);
+            int privX = Math.Max(200, _lblChatHdr.Left + _lblChatHdr.PreferredWidth + 16);
+            int privW = Math.Max(156, TextRenderer.MeasureText(_btnAiPrivacy.Text ?? "", _btnAiPrivacy.Font).Width + 22);
+            _btnAiPrivacy.Bounds = new Rectangle(privX, 8, privW, 24);
+            int stX = _btnAiPrivacy.Right + 10;
+            _lblAiStatus.Bounds = new Rectangle(stX, 12, Math.Max(100, rw - 16 - stX), 18);
+
+            int inY = cardH - 14 - 72;
+            int sendW = 118;
+            _btnAiSend.Bounds   = new Rectangle(rw - 14 - sendW, inY, sendW, 72);
+            _supInputBox.Bounds = new Rectangle(14, inY, Math.Max(200, _btnAiSend.Left - 10 - 14), 72);
+            _txtAiInput.Bounds  = new Rectangle(10, 8, Math.Max(100, _supInputBox.Width - 20), 56);
+
+            int confH = 102;
+            int confY = inY - 10 - confH;
+            _pnlFixConfirm.Bounds       = new Rectangle(14, confY, rw - 28, confH);
+            _lblFixConfirmTitle.Bounds  = new Rectangle(14, 8, Math.Max(200, rw - 56), 18);
+            _lblFixConfirmBody.Bounds   = new Rectangle(14, 27, Math.Max(200, rw - 56), 36);
+
+            int chatBottom = _pnlFixConfirm.Visible ? (confY - 8) : (inY - 10);
+            int chatH = Math.Max(140, chatBottom - 38);
+            _aiChatBox.Bounds = new Rectangle(14, 38, rw - 28, chatH);
+            _chatFeed.Bounds  = new Rectangle(1, 1, Math.Max(180, _aiChatBox.Width - 2), Math.Max(100, chatH - 2));
+        }
+
+        private void LayoutLanguagePage()
+        {
+            if (_pageLang == null || _langCard == null) return;
+            int pw = _pageLang.Width;
+            int ph = _pageLang.Height;
+            int m = 20, topM = 18, botM = 16;
+            int cw = Math.Max(500, pw - m * 2);
+            int ch = Math.Max(360, ph - topM - botM);
+
+            _langCard.Bounds      = new Rectangle(m, topM, cw, ch);
+            _langLblSub.Bounds    = new Rectangle(20, 42, cw - 40, 22);
+            _lblLangActive.Bounds = new Rectangle(20, 72, cw - 40, 22);
+            _langSep.Bounds       = new Rectangle(20, 102, cw - 40, 1);
+
+            int cols = (cw >= 1240) ? 4 : 3;
+            int rows = (int)Math.Ceiling(_langBtns.Count / (double)cols);
+            int gapX = 18;
+            int gapY = 14;
+            int startX = 20;
+            int startY = 120;
+            int btnW = Math.Max(200, (cw - 40 - gapX * (cols - 1)) / cols);
+            int availH = Math.Max(220, ch - startY - 24 - gapY * Math.Max(0, rows - 1));
+            int btnH = Math.Max(50, Math.Min(68, availH / Math.Max(1, rows)));
+
+            for (int i = 0; i < _langBtns.Count; i++)
+            {
+                int r = i / cols;
+                int c = i % cols;
+                _langBtns[i].Bounds = new Rectangle(startX + c * (btnW + gapX), startY + r * (btnH + gapY), btnW, btnH);
+            }
         }
 
         // =====================================================================
@@ -2507,34 +3406,35 @@ namespace BC160Updater
         {
             _pageUpdates = new Panel { Location = new Point(1, 49), Size = new Size(Width - 2, Height - 50), BackColor = Theme.BgWindow };
 
-            // Left column: Current config + Settings (height total: 18 + 332 + 12 + 198 = 560)
-            var cardCfg = new SharpPanel { Location = new Point(20, 18), Size = new Size(305, 332) };
+            // Left column: Current config + Settings
+            _updCardCfg = new SharpPanel { Location = new Point(20, 18), Size = new Size(305, 332) };
             var hdrCfg = K(new Label { Font = Theme.FontSection, ForeColor = Theme.TextSecondary, Location = new Point(14, 12), AutoSize = true }, "card_inst_drv");
             _kvConfigPanel = new Panel { Location = new Point(14, 38), Size = new Size(277, 282), BackColor = Theme.BgPanel };
-            cardCfg.Controls.Add(hdrCfg);
-            cardCfg.Controls.Add(_kvConfigPanel);
+            _updCardCfg.Controls.Add(hdrCfg);
+            _updCardCfg.Controls.Add(_kvConfigPanel);
 
-            var cardPrefs = new SharpPanel { Location = new Point(20, 362), Size = new Size(305, 198) };
+            _updCardPrefs = new SharpPanel { Location = new Point(20, 362), Size = new Size(305, 198) };
             var hdrPrefs = K(new Label { Font = Theme.FontSection, ForeColor = Theme.TextSecondary, Location = new Point(14, 12), AutoSize = true }, "card_prefs");
-            cardPrefs.Controls.Add(hdrPrefs);
+            _updCardPrefs.Controls.Add(hdrPrefs);
 
-            _togAutostart = AddToggleRowK(cardPrefs, "pref_autostart", 42, Engine.IsAutostartEnabled());
+            _updToggleRows.Clear();
+            _togAutostart = AddToggleRowK(_updCardPrefs, "pref_autostart", 42, Engine.IsAutostartEnabled());
             _togAutostart.CheckedChanged += (s, e) =>
             {
                 Engine.SetAutostart(_togAutostart.Checked);
                 Engine.SetBoolPref("AutostartTray", _togAutostart.Checked);
             };
 
-            _togNotify = AddToggleRowK(cardPrefs, "pref_notify", 80, Engine.GetBoolPref("WinNotify", true));
+            _togNotify = AddToggleRowK(_updCardPrefs, "pref_notify", 80, Engine.GetBoolPref("WinNotify", true));
             _togNotify.CheckedChanged += (s, e) => Engine.SetBoolPref("WinNotify", _togNotify.Checked);
 
-            _togAutoBackup = AddToggleRowK(cardPrefs, "pref_autobak", 118, Engine.GetBoolPref("AutoBackup", true));
+            _togAutoBackup = AddToggleRowK(_updCardPrefs, "pref_autobak", 118, Engine.GetBoolPref("AutoBackup", true));
             _togAutoBackup.CheckedChanged += (s, e) => Engine.SetBoolPref("AutoBackup", _togAutoBackup.Checked);
 
-            _togDesktopMenu = AddToggleRowK(cardPrefs, "pref_deskmenu", 156, Engine.IsDesktopMenuEnabled());
+            _togDesktopMenu = AddToggleRowK(_updCardPrefs, "pref_deskmenu", 156, Engine.IsDesktopMenuEnabled());
             _togDesktopMenu.CheckedChanged += (s, e) => Engine.SetDesktopMenu(_togDesktopMenu.Checked);
 
-            // Right column: Update card (340 + 618 = 958)
+            // Right column: Update card
             _cardUpdate = new SharpPanel { Location = new Point(340, 18), Size = new Size(618, 542), LeftAccent = Theme.Border };
 
             _lblUpdBannerTitle = new Label
@@ -2554,7 +3454,7 @@ namespace BC160Updater
                 Size      = new Size(578, 20)
             };
 
-            var lblChgHdr = K(new Label
+            _updLblChgHdr = K(new Label
             {
                 Font      = Theme.FontSection,
                 ForeColor = Theme.TextSecondary,
@@ -2562,7 +3462,7 @@ namespace BC160Updater
                 AutoSize  = true
             }, "lbl_changelog");
 
-            var chgBox = new SharpPanel { Location = new Point(20, 104), Size = new Size(578, 250), BackColor = Theme.BgInput };
+            _updChgBox = new SharpPanel { Location = new Point(20, 104), Size = new Size(578, 250), BackColor = Theme.BgInput };
             _txtChangelog = new TextBox
             {
                 Location    = new Point(10, 10),
@@ -2577,16 +3477,16 @@ namespace BC160Updater
                 Text        = ""
             };
             ApplyDarkTheme(_txtChangelog);
-            chgBox.Controls.Add(_txtChangelog);
+            _updChgBox.Controls.Add(_txtChangelog);
 
-            var lblDirHdr = K(new Label
+            _updLblDirHdr = K(new Label
             {
                 Font      = Theme.FontSection,
                 ForeColor = Theme.TextSecondary,
                 Location  = new Point(20, 364),
                 AutoSize  = true
             }, "lbl_instdir");
-            var dirBox = new SharpPanel { Location = new Point(20, 384), Size = new Size(468, 30), BackColor = Theme.BgInput };
+            _updDirBox = new SharpPanel { Location = new Point(20, 384), Size = new Size(468, 30), BackColor = Theme.BgInput };
             _txtInstallDir = new TextBox
             {
                 Location    = new Point(8, 6),
@@ -2598,7 +3498,7 @@ namespace BC160Updater
                 Font        = Theme.FontSmall,
                 Text        = GetTargetInstallDir()
             };
-            dirBox.Controls.Add(_txtInstallDir);
+            _updDirBox.Controls.Add(_txtInstallDir);
 
             _btnBrowseDir = K(new FlatButton { IsPrimary = false, Location = new Point(496, 384), Size = new Size(102, 30) }, "btn_browse");
             _btnBrowseDir.Click += (s, e) =>
@@ -2658,13 +3558,13 @@ namespace BC160Updater
             };
 
             _cardUpdate.Controls.AddRange(new Control[] {
-                _lblUpdBannerTitle, _lblUpdBannerSub, lblChgHdr, chgBox,
-                lblDirHdr, dirBox, _btnBrowseDir,
+                _lblUpdBannerTitle, _lblUpdBannerSub, _updLblChgHdr, _updChgBox,
+                _updLblDirHdr, _updDirBox, _btnBrowseDir,
                 _pbDownload, _lblUpdProgress, _btnPrimaryAction, _btnCheckNow, _btnOpenGitHub
             });
 
-            _pageUpdates.Controls.Add(cardCfg);
-            _pageUpdates.Controls.Add(cardPrefs);
+            _pageUpdates.Controls.Add(_updCardCfg);
+            _pageUpdates.Controls.Add(_updCardPrefs);
             _pageUpdates.Controls.Add(_cardUpdate);
             Controls.Add(_pageUpdates);
         }
@@ -2675,6 +3575,7 @@ namespace BC160Updater
             var tog = new AdrenalinToggle { Location = new Point(252, y + 1), Checked = init };
             parent.Controls.Add(lbl);
             parent.Controls.Add(tog);
+            _updToggleRows.Add(Tuple.Create(lbl, tog, y));
             return tog;
         }
 
@@ -2699,13 +3600,13 @@ namespace BC160Updater
         }
 
         // =====================================================================
-        // TAB 1: СОВМЕСТИМОСТЬ ПЛАТФОРМЫ (READINESS)
+        // TOOLS SUB-TAB: СОВМЕСТИМОСТЬ ПЛАТФОРМЫ (READINESS)
         // =====================================================================
-        private void BuildReadinessPage()
+        private void BuildReadinessPage(Panel host)
         {
-            _pageReady = new Panel { Location = new Point(1, 49), Size = new Size(Width - 2, Height - 50), BackColor = Theme.BgWindow, Visible = false };
+            _pageReady = new Panel { Location = new Point(0, 0), Size = host.Size, BackColor = Theme.BgWindow, Visible = false };
 
-            _readyBanner = new SharpPanel { Location = new Point(20, 18), Size = new Size(938, 70), LeftAccent = Theme.BorderLight };
+            _readyBanner = new SharpPanel { Location = new Point(20, 14), Size = new Size(938, 70), LeftAccent = Theme.BorderLight };
             _lblReadyVerdict = new Label
             {
                 Location = new Point(18, 12), Size = new Size(510, 26),
@@ -2741,10 +3642,10 @@ namespace BC160Updater
 
             _readyBanner.Controls.AddRange(new Control[] { _lblReadyVerdict, _lblReadyStats, _btnReadyFix, _btnReadyRecheck, _btnReadyCopy });
 
-            var listHost = new SharpPanel { Location = new Point(20, 100), Size = new Size(938, 460), BackColor = Theme.BgInput };
+            _readyListHost = new SharpPanel { Location = new Point(20, 96), Size = new Size(938, 420), BackColor = Theme.BgInput };
             _lbReady = new ListBox
             {
-                Location = new Point(2, 2), Size = new Size(934, 456),
+                Location = new Point(2, 2), Size = new Size(934, 416),
                 BackColor = Theme.BgInput, ForeColor = Theme.TextPrimary,
                 BorderStyle = BorderStyle.None,
                 DrawMode = DrawMode.OwnerDrawVariable,
@@ -2802,10 +3703,10 @@ namespace BC160Updater
 
                 using (var dp = new Pen(Theme.Divider, 1)) g.DrawLine(dp, e.Bounds.X, e.Bounds.Bottom - 1, e.Bounds.Right, e.Bounds.Bottom - 1);
             };
-            listHost.Controls.Add(_lbReady);
+            _readyListHost.Controls.Add(_lbReady);
 
-            _pageReady.Controls.AddRange(new Control[] { _readyBanner, listHost });
-            Controls.Add(_pageReady);
+            _pageReady.Controls.AddRange(new Control[] { _readyBanner, _readyListHost });
+            host.Controls.Add(_pageReady);
         }
 
         public void SetReadinessReportForRender(ReadinessReport report)
@@ -2864,6 +3765,7 @@ namespace BC160Updater
             _lbReady.Items.Clear();
             foreach (var it in sorted) _lbReady.Items.Add(it);
             _lbReady.EndUpdate();
+            _lastReadyWidth = _lbReady.Width;
         }
 
         private async Task FixReadinessSettingsAsync()
@@ -2884,68 +3786,70 @@ namespace BC160Updater
         }
 
         // =====================================================================
-        // TAB 2: ИНСТРУМЕНТЫ (Анлокер звука, режимы, FSR 4, обслуживание)
+        // TOOLS SUB-TAB: УТИЛИТЫ (Анлокер звука, режимы, FSR 4, обслуживание)
         // =====================================================================
-        private void BuildToolsPage()
+        private void BuildToolsPage(Panel host)
         {
-            _pageTools = new Panel { Location = new Point(1, 49), Size = new Size(Width - 2, Height - 50), BackColor = Theme.BgWindow, Visible = false };
+            _pageTools = new Panel { Location = new Point(0, 0), Size = host.Size, BackColor = Theme.BgWindow, Visible = true };
 
-            // Left card: Maintenance & Utilities (424 x 268)
-            var c1 = new SharpPanel { Location = new Point(20, 18), Size = new Size(424, 268) };
-            c1.Controls.Add(K(new Label { Font = Theme.FontSection, ForeColor = Theme.TextSecondary, Location = new Point(16, 12), AutoSize = true }, "card_maint"));
+            // Left card: Maintenance & Utilities
+            _toolsCardMaint = new SharpPanel { Location = new Point(20, 14), Size = new Size(424, 262) };
+            _toolsCardMaint.Controls.Add(K(new Label { Font = Theme.FontSection, ForeColor = Theme.TextSecondary, Location = new Point(16, 12), AutoSize = true }, "card_maint"));
 
-            AddToolRowK(c1, "tool_audio_desc",  "tool_audio_btn",  44,  true,  () => LaunchAudioTool());
-            AddToolRowK(c1, "tool_repair_desc", "tool_repair_btn", 100, false, async () => await RunToolActionAsync("RepairAdrenalin"));
-            AddToolRowK(c1, "tool_inst_desc",   "tool_inst_btn",   156, false, () => LaunchInstallerExe());
-            AddToolRowK(c1, "tool_wipe_desc",   "tool_wipe_btn",   212, false, async () =>
+            _toolsMaintRows.Clear();
+            AddToolRowK(_toolsCardMaint, "tool_audio_desc",  "tool_audio_btn",  42,  true,  () => LaunchAudioTool());
+            AddToolRowK(_toolsCardMaint, "tool_repair_desc", "tool_repair_btn", 98,  false, async () => await RunToolActionAsync("RepairAdrenalin"));
+            AddToolRowK(_toolsCardMaint, "tool_inst_desc",   "tool_inst_btn",   154, false, () => LaunchInstallerExe());
+            AddToolRowK(_toolsCardMaint, "tool_wipe_desc",   "tool_wipe_btn",   210, false, async () =>
             {
                 if (MessageBox.Show(RLoc.T("msg_wipe_q"), Loc.T("tool_wipe_btn"), MessageBoxButtons.YesNo, MessageBoxIcon.Warning) == DialogResult.Yes)
                     await RunToolActionAsync("CleanAmdOnly");
             });
 
-            // Right card: Dynamic Live Mode Switches (500 x 268)
-            var c2 = new SharpPanel { Location = new Point(458, 18), Size = new Size(500, 268) };
-            c2.Controls.Add(K(new Label { Font = Theme.FontSection, ForeColor = Theme.TextSecondary, Location = new Point(16, 12), AutoSize = true }, "card_toggles"));
+            // Right card: Dynamic Live Mode Switches
+            _toolsCardModes = new SharpPanel { Location = new Point(458, 14), Size = new Size(500, 262) };
+            _toolsCardModes.Controls.Add(K(new Label { Font = Theme.FontSection, ForeColor = Theme.TextSecondary, Location = new Point(16, 12), AutoSize = true }, "card_toggles"));
 
-            AddDynToggleRowK(c2, "tog_hybrid", "(Hybrid Mode)", 64, out _dtHybrid, out _stHybrid,
+            _toolsModeRows.Clear();
+            AddDynToggleRowK(_toolsCardModes, "tog_hybrid", "(Hybrid Mode)", 60, out _dtHybrid, out _stHybrid,
                 async on => await RunToolActionAsync(on ? "ToggleHybridOn" : "ToggleHybridOff"));
-            AddDynToggleRowK(c2, "tog_mpo", "(Windows MPO)", 128, out _dtMpo, out _stMpo,
+            AddDynToggleRowK(_toolsCardModes, "tog_mpo", "(Windows MPO)", 124, out _dtMpo, out _stMpo,
                 async on => await RunToolActionAsync(on ? "ToggleMpoOff" : "ToggleMpoOn"));
-            AddDynToggleRowK(c2, "tog_bootwake", "(AM5 BootWake)", 192, out _dtBootWake, out _stBootWake,
+            AddDynToggleRowK(_toolsCardModes, "tog_bootwake", "(AM5 BootWake)", 188, out _dtBootWake, out _stBootWake,
                 async on => await RunToolActionAsync(on ? "InstallBootWake" : "RemoveBootWake"));
 
             // Middle strip: Auto-FSR 4 controls
-            var c3 = new SharpPanel { Location = new Point(20, 298), Size = new Size(938, 96) };
+            _toolsCardFsr = new SharpPanel { Location = new Point(20, 288), Size = new Size(938, 92) };
             _lblFsrHeader = new Label { Text = Loc.T("fsr_hdr"), Font = Theme.FontSection, ForeColor = Theme.TextSecondary, Location = new Point(16, 12), AutoSize = true, UseMnemonic = false };
-            c3.Controls.Add(_lblFsrHeader);
+            _toolsCardFsr.Controls.Add(_lblFsrHeader);
 
-            _btnToolFsrNavi12 = new FlatButton { Text = "FSR 4.1.2 NAVI 12", Location = new Point(16, 42), Size = new Size(152, 36) };
+            _btnToolFsrNavi12 = new FlatButton { Text = "FSR 4.1.2 NAVI 12", Location = new Point(16, 40), Size = new Size(152, 36) };
             _btnToolFsrNavi12.Click += async (s, e) => await SwitchFsr4AutoModeAsync("navi12", "SetFsr4Navi12");
-            _btnToolFsrLite   = new FlatButton { Text = "FSR 4.1.2 LITE", Location = new Point(176, 42), Size = new Size(130, 36) };
+            _btnToolFsrLite   = new FlatButton { Text = "FSR 4.1.2 LITE", Location = new Point(176, 40), Size = new Size(130, 36) };
             _btnToolFsrLite.Click   += async (s, e) => await SwitchFsr4AutoModeAsync("lite", "SetFsr4Lite");
-            _btnToolFsrFull   = new FlatButton { Text = "FSR 4.1.2 FULL", Location = new Point(314, 42), Size = new Size(130, 36) };
+            _btnToolFsrFull   = new FlatButton { Text = "FSR 4.1.2 FULL", Location = new Point(314, 40), Size = new Size(130, 36) };
             _btnToolFsrFull.Click   += async (s, e) => await SwitchFsr4AutoModeAsync("full", "SetFsr4Full");
-            _btnToolFsrStock  = K(new FlatButton { Location = new Point(452, 42), Size = new Size(114, 36) }, "btn_fsr_off");
+            _btnToolFsrStock  = K(new FlatButton { Location = new Point(452, 40), Size = new Size(114, 36) }, "btn_fsr_off");
             _btnToolFsrStock.Click  += async (s, e) => await RunToolActionAsync("SetFsr4Stock");
-            _btnToolScanGames = K(new FlatButton { Location = new Point(574, 42), Size = new Size(170, 36) }, "btn_scan_games");
+            _btnToolScanGames = K(new FlatButton { Location = new Point(574, 40), Size = new Size(170, 36) }, "btn_scan_games");
             _btnToolScanGames.Click += async (s, e) => await RunFsr4AutoCmdAsync("--scan", "ScanFsr4Games");
-            _btnToolAddGame   = K(new FlatButton { Location = new Point(752, 42), Size = new Size(170, 36) }, "btn_add_game");
+            _btnToolAddGame   = K(new FlatButton { Location = new Point(752, 40), Size = new Size(170, 36) }, "btn_add_game");
             _btnToolAddGame.Click   += async (s, e) => await AddManualFsr4GameAsync();
-            c3.Controls.AddRange(new Control[] { _btnToolFsrNavi12, _btnToolFsrLite, _btnToolFsrFull, _btnToolFsrStock, _btnToolScanGames, _btnToolAddGame });
+            _toolsCardFsr.Controls.AddRange(new Control[] { _btnToolFsrNavi12, _btnToolFsrLite, _btnToolFsrFull, _btnToolFsrStock, _btnToolScanGames, _btnToolAddGame });
 
             // Bottom live log for Tools
             _lblToolsStatus = K(new Label
             {
                 Font      = Theme.FontMono,
                 ForeColor = Theme.TextSecondary,
-                Location  = new Point(20, 404),
+                Location  = new Point(20, 390),
                 Size      = new Size(938, 20)
             }, "tools_log_ready");
-            var logBox = new SharpPanel { Location = new Point(20, 428), Size = new Size(938, 132), BackColor = Theme.BgInput };
+            _toolsLogBox = new SharpPanel { Location = new Point(20, 414), Size = new Size(938, 110), BackColor = Theme.BgInput };
             _txtToolsLog = K(new TextBox
             {
                 Location    = new Point(10, 8),
-                Size        = new Size(918, 116),
+                Size        = new Size(918, 94),
                 Multiline   = true,
                 ReadOnly    = true,
                 ScrollBars  = ScrollBars.Vertical,
@@ -2955,34 +3859,47 @@ namespace BC160Updater
                 Font        = Theme.FontMono
             }, "tools_log_ready");
             ApplyDarkTheme(_txtToolsLog);
-            logBox.Controls.Add(_txtToolsLog);
+            _toolsLogBox.Controls.Add(_txtToolsLog);
 
-            _pageTools.Controls.AddRange(new Control[] { c1, c2, c3, _lblToolsStatus, logBox });
-            Controls.Add(_pageTools);
+            _pageTools.Controls.AddRange(new Control[] { _toolsCardMaint, _toolsCardModes, _toolsCardFsr, _lblToolsStatus, _toolsLogBox });
+            host.Controls.Add(_pageTools);
         }
 
         private void AddToolRowK(Control parent, string descKey, string btnKey, int y, bool primary, Action onClick)
         {
-            parent.Controls.Add(K(new Label { Font = Theme.FontSmall, ForeColor = Theme.TextPrimary, Location = new Point(16, y + 4), Size = new Size(232, 36) }, descKey));
+            var desc = K(new Label { Font = Theme.FontSmall, ForeColor = Theme.TextPrimary, Location = new Point(16, y + 4), Size = new Size(232, 36) }, descKey);
             var b = K(new FlatButton { IsPrimary = primary, Location = new Point(252, y + 4), Size = new Size(156, 34) }, btnKey);
             b.Click += (s, e) => onClick();
+            parent.Controls.Add(desc);
             parent.Controls.Add(b);
+            Panel sep = null;
             if (y < 200)
-                parent.Controls.Add(new Panel { Location = new Point(16, y + 46), Size = new Size(392, 1), BackColor = Theme.Divider });
+            {
+                sep = new Panel { Location = new Point(16, y + 46), Size = new Size(392, 1), BackColor = Theme.Divider };
+                parent.Controls.Add(sep);
+            }
+            _toolsMaintRows.Add(Tuple.Create(desc, b, sep, y));
         }
 
         private void AddDynToggleRowK(Control parent, string key, string techLabel, int y, out AdrenalinToggle tog, out Label stLbl, Action<bool> onToggle)
         {
-            parent.Controls.Add(K(new Label { Font = Theme.FontBody, ForeColor = Theme.TextPrimary, Location = new Point(16, y), Size = new Size(346, 18) }, key));
-            parent.Controls.Add(new Label { Text = techLabel, Font = Theme.FontSmall, ForeColor = Theme.TextMuted, Location = new Point(16, y + 18), Size = new Size(280, 16), UseMnemonic = false });
+            var title = K(new Label { Font = Theme.FontBody, ForeColor = Theme.TextPrimary, Location = new Point(16, y), Size = new Size(346, 18) }, key);
+            var sub   = new Label { Text = techLabel, Font = Theme.FontSmall, ForeColor = Theme.TextMuted, Location = new Point(16, y + 18), Size = new Size(280, 16), UseMnemonic = false };
             stLbl = new Label { Text = "OFF", Font = Theme.FontSmall, ForeColor = Theme.TextSecondary, Location = new Point(366, y + 10), Size = new Size(72, 16), TextAlign = ContentAlignment.MiddleRight, UseMnemonic = false };
             tog = new AdrenalinToggle { Location = new Point(444, y + 9) };
             AdrenalinToggle captured = tog;
             tog.CheckedChanged += (s, e) => onToggle(captured.Checked);
+            parent.Controls.Add(title);
+            parent.Controls.Add(sub);
             parent.Controls.Add(stLbl);
             parent.Controls.Add(tog);
+            Panel sep = null;
             if (y < 180)
-                parent.Controls.Add(new Panel { Location = new Point(16, y + 48), Size = new Size(468, 1), BackColor = Theme.Divider });
+            {
+                sep = new Panel { Location = new Point(16, y + 48), Size = new Size(468, 1), BackColor = Theme.Divider };
+                parent.Controls.Add(sep);
+            }
+            _toolsModeRows.Add(Tuple.Create(title, sub, stLbl, tog, sep, y));
         }
 
         private void SyncToolStates()
@@ -3254,24 +4171,24 @@ namespace BC160Updater
         }
 
         // =====================================================================
-        // TAB 2: РЕЗЕРВНЫЕ КОПИИ И ОТКАТ (с выбором папки и лимита копий!)
+        // TOOLS SUB-TAB: РЕЗЕРВНЫЕ КОПИИ И ОТКАТ (с выбором папки и лимита копий!)
         // =====================================================================
-        private void BuildBackupsPage()
+        private void BuildBackupsPage(Panel host)
         {
-            _pageBackups = new Panel { Location = new Point(1, 49), Size = new Size(Width - 2, Height - 50), BackColor = Theme.BgWindow, Visible = false };
+            _pageBackups = new Panel { Location = new Point(0, 0), Size = host.Size, BackColor = Theme.BgWindow, Visible = false };
 
-            // Top action bar (938 x 54)
-            var bar = new SharpPanel { Location = new Point(20, 18), Size = new Size(938, 54) };
-            _btnCreateBackup = K(new FlatButton { IsPrimary = true, Location = new Point(12, 10), Size = new Size(165, 34) }, "btn_create_bak");
+            // Top action bar
+            _bakActionBar = new SharpPanel { Location = new Point(20, 14), Size = new Size(938, 52) };
+            _btnCreateBackup = K(new FlatButton { IsPrimary = true, Location = new Point(12, 9), Size = new Size(165, 34) }, "btn_create_bak");
             _btnCreateBackup.Click += async (s, e) => await RunCreateBackupAsync("Manual backup");
 
-            _btnRestoreBackup = K(new FlatButton { IsPrimary = false, Location = new Point(189, 10), Size = new Size(185, 34) }, "btn_restore_bak");
+            _btnRestoreBackup = K(new FlatButton { IsPrimary = false, Location = new Point(189, 9), Size = new Size(185, 34) }, "btn_restore_bak");
             _btnRestoreBackup.Click += async (s, e) => await RunRestoreSelectedAsync();
 
-            _btnDeleteBackup = K(new FlatButton { IsPrimary = false, Location = new Point(386, 10), Size = new Size(105, 34) }, "btn_del_bak");
+            _btnDeleteBackup = K(new FlatButton { IsPrimary = false, Location = new Point(386, 9), Size = new Size(105, 34) }, "btn_del_bak");
             _btnDeleteBackup.Click += (s, e) => DeleteSelectedBackup();
 
-            _btnOpenBackupDir = K(new FlatButton { IsPrimary = false, Location = new Point(784, 10), Size = new Size(142, 34) }, "btn_open_dir");
+            _btnOpenBackupDir = K(new FlatButton { IsPrimary = false, Location = new Point(776, 9), Size = new Size(150, 34) }, "btn_open_dir");
             _btnOpenBackupDir.Click += (s, e) =>
             {
                 string root = Engine.GetBackupsRoot();
@@ -3279,13 +4196,14 @@ namespace BC160Updater
                 try { Process.Start("explorer.exe", root); } catch { }
             };
 
-            bar.Controls.AddRange(new Control[] { _btnCreateBackup, _btnRestoreBackup, _btnDeleteBackup, _btnOpenBackupDir });
+            _bakActionBar.Controls.AddRange(new Control[] { _btnCreateBackup, _btnRestoreBackup, _btnDeleteBackup, _btnOpenBackupDir });
 
             // Backup Storage Settings Bar
-            var cfgBar = new SharpPanel { Location = new Point(20, 82), Size = new Size(938, 52) };
-            cfgBar.Controls.Add(K(new Label { Font = Theme.FontSection, ForeColor = Theme.TextSecondary, Location = new Point(14, 18), AutoSize = true }, "lbl_bakdir"));
+            _bakCfgBar = new SharpPanel { Location = new Point(20, 76), Size = new Size(938, 50) };
+            _bakLblDir = K(new Label { Font = Theme.FontSection, ForeColor = Theme.TextSecondary, Location = new Point(14, 17), AutoSize = true }, "lbl_bakdir");
+            _bakCfgBar.Controls.Add(_bakLblDir);
 
-            var bdirBox = new SharpPanel { Location = new Point(136, 11), Size = new Size(410, 30), BackColor = Theme.BgInput };
+            _bakDirBox = new SharpPanel { Location = new Point(136, 10), Size = new Size(410, 30), BackColor = Theme.BgInput };
             _txtBackupDir = new TextBox
             {
                 Location    = new Point(8, 6),
@@ -3297,9 +4215,9 @@ namespace BC160Updater
                 Font        = Theme.FontSmall,
                 Text        = Engine.GetBackupsRoot()
             };
-            bdirBox.Controls.Add(_txtBackupDir);
+            _bakDirBox.Controls.Add(_txtBackupDir);
 
-            _btnBrowseBackupDir = K(new FlatButton { IsPrimary = false, Location = new Point(554, 11), Size = new Size(92, 30) }, "btn_browse");
+            _btnBrowseBackupDir = K(new FlatButton { IsPrimary = false, Location = new Point(554, 10), Size = new Size(96, 30) }, "btn_browse");
             _btnBrowseBackupDir.Click += (s, e) =>
             {
                 using (var fbd = new FolderBrowserDialog { SelectedPath = Engine.GetBackupsRoot() })
@@ -3314,10 +4232,11 @@ namespace BC160Updater
                 }
             };
 
-            cfgBar.Controls.Add(K(new Label { Font = Theme.FontSection, ForeColor = Theme.TextSecondary, Location = new Point(666, 18), AutoSize = true }, "lbl_maxbak"));
+            _bakLblMax = K(new Label { Font = Theme.FontSection, ForeColor = Theme.TextSecondary, Location = new Point(666, 17), AutoSize = true }, "lbl_maxbak");
+            _bakCfgBar.Controls.Add(_bakLblMax);
 
-            _btnMaxBakMinus = new FlatButton { Text = "-", IsPrimary = false, Location = new Point(772, 11), Size = new Size(32, 30) };
-            var valBox = new SharpPanel { Location = new Point(808, 11), Size = new Size(80, 30), BackColor = Theme.BgInput };
+            _btnMaxBakMinus = new FlatButton { Text = "-", IsPrimary = false, Location = new Point(772, 10), Size = new Size(32, 30) };
+            _bakValBox = new SharpPanel { Location = new Point(808, 10), Size = new Size(80, 30), BackColor = Theme.BgInput };
             _lblMaxBackupsVal = new Label
             {
                 Location    = new Point(0, 0),
@@ -3327,8 +4246,8 @@ namespace BC160Updater
                 TextAlign   = ContentAlignment.MiddleCenter,
                 UseMnemonic = false
             };
-            valBox.Controls.Add(_lblMaxBackupsVal);
-            _btnMaxBakPlus = new FlatButton { Text = "+", IsPrimary = false, Location = new Point(892, 11), Size = new Size(32, 30) };
+            _bakValBox.Controls.Add(_lblMaxBackupsVal);
+            _btnMaxBakPlus = new FlatButton { Text = "+", IsPrimary = false, Location = new Point(892, 10), Size = new Size(32, 30) };
 
             Action updateMaxLabel = () =>
             {
@@ -3353,13 +4272,13 @@ namespace BC160Updater
                 AppendBackupLog("Лимит резервных копий: " + Engine.GetMaxBackups() + " шт.");
             };
 
-            cfgBar.Controls.AddRange(new Control[] { bdirBox, _btnBrowseBackupDir, _btnMaxBakMinus, valBox, _btnMaxBakPlus });
+            _bakCfgBar.Controls.AddRange(new Control[] { _bakDirBox, _btnBrowseBackupDir, _btnMaxBakMinus, _bakValBox, _btnMaxBakPlus });
 
-            var listHost = new SharpPanel { Location = new Point(20, 144), Size = new Size(938, 258) };
+            _bakListHost = new SharpPanel { Location = new Point(20, 136), Size = new Size(938, 240) };
             _lvBackups = new ListView
             {
                 Location      = new Point(1, 1),
-                Size          = new Size(936, 256),
+                Size          = new Size(936, 238),
                 View          = View.Details,
                 FullRowSelect = true,
                 MultiSelect   = false,
@@ -3400,14 +4319,14 @@ namespace BC160Updater
                     new Rectangle(e.Bounds.X + 8, e.Bounds.Y, e.Bounds.Width - 10, e.Bounds.Height),
                     sel ? Color.White : Theme.TextPrimary, TextFormatFlags.VerticalCenter | TextFormatFlags.Left | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
             };
-            listHost.Controls.Add(_lvBackups);
+            _bakListHost.Controls.Add(_lvBackups);
 
-            var lblLog = K(new Label { Font = Theme.FontSection, ForeColor = Theme.TextSecondary, Location = new Point(20, 412), AutoSize = true }, "lbl_backup_log");
-            var logBox = new SharpPanel { Location = new Point(20, 434), Size = new Size(938, 126), BackColor = Theme.BgInput };
+            _bakLblLog = K(new Label { Font = Theme.FontSection, ForeColor = Theme.TextSecondary, Location = new Point(20, 388), AutoSize = true }, "lbl_backup_log");
+            _bakLogBox = new SharpPanel { Location = new Point(20, 410), Size = new Size(938, 110), BackColor = Theme.BgInput };
             _txtBackupLog = new TextBox
             {
                 Location    = new Point(10, 8),
-                Size        = new Size(918, 110),
+                Size        = new Size(918, 94),
                 Multiline   = true,
                 ReadOnly    = true,
                 ScrollBars  = ScrollBars.Vertical,
@@ -3418,43 +4337,43 @@ namespace BC160Updater
                 Text        = Engine.GetBackupsRoot()
             };
             ApplyDarkTheme(_txtBackupLog);
-            logBox.Controls.Add(_txtBackupLog);
+            _bakLogBox.Controls.Add(_txtBackupLog);
 
-            _pageBackups.Controls.AddRange(new Control[] { bar, cfgBar, listHost, lblLog, logBox });
-            Controls.Add(_pageBackups);
+            _pageBackups.Controls.AddRange(new Control[] { _bakActionBar, _bakCfgBar, _bakListHost, _bakLblLog, _bakLogBox });
+            host.Controls.Add(_pageBackups);
         }
 
         // =====================================================================
-        // TAB 4: АУДИТ
+        // TOOLS SUB-TAB: АУДИТ
         // =====================================================================
-        private void BuildVerifyPage()
+        private void BuildVerifyPage(Panel host)
         {
-            _pageVerify = new Panel { Location = new Point(1, 49), Size = new Size(Width - 2, Height - 50), BackColor = Theme.BgWindow, Visible = false };
+            _pageVerify = new Panel { Location = new Point(0, 0), Size = host.Size, BackColor = Theme.BgWindow, Visible = false };
 
-            var bar = new SharpPanel { Location = new Point(20, 18), Size = new Size(938, 56) };
-            _btnVerifyEac = K(new FlatButton { IsPrimary = true, Location = new Point(12, 11), Size = new Size(225, 34) }, "btn_verify_eac");
+            _verBar = new SharpPanel { Location = new Point(20, 14), Size = new Size(938, 54) };
+            _btnVerifyEac = K(new FlatButton { IsPrimary = true, Location = new Point(12, 10), Size = new Size(225, 34) }, "btn_verify_eac");
             _btnVerifyEac.Click += async (s, e) => await RunVerifyIntoBoxAsync("VerifyEac");
 
-            _btnVerifyDiag = K(new FlatButton { IsPrimary = false, Location = new Point(249, 11), Size = new Size(230, 34) }, "btn_diag");
+            _btnVerifyDiag = K(new FlatButton { IsPrimary = false, Location = new Point(249, 10), Size = new Size(230, 34) }, "btn_diag");
             _btnVerifyDiag.Click += async (s, e) => await RunVerifyIntoBoxAsync("CollectDiag");
 
-            var btnToSend = K(new FlatButton { IsPrimary = false, Location = new Point(491, 11), Size = new Size(155, 34) }, "btn_send_log");
-            btnToSend.Click += (s, e) => SwitchTab(6);
+            _verBtnToSend = K(new FlatButton { IsPrimary = false, Location = new Point(491, 10), Size = new Size(155, 34) }, "btn_send_log");
+            _verBtnToSend.Click += (s, e) => SwitchTab(TAB_SUPPORT);
 
-            var btnOpenLogs = K(new FlatButton { IsPrimary = false, Location = new Point(740, 11), Size = new Size(186, 34) }, "btn_open_logs");
-            btnOpenLogs.Click += (s, e) =>
+            _verBtnOpenLogs = K(new FlatButton { IsPrimary = false, Location = new Point(740, 10), Size = new Size(186, 34) }, "btn_open_logs");
+            _verBtnOpenLogs.Click += (s, e) =>
             {
                 string ld = Path.Combine(Engine.CustomRoot, "Logs");
                 Directory.CreateDirectory(ld);
                 try { Process.Start("explorer.exe", ld); } catch { }
             };
-            bar.Controls.AddRange(new Control[] { _btnVerifyEac, _btnVerifyDiag, btnToSend, btnOpenLogs });
+            _verBar.Controls.AddRange(new Control[] { _btnVerifyEac, _btnVerifyDiag, _verBtnToSend, _verBtnOpenLogs });
 
-            var box = new SharpPanel { Location = new Point(20, 86), Size = new Size(938, 474), BackColor = Theme.BgInput };
+            _verBox = new SharpPanel { Location = new Point(20, 80), Size = new Size(938, 440), BackColor = Theme.BgInput };
             _txtVerifyLog = K(new TextBox
             {
                 Location    = new Point(12, 10),
-                Size        = new Size(914, 454),
+                Size        = new Size(914, 420),
                 Multiline   = true,
                 ReadOnly    = true,
                 ScrollBars  = ScrollBars.Vertical,
@@ -3464,22 +4383,22 @@ namespace BC160Updater
                 Font        = Theme.FontMono
             }, "verify_hint");
             ApplyDarkTheme(_txtVerifyLog);
-            box.Controls.Add(_txtVerifyLog);
+            _verBox.Controls.Add(_txtVerifyLog);
 
-            _pageVerify.Controls.AddRange(new Control[] { bar, box });
-            Controls.Add(_pageVerify);
+            _pageVerify.Controls.AddRange(new Control[] { _verBar, _verBox });
+            host.Controls.Add(_pageVerify);
         }
 
         // =====================================================================
-        // TAB 5: СИСТЕМА
+        // TAB 2: СИСТЕМА
         // =====================================================================
         private void BuildSystemPage()
         {
             _pageSystem = new Panel { Location = new Point(1, 49), Size = new Size(Width - 2, Height - 50), BackColor = Theme.BgWindow, Visible = false };
 
-            var card = new SharpPanel { Location = new Point(20, 18), Size = new Size(938, 486) };
+            _sysCard = new SharpPanel { Location = new Point(20, 18), Size = new Size(938, 486) };
             var lbl = K(new Label { Font = Theme.FontSection, ForeColor = Theme.TextSecondary, Location = new Point(16, 14), AutoSize = true }, "lbl_sys_hdr");
-            var sysBox = new SharpPanel { Location = new Point(16, 40), Size = new Size(906, 430), BackColor = Theme.BgInput };
+            _sysBox = new SharpPanel { Location = new Point(16, 40), Size = new Size(906, 430), BackColor = Theme.BgInput };
             _txtSysInfo = new TextBox
             {
                 Location    = new Point(10, 10),
@@ -3493,9 +4412,9 @@ namespace BC160Updater
                 Font        = Theme.FontMono
             };
             ApplyDarkTheme(_txtSysInfo);
-            sysBox.Controls.Add(_txtSysInfo);
-            card.Controls.Add(lbl);
-            card.Controls.Add(sysBox);
+            _sysBox.Controls.Add(_txtSysInfo);
+            _sysCard.Controls.Add(lbl);
+            _sysCard.Controls.Add(_sysBox);
 
             _btnRefreshSys = K(new FlatButton { IsPrimary = true, Location = new Point(20, 518), Size = new Size(180, 36) }, "btn_refresh");
             _btnRefreshSys.Click += (s, e) => RefreshLocalState();
@@ -3507,19 +4426,19 @@ namespace BC160Updater
                 try { Process.Start("explorer.exe", Engine.CustomRoot); } catch { }
             };
 
-            _pageSystem.Controls.AddRange(new Control[] { card, _btnRefreshSys, _btnOpenCustomDir });
+            _pageSystem.Controls.AddRange(new Control[] { _sysCard, _btnRefreshSys, _btnOpenCustomDir });
             Controls.Add(_pageSystem);
         }
 
         // =====================================================================
-        // TAB 6: ПОДДЕРЖКА (Multi-Chat Support Agent with Live Animations & Pop-ups)
+        // TAB 3: ПОДДЕРЖКА (Multi-Chat Support Agent with Live Animations & Pop-ups)
         // =====================================================================
         private void BuildSendLogPage()
         {
             _pageSendLog = new Panel { Location = new Point(1, 49), Size = new Size(Width - 2, Height - 50), BackColor = Theme.BgWindow, Visible = false };
 
-            // Left sidebar: Chats + Telegram contact + Export .txt (250 x 542)
-            var cardLeft = new SharpPanel { Location = new Point(20, 18), Size = new Size(250, 542) };
+            // Left sidebar: Chats + Telegram contact + Export .txt
+            _supCardLeft = new SharpPanel { Location = new Point(20, 18), Size = new Size(250, 542) };
 
             _btnAiNewChat = new FlatButton { Text = SLoc.T("new_chat"), IsPrimary = true, Location = new Point(12, 12), Size = new Size(226, 34) };
             _btnAiNewChat.Click += (s, e) => StartNewSupportChat();
@@ -3535,7 +4454,7 @@ namespace BC160Updater
             _chatHistoryList.SessionSelected += id => SelectSupportChat(id);
             _chatHistoryList.SessionDeleted  += id => DeleteSupportChat(id);
 
-            var sepBottom = new Panel { Location = new Point(12, 394), Size = new Size(226, 1), BackColor = Theme.Divider };
+            _supSepBottom = new Panel { Location = new Point(12, 394), Size = new Size(226, 1), BackColor = Theme.Divider };
 
             _lblAiSysSummary = new Label
             {
@@ -3547,8 +4466,8 @@ namespace BC160Updater
                 UseMnemonic = false
             };
 
-            var lblTg = K(new Label { Font = Theme.FontSmall, ForeColor = Theme.TextSecondary, Location = new Point(12, 434), AutoSize = true }, "lbl_tg");
-            var tgBox = new SharpPanel { Location = new Point(12, 452), Size = new Size(226, 28), BackColor = Theme.BgInput };
+            _supLblTg = K(new Label { Font = Theme.FontSmall, ForeColor = Theme.TextSecondary, Location = new Point(12, 434), AutoSize = true }, "lbl_tg");
+            _supTgBox = new SharpPanel { Location = new Point(12, 452), Size = new Size(226, 28), BackColor = Theme.BgInput };
             _txtContact = new TextBox
             {
                 Location    = new Point(8, 5),
@@ -3559,15 +4478,15 @@ namespace BC160Updater
                 Font        = Theme.FontBody,
                 Text        = ""
             };
-            tgBox.Controls.Add(_txtContact);
+            _supTgBox.Controls.Add(_txtContact);
 
             _btnSaveLog = K(new FlatButton { IsPrimary = false, Location = new Point(12, 492), Size = new Size(226, 34) }, "btn_save_txt");
             _btnSaveLog.Click += async (s, e) => await RunSaveLocalLogOnlyAsync();
 
-            cardLeft.Controls.AddRange(new Control[] { _btnAiNewChat, _lblChatsHdr, _chatHistoryList, sepBottom, _lblAiSysSummary, lblTg, tgBox, _btnSaveLog });
+            _supCardLeft.Controls.AddRange(new Control[] { _btnAiNewChat, _lblChatsHdr, _chatHistoryList, _supSepBottom, _lblAiSysSummary, _supLblTg, _supTgBox, _btnSaveLog });
 
-            // Right main animated chat workspace (674 x 542)
-            var cardRight = new SharpPanel { Location = new Point(284, 18), Size = new Size(674, 542) };
+            // Right main animated chat workspace
+            _supCardRight = new SharpPanel { Location = new Point(284, 18), Size = new Size(674, 542) };
 
             _lblChatHdr = new Label { Text = SLoc.T("chat_hdr"), Font = Theme.FontSection, ForeColor = Theme.TextPrimary, Location = new Point(16, 13), AutoSize = true, UseMnemonic = false };
             _btnAiPrivacy = new FlatButton
@@ -3575,7 +4494,7 @@ namespace BC160Updater
                 Text      = SLoc.T("privacy_btn"),
                 Font      = Theme.FontSmall,
                 Location  = new Point(268, 8),
-                Size      = new Size(156, 24),
+                Size      = new Size(160, 24),
                 IsPrimary = false
             };
             _btnAiPrivacy.Click += (s, e) =>
@@ -3599,7 +4518,6 @@ namespace BC160Updater
             {
                 Location = new Point(1, 1),
                 Size     = new Size(644, 406),
-                Anchor   = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right,
                 IsRu     = IsRu
             };
             _chatFeed.QuickPromptClicked += async prompt =>
@@ -3643,7 +4561,7 @@ namespace BC160Updater
             _btnFixSkip.Click += (s, e) => CancelPendingFixes();
             _pnlFixConfirm.Controls.AddRange(new Control[] { _lblFixConfirmTitle, _lblFixConfirmBody, _btnFixApply, _btnFixSkip });
 
-            var inputBox = new SharpPanel { Location = new Point(14, 456), Size = new Size(518, 72), BackColor = Theme.BgInput };
+            _supInputBox = new SharpPanel { Location = new Point(14, 456), Size = new Size(518, 72), BackColor = Theme.BgInput };
             _txtAiInput = new TextBox
             {
                 Location    = new Point(10, 8),
@@ -3664,17 +4582,17 @@ namespace BC160Updater
                 }
             };
             ApplyDarkTheme(_txtAiInput);
-            inputBox.Controls.Add(_txtAiInput);
+            _supInputBox.Controls.Add(_txtAiInput);
 
             _btnAiSend = new FlatButton { Text = SLoc.T("send"), IsPrimary = true, Location = new Point(542, 456), Size = new Size(118, 72) };
             _btnAiSend.Click += async (s, e) => await SendAiUserMessageAsync();
 
             _supportToast = new SupportToastPopup();
 
-            cardRight.Controls.AddRange(new Control[] { _lblChatHdr, _btnAiPrivacy, _lblAiStatus, _aiChatBox, _pnlFixConfirm, inputBox, _btnAiSend, _supportToast });
+            _supCardRight.Controls.AddRange(new Control[] { _lblChatHdr, _btnAiPrivacy, _lblAiStatus, _aiChatBox, _pnlFixConfirm, _supInputBox, _btnAiSend, _supportToast });
 
-            _pageSendLog.Controls.Add(cardLeft);
-            _pageSendLog.Controls.Add(cardRight);
+            _pageSendLog.Controls.Add(_supCardLeft);
+            _pageSendLog.Controls.Add(_supCardRight);
             Controls.Add(_pageSendLog);
 
             LoadSupportChats();
@@ -3812,8 +4730,8 @@ namespace BC160Updater
 
             _lblFixConfirmTitle.Text = SLoc.F("confirm_hdr", _aiPendingFixes.Count);
             _lblFixConfirmBody.Text = sb.ToString();
-            _aiChatBox.Size = new Size(646, 298);
             _pnlFixConfirm.Visible = true;
+            LayoutSupportPage();
             _pnlFixConfirm.BringToFront();
             if (_supportToast != null) _supportToast.BringToFront();
             if (_chatFeed != null) _chatFeed.ScrollToBottom();
@@ -3822,7 +4740,7 @@ namespace BC160Updater
         private void HideFixConfirmBanner()
         {
             if (_pnlFixConfirm != null) _pnlFixConfirm.Visible = false;
-            if (_aiChatBox != null) _aiChatBox.Size = new Size(646, 408);
+            LayoutSupportPage();
         }
 
         private void SetAiUiBusy(bool busy, string statusText = "", Color? statusColor = null)
@@ -4236,19 +5154,21 @@ namespace BC160Updater
         }
 
         // =====================================================================
-        // TAB 7: ЯЗЫКИ / LANGUAGES
+        // TAB 4: ЯЗЫКИ / LANGUAGES
         // =====================================================================
         private void BuildLanguagePage()
         {
             _pageLang = new Panel { Location = new Point(1, 49), Size = new Size(Width - 2, Height - 50), BackColor = Theme.BgWindow, Visible = false };
 
-            var card = new SharpPanel { Location = new Point(20, 18), Size = new Size(938, 542) };
-            card.Controls.Add(K(new Label { Font = Theme.FontSection, ForeColor = Theme.TextSecondary, Location = new Point(20, 18), AutoSize = true }, "lang_header"));
-            card.Controls.Add(K(new Label { Font = Theme.FontBody, ForeColor = Theme.TextSecondary, Location = new Point(20, 42), Size = new Size(898, 22) }, "lang_sub"));
+            _langCard = new SharpPanel { Location = new Point(20, 18), Size = new Size(938, 542) };
+            _langCard.Controls.Add(K(new Label { Font = Theme.FontSection, ForeColor = Theme.TextSecondary, Location = new Point(20, 18), AutoSize = true }, "lang_header"));
+            _langLblSub = K(new Label { Font = Theme.FontBody, ForeColor = Theme.TextSecondary, Location = new Point(20, 42), Size = new Size(898, 22) }, "lang_sub");
+            _langCard.Controls.Add(_langLblSub);
 
             _lblLangActive = new Label { Font = Theme.FontBodyBold, ForeColor = Theme.OkGreen, Location = new Point(20, 72), Size = new Size(898, 22), UseMnemonic = false };
-            card.Controls.Add(_lblLangActive);
-            card.Controls.Add(new Panel { Location = new Point(20, 102), Size = new Size(898, 1), BackColor = Theme.Divider });
+            _langCard.Controls.Add(_lblLangActive);
+            _langSep = new Panel { Location = new Point(20, 102), Size = new Size(898, 1), BackColor = Theme.Divider };
+            _langCard.Controls.Add(_langSep);
 
             int cols = 3;
             int btnW = 286;
@@ -4275,10 +5195,10 @@ namespace BC160Updater
                 string code = opt.Code;
                 b.Click += (s, e) => SetLanguage(code);
                 _langBtns.Add(b);
-                card.Controls.Add(b);
+                _langCard.Controls.Add(b);
             }
 
-            _pageLang.Controls.Add(card);
+            _pageLang.Controls.Add(_langCard);
             Controls.Add(_pageLang);
         }
 
@@ -4324,6 +5244,7 @@ namespace BC160Updater
             AddKvRow(_kvConfigPanel, Loc.T("ver_key"),  string.IsNullOrEmpty(_local.BcKeyIndex) ? Loc.T("val_notinst") : ("BC-160 [" + _local.BcKeyIndex + "]"), 5);
             AddKvRow(_kvConfigPanel, Loc.T("ver_sppt"), _local.SpptBytes >= 1000 ? (_local.SpptBytes + " B") : "VBIOS", 6);
             AddKvRow(_kvConfigPanel, Loc.T("ver_dp"),   _local.HybridModeActive ? "Hybrid" : (_local.DceVm == 1 ? "Mini-DP (DCEVM)" : "Standard"), 7, Theme.OkGreen);
+            LayoutKvRows(_kvConfigPanel);
             _kvConfigPanel.ResumeLayout(true);
             _kvConfigPanel.Invalidate(true);
 

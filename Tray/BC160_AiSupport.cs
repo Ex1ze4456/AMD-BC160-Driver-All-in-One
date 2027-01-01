@@ -295,7 +295,7 @@ namespace BC160Updater
                     LastSentEndpoint = url.Trim();
                     var req = (HttpWebRequest)WebRequest.Create(url.Trim());
                     req.Method = "POST";
-                    req.UserAgent = "BC160-Support/4.2.6";
+                    req.UserAgent = "BC160-Support/4.2.7";
                     req.ContentType = "application/json; charset=utf-8";
                     req.Timeout = 65000;
                     req.ReadWriteTimeout = 65000;
