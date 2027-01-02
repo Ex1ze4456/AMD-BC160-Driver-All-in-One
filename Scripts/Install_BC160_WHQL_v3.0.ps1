@@ -1975,17 +1975,45 @@ function Set-HybridMode([bool]$Enable, [bool]$IsAm5Kernel = $false) {
   }
 }
 
-function Apply-SpptSelection([switch]$ForcePrompt) {
+function Sync-SpptProfilesToCustomRoot {
+  $spptDstDir = Join-Path $CustomRoot 'SPPT'
+  New-Item -ItemType Directory -Path $spptDstDir -Force -ErrorAction SilentlyContinue | Out-Null
+  foreach ($fn in @('bc160_safe_stock_sppt.bin', 'bc160_undervolt_sppt.bin', 'bc160_stock_unlock_sppt.bin')) {
+    $cand = Join-Path $Od8SrcDir $fn
+    if (-not (Test-Path -LiteralPath $cand)) { $cand = Join-Path $SelfDataDir "SPPT\$fn" }
+    if (-not (Test-Path -LiteralPath $cand)) { $cand = Join-Path $SelfDataDir "Adrenalin_26.12.1\OD8_Bridge\$fn" }
+    if (Test-Path -LiteralPath $cand) {
+      $dst = Join-Path $spptDstDir $fn
+      if ($cand -ne $dst) { Copy-Item -LiteralPath $cand -Destination $dst -Force -ErrorAction SilentlyContinue }
+    }
+  }
+}
+
+function Sync-SoftRtToCustomRoot {
+  foreach ($sub in @('SoftRT', 'VKD3D')) {
+    $src = Join-Path $SelfDataDir $sub
+    if (Test-Path -LiteralPath $src) {
+      $dst = Join-Path $CustomRoot $sub
+      New-Item -ItemType Directory -Path $dst -Force -ErrorAction SilentlyContinue | Out-Null
+      Copy-Item -Path (Join-Path $src '*') -Destination $dst -Force -ErrorAction SilentlyContinue
+    }
+  }
+}
+
+function Apply-SpptSelection([switch]$ForcePrompt, [string]$ExplicitChoice = '') {
   $bc = Find-Bc160Adapter
   if (-not $bc) { Write-Host (T '  [ОШИБКА] BC-160 не найдена в реестре.' '  [ERROR] BC-160 not found in registry.') -ForegroundColor Red; return }
   Ensure-AdapterRegistryWritable $bc.PSPath
+  Sync-SpptProfilesToCustomRoot
 
-  $safeSpptPath = Join-Path $Od8SrcDir 'bc160_safe_stock_sppt.bin'
-  $ocSpptPath   = Join-Path $Od8SrcDir 'bc160_stock_unlock_sppt.bin'
-  $safeHash = if (Test-Path -LiteralPath $safeSpptPath) { (Get-FileHash -LiteralPath $safeSpptPath -Algorithm SHA256).Hash } else { '' }
-  $ocHash   = if (Test-Path -LiteralPath $ocSpptPath)   { (Get-FileHash -LiteralPath $ocSpptPath   -Algorithm SHA256).Hash } else { '' }
+  $safeSpptPath = if (Test-Path -LiteralPath (Join-Path $Od8SrcDir 'bc160_safe_stock_sppt.bin'))   { Join-Path $Od8SrcDir 'bc160_safe_stock_sppt.bin' }   else { Join-Path $CustomRoot 'SPPT\bc160_safe_stock_sppt.bin' }
+  $uvSpptPath   = if (Test-Path -LiteralPath (Join-Path $Od8SrcDir 'bc160_undervolt_sppt.bin'))    { Join-Path $Od8SrcDir 'bc160_undervolt_sppt.bin' }    else { Join-Path $CustomRoot 'SPPT\bc160_undervolt_sppt.bin' }
+  $ocSpptPath   = if (Test-Path -LiteralPath (Join-Path $Od8SrcDir 'bc160_stock_unlock_sppt.bin')) { Join-Path $Od8SrcDir 'bc160_stock_unlock_sppt.bin' } else { Join-Path $CustomRoot 'SPPT\bc160_stock_unlock_sppt.bin' }
+  $safeHash = if (Test-Path -LiteralPath $safeSpptPath) { (Get-FileHash -LiteralPath $safeSpptPath -Algorithm SHA256).Hash } else { '4021397B8A5DB22EEF70534F7C583CDCFF8254848B8BFFEC2746B61FDAC8605B' }
+  $uvHash   = if (Test-Path -LiteralPath $uvSpptPath)   { (Get-FileHash -LiteralPath $uvSpptPath   -Algorithm SHA256).Hash } else { 'C682F3ACFC71373E061DCB34543D8882E1DA852C63E6ACB1FD9D018FCFD7B32A' }
+  $ocHash   = if (Test-Path -LiteralPath $ocSpptPath)   { (Get-FileHash -LiteralPath $ocSpptPath   -Algorithm SHA256).Hash } else { 'A4E6F79FE601417620574E800016D513CAD51B230CDE2222A0A3619DD7834DA7' }
 
-  if (-not $ForcePrompt) {
+  if (-not $ForcePrompt -and -not $ExplicitChoice) {
     $existingSppt = (Get-ItemProperty -LiteralPath $bc.PSPath -Name 'PP_PhmSoftPowerPlayTable' -ErrorAction SilentlyContinue).PP_PhmSoftPowerPlayTable
     if ($null -ne $existingSppt -and $existingSppt.Length -ge 1000) {
       $curHash = ''
@@ -1994,37 +2022,61 @@ function Apply-SpptSelection([switch]$ForcePrompt) {
         $curHash = ([BitConverter]::ToString($sha.ComputeHash([byte[]]$existingSppt)) -replace '-', '')
         $sha.Dispose()
       } catch {}
-      if ($curHash -and $curHash -ne $safeHash -and $curHash -ne $ocHash) {
+      if ($curHash -and $curHash -ne $safeHash -and $curHash -ne $uvHash -and $curHash -ne $ocHash) {
         Write-Host (T ("  [OK] Обнаружен пользовательский MorePowerTool SPPT ({0} байт) — сохранён без изменений." -f $existingSppt.Length) ("  [OK] Custom user MorePowerTool SPPT detected ({0} bytes) — preserved untouched." -f $existingSppt.Length)) -ForegroundColor Cyan
         return
       }
     }
   }
 
-  if ($SpptChoice) {
-    $c = switch ($SpptChoice.ToLower()) { 'oc' { '2' }; 'none' { '3' }; default { '1' } }
+  $pick = if ($ExplicitChoice) { $ExplicitChoice } else { $SpptChoice }
+  if ($pick) {
+    $c = switch ($pick.ToLower()) {
+      'undervolt' { '2' }
+      'uv'        { '2' }
+      '850'       { '2' }
+      'oc'        { '3' }
+      'overclock' { '3' }
+      'none'      { '4' }
+      'vbios'     { '4' }
+      default     { '1' }
+    }
   } else {
     Write-Host (T "`n  Профиль частот SPPT для BC-160:" "`n  SPPT clock profile for BC-160:") -ForegroundColor Cyan
-    Write-Host (T "    [1] Безопасный СТОК + Tuning (1570 МГц / 1000 мВ / 175 Вт, тихая турбина, открыт разгон) [Enter]" "    [1] Safe STOCK + Tuning (1570 MHz / 1000 mV / 175W, quiet fan, unlocks Tuning) [Enter]") -ForegroundColor Green
-    Write-Host (T "    [2] Разгон / OC Unlock SPPT  (1800 МГц / 1100 мВ / 190 Вт — при хорошем охлаждении)" "    [2] OC Unlock SPPT (1800 MHz / 1100 mV / 190W — for well-cooled cards)") -ForegroundColor Yellow
-    Write-Host (T "    [3] Без SPPT (чистый майнинговый VBIOS, ползунки закрыты)" "    [3] No SPPT (raw mining VBIOS, sliders locked)") -ForegroundColor DarkGray
-    $c = (Read-Host (T '  Выбор [1-3] (Enter = 1)' '  Select [1-3] (Enter = 1)')).Trim()
+    Write-Host (T "    [1] Безопасный СТОК + Tuning (1570 МГц / 1000 мВ / 175 Вт, тихая турбина) [Enter]" "    [1] Safe STOCK + Tuning (1570 MHz / 1000 mV / 175W, quiet fan) [Enter]") -ForegroundColor Green
+    Write-Host (T "    [2] Андервольт / Undervolt   (1570 МГц / 850 мВ / 175 Вт — стабильно на всех чипах, холоднее)" "    [2] Undervolt SPPT           (1570 MHz / 850 mV / 175W — stable across all chips, cooler)") -ForegroundColor Cyan
+    Write-Host (T "    [3] Разгон / OC Unlock SPPT  (1800 МГц / 1100 мВ / 190 Вт — при хорошем охлаждении)" "    [3] OC Unlock SPPT           (1800 MHz / 1100 mV / 190W — for well-cooled cards)") -ForegroundColor Yellow
+    Write-Host (T "    [4] Без SPPT (чистый майнинговый VBIOS, ползунки закрыты)" "    [4] No SPPT (raw mining VBIOS, sliders locked)") -ForegroundColor DarkGray
+    $c = (Read-Host (T '  Выбор [1-4] (Enter = 1)' '  Select [1-4] (Enter = 1)')).Trim()
   }
-  if ($c -eq '3') {
+  if ($c -eq '4') {
     Remove-ItemProperty -LiteralPath $bc.PSPath -Name 'PP_PhmSoftPowerPlayTable' -ErrorAction SilentlyContinue
-    Write-Host (T '  [OK] Профиль SPPT удалён.' '  [OK] SPPT profile removed.') -ForegroundColor Yellow
-  } elseif ($c -eq '2') {
+    Write-Host (T '  [OK] Профиль SPPT удалён (чистый VBIOS).' '  [OK] SPPT profile removed (raw VBIOS).') -ForegroundColor Yellow
+  } elseif ($c -eq '3') {
     if (Test-Path -LiteralPath $ocSpptPath) {
       $spptBytes = [IO.File]::ReadAllBytes($ocSpptPath)
       Set-ItemProperty -LiteralPath $bc.PSPath -Name 'PP_PhmSoftPowerPlayTable' -Type Binary -Value $spptBytes -ErrorAction SilentlyContinue
       $chkSppt = (Get-ItemProperty -LiteralPath $bc.PSPath -Name 'PP_PhmSoftPowerPlayTable' -ErrorAction SilentlyContinue).PP_PhmSoftPowerPlayTable
       if ($chkSppt -and $chkSppt.Length -eq $spptBytes.Length) {
-        Write-Host (T ("  [OK] Профиль SPPT: Разгон (1800 МГц, {0} байт)." -f $chkSppt.Length) ("  [OK] SPPT profile: OC (1800 MHz, {0} bytes)." -f $chkSppt.Length)) -ForegroundColor Yellow
+        Write-Host (T ("  [OK] Профиль SPPT: Разгон (1800 МГц / 1100 мВ / 190 Вт, {0} байт)." -f $chkSppt.Length) ("  [OK] SPPT profile: OC (1800 MHz / 1100 mV / 190W, {0} bytes)." -f $chkSppt.Length)) -ForegroundColor Yellow
       } else {
         Write-Host (T '  [ОШИБКА] Не удалось записать SPPT в реестр адаптера!' '  [ERROR] Failed to write SPPT to adapter registry!') -ForegroundColor Red
       }
     } else {
       Write-Host (T "  [ОШИБКА] Не найден файл $ocSpptPath" "  [ERROR] Missing $ocSpptPath") -ForegroundColor Red
+    }
+  } elseif ($c -eq '2') {
+    if (Test-Path -LiteralPath $uvSpptPath) {
+      $spptBytes = [IO.File]::ReadAllBytes($uvSpptPath)
+      Set-ItemProperty -LiteralPath $bc.PSPath -Name 'PP_PhmSoftPowerPlayTable' -Type Binary -Value $spptBytes -ErrorAction SilentlyContinue
+      $chkSppt = (Get-ItemProperty -LiteralPath $bc.PSPath -Name 'PP_PhmSoftPowerPlayTable' -ErrorAction SilentlyContinue).PP_PhmSoftPowerPlayTable
+      if ($chkSppt -and $chkSppt.Length -eq $spptBytes.Length) {
+        Write-Host (T ("  [OK] Профиль SPPT: Андервольт (1570 МГц / 850 мВ / 175 Вт, {0} байт)." -f $chkSppt.Length) ("  [OK] SPPT profile: Undervolt (1570 MHz / 850 mV / 175W, {0} bytes)." -f $chkSppt.Length)) -ForegroundColor Cyan
+      } else {
+        Write-Host (T '  [ОШИБКА] Не удалось записать SPPT в реестр адаптера!' '  [ERROR] Failed to write SPPT to adapter registry!') -ForegroundColor Red
+      }
+    } else {
+      Write-Host (T "  [ОШИБКА] Не найден файл $uvSpptPath" "  [ERROR] Missing $uvSpptPath") -ForegroundColor Red
     }
   } else {
     if (Test-Path -LiteralPath $safeSpptPath) {
@@ -2032,7 +2084,7 @@ function Apply-SpptSelection([switch]$ForcePrompt) {
       Set-ItemProperty -LiteralPath $bc.PSPath -Name 'PP_PhmSoftPowerPlayTable' -Type Binary -Value $spptBytes -ErrorAction SilentlyContinue
       $chkSppt = (Get-ItemProperty -LiteralPath $bc.PSPath -Name 'PP_PhmSoftPowerPlayTable' -ErrorAction SilentlyContinue).PP_PhmSoftPowerPlayTable
       if ($chkSppt -and $chkSppt.Length -eq $spptBytes.Length) {
-        Write-Host (T ("  [OK] Профиль SPPT: Сток (1570 МГц, {0} байт)." -f $chkSppt.Length) ("  [OK] SPPT profile: Stock (1570 MHz, {0} bytes)." -f $chkSppt.Length)) -ForegroundColor Green
+        Write-Host (T ("  [OK] Профиль SPPT: Сток (1570 МГц / 1000 мВ / 175 Вт, {0} байт)." -f $chkSppt.Length) ("  [OK] SPPT profile: Stock (1570 MHz / 1000 mV / 175W, {0} bytes)." -f $chkSppt.Length)) -ForegroundColor Green
       } else {
         Write-Host (T '  [ОШИБКА] Не удалось записать SPPT в реестр адаптера!' '  [ERROR] Failed to write SPPT to adapter registry!') -ForegroundColor Red
       }
@@ -2040,7 +2092,7 @@ function Apply-SpptSelection([switch]$ForcePrompt) {
       Write-Host (T "  [ОШИБКА] Не найден файл $safeSpptPath" "  [ERROR] Missing $safeSpptPath") -ForegroundColor Red
     }
   }
-  if ($ForcePrompt) {
+  if ($ForcePrompt -or $ExplicitChoice) {
     Write-Host (T '  [ВАЖНО] Перезагрузите ПК, чтобы ядро применило новый SPPT!' '  [IMPORTANT] Reboot your PC for the kernel to load the new SPPT!') -ForegroundColor Cyan
   }
 }
@@ -2778,7 +2830,7 @@ function Install-UpdaterApp([string]$EditionName = 'FSR4-Lite', [string]$KernelV
   }
   $validPackRoot = if ((Test-Path -LiteralPath (Join-Path $PackRoot 'BC160_Installer.exe')) -and (Test-Path -LiteralPath (Join-Path $PackRoot 'Data\KMD_26.12.1')) -and ($PackRoot.TrimEnd('\') -ne [IO.Path]::GetPathRoot($PackRoot).TrimEnd('\'))) { $PackRoot } else { '' }
   $verObj = [ordered]@{
-    version = '4.2.7'
+    version = '4.2.8'
     edition      = $EditionName
     kernel       = $KernelVer
     umd          = $SwVersion
@@ -3982,6 +4034,8 @@ if ($GuiAction) {
       Write-Host '[PROGRESS:45]'
       Ensure-OpenClRuntime
       Ensure-VulkanRuntime
+      Sync-SpptProfilesToCustomRoot
+      Sync-SoftRtToCustomRoot
       # Safety guard: if BC-160 has no SPPT at all (stuck at raw mining VBIOS 300/600 MHz), apply Safe Stock SPPT
       if ($bc -and (Test-Path -LiteralPath $bc.PSPath)) {
         $hfSppt = (Get-ItemProperty -LiteralPath $bc.PSPath -Name 'PP_PhmSoftPowerPlayTable' -ErrorAction SilentlyContinue).PP_PhmSoftPowerPlayTable
@@ -4079,7 +4133,7 @@ if ($GuiAction) {
           } catch {}
         }
       }
-      $verObj = [ordered]@{ version = '4.2.7'; edition = $ed; kernel = $kv; umd = $SwVersion; install_dir = $safeDir; installed_at = (Get-Date -Format 'yyyy-MM-dd HH:mm:ss') }
+      $verObj = [ordered]@{ version = '4.2.8'; edition = $ed; kernel = $kv; umd = $SwVersion; install_dir = $safeDir; installed_at = (Get-Date -Format 'yyyy-MM-dd HH:mm:ss') }
       [System.IO.File]::WriteAllText((Join-Path $CustomRoot 'installed_version.json'), ($verObj | ConvertTo-Json -Depth 3), (New-Object System.Text.UTF8Encoding($false)))
       Write-Host '[PROGRESS:100]'
     }
@@ -4095,7 +4149,11 @@ if ($GuiAction) {
     }
     'CleanAmdOnly'    { Write-Host '[PROGRESS:20]'; Invoke-CleanAmdDrivers; Write-Host '[PROGRESS:100]' }
     'RepairAdrenalin' { Write-Host '[PROGRESS:20]'; Install-Adrenalin26112AndTuning -EnableOd8Bridge:($EnableOd8Choice -notmatch '^(no|false|0|n)$'); Apply-Re9Dx12Fix | Out-Null; Write-Host '[PROGRESS:100]' }
-    'ApplySppt'       { Apply-SpptSelection -ForcePrompt; Write-Host '[PROGRESS:100]' }
+    'ApplySppt'        { Apply-SpptSelection -ForcePrompt; Write-Host '[PROGRESS:100]' }
+    'SetSpptSafe'      { Apply-SpptSelection -ForcePrompt -ExplicitChoice 'safe'; Write-Host '[PROGRESS:100]' }
+    'SetSpptUndervolt' { Apply-SpptSelection -ForcePrompt -ExplicitChoice 'undervolt'; Write-Host '[PROGRESS:100]' }
+    'SetSpptOc'        { Apply-SpptSelection -ForcePrompt -ExplicitChoice 'oc'; Write-Host '[PROGRESS:100]' }
+    'SetSpptNone'      { Apply-SpptSelection -ForcePrompt -ExplicitChoice 'none'; Write-Host '[PROGRESS:100]' }
     'ToggleUmdOn'     { Enable-SignedUmd26112; Write-Host '[PROGRESS:100]' }
     'ToggleUmdOff'    { Restore-StockUmd; Write-Host '[PROGRESS:100]' }
     'ToggleOd8On'     { Sync-AdlAndTuningBridge -EnableBridge:$true; Write-Host '[PROGRESS:100]' }

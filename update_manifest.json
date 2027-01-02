@@ -1,5 +1,5 @@
 {
-  "latest_version": "4.2.7",
+  "latest_version": "4.2.8",
   "update_type": "hotfix",
   "force_clean_install": false,
   "wipe_old_package": false,
@@ -7,27 +7,27 @@
   "base_version": "4.1.0",
   "umd_version": "26.12.1",
   "kmd_versions": "Native WHQL 26.12.1 (32.0.21045.35002)",
-  "release_url": "https://github.com/Ex1ze4456/AMD-BC160-Driver-All-in-One/releases/tag/v4.2.7",
-  "changelog_ru": "• Обновление v4.2.7 — обновлённый адаптивный интерфейс AMD BC-160 Software и фикс зависаний Intel UHD / Hybrid SDMA:\n• Разгружена верхняя шапка приложения (5 вкладок вместо 8): «Проверка ПК», «Бэкапы» и «Аудит» перенесены в аккуратные подвкладки внутри раздела «ИНСТРУМЕНТЫ».\n• Добавлено свободное изменение размера окна за любые края и углы + кнопка «Развернуть / На весь экран» (также двойной клик по шапке и F11) с сохранением размера и полностью адаптивной вёрсткой всех вкладок на всех 11 языках.\n• Фикс зависаний Hybrid Mode (Intel UHD / Win11 26H2+ в DX11 и DX12): переведён KMD_BackingStoreMgrEnabled=0 на ключе адаптера и службе amduw23g-206915-0f6fb46c (как в 24.Q4 Pro / 2210 — устраняет блокировку NtGdiDdDDIDestroyAllocation2 и утечку VRAM) + отключён power/clock gating и preemption движка копирования SDMA (DisableDrmdmaPowerGating, DisableDrmdmaMGCG, DisableSdmaMGCG, DisableSdmaMGLS, KMD_EnableContextBasedPowerManagement=0, KMD_EnableSDMAPreemption=0, KMD_EnableSdmaRefetchPageBugWA=1).\n• В папку Tools добавлен безопасный A/B тестер BC160_Hybrid_SDMA_AB_Test.bat (с бэкапом и откатом в 1 клик) для глубокой проверки гибридных систем.\n• Включены все исправления v4.1.1–v4.2.6.",
-  "changelog_en": "• Release v4.2.7 — redesigned resizable/full-screen AMD BC-160 Software UI & Intel UHD / Hybrid SDMA anti-deadlock fix:\n• De-cluttered top navigation bar (5 tabs instead of 8): PC Readiness, Backups, and Audit are now organized as clean sub-tabs inside TOOLS.\n• Added full edge/corner window resizing and Maximize / Full-Screen support (title-bar button, double-click header, or F11) with remembered bounds and responsive layouts across every page in all 11 languages.\n• Intel UHD / Hybrid Mode SDMA Copy-Engine Anti-Deadlock Fix (Win11 26H2+ DX11 & DX12): sets KMD_BackingStoreMgrEnabled=0 across both the BC-160 adapter Class key and amduw23g-206915-0f6fb46c service (matching official 24.Q4 Pro / 2210 to prevent NtGdiDdDDIDestroyAllocation2 VRAM deadlocks) and disables SDMA/DRMDMA power/clock gating & preemption (DisableDrmdmaPowerGating, DisableDrmdmaMGCG, DisableSdmaMGCG, DisableSdmaMGLS, KMD_EnableContextBasedPowerManagement=0, KMD_EnableSDMAPreemption=0, KMD_EnableSdmaRefetchPageBugWA=1).\n• Bundled Tools\\BC160_Hybrid_SDMA_AB_Test.bat (1-click backup & rollback A/B tester) for hybrid systems.\n• Includes all v4.1.1–v4.2.6 fixes.",
+  "release_url": "https://github.com/Ex1ze4456/AMD-BC160-Driver-All-in-One/releases/tag/v4.2.8",
+  "changelog_ru": "• Обновление v4.2.8 — экспериментальный BC160-SoftRT (эмуляция Ray Tracing), профиль андервольта SPPT (1570 МГц / 850 мВ), бинарный парсер SPPT + живой доступ техподдержки к GitHub:\n• Добавлена экспериментальная подвкладка «ИНСТРУМЕНТЫ → SOFTRT (БЕТА)» (BC160-SoftRT v0.9.1 / Layer v0.9.3 + VKD3D-Proton): автоматическое определение и авто-включение эмуляции трассировки лучей (per-game) для DOOM: The Dark Ages и Indiana Jones and the Great Circle. Остальные игры (Vulkan / DX12) — строго экспериментально по выбору пользователя; игры с античитами всегда блокируются. Глобальный слой Vulkan (HKCU) вынесен в отдельный переключатель с предупреждением.\n• Добавлен стабильный профиль андервольта bc160_undervolt_sppt.bin (1570 МГц / 1000 МГц HBM2 / 1267 МГц SoC / 850 мВ / 175 Вт, TargetTemp=65°C) в установщик (Stock / UV / OC) и в AMD BC-160 Software («Инструменты → Утилиты»).\n• Улучшена вкладка «ПОДДЕРЖКА»: бинарный разбор таблицы SPPT Navi 10/12 + сверка SHA-256 (точно видит реальные частоты, напряжения, PPT/TDC и статус OC/UV), инструменты read_sppt_and_tuning / set_sppt_profile, расширенная телеметрия ПК (CPU, RAM/MHz, матплата/BIOS, диски, pagefile, Hz).\n• Прямой доступ серверного бэкенда техподдержки к живому репозиторию Ex1ze4456/AMD-BC160-Driver-All-in-One (update_manifest.json, 5 последних релизов, 5 коммитов main, github_get_releases / github_list_issues / github_read_file).\n• Исправлено обрезание строки SPPT (Custom OC 1800/1200 250W) на вкладке «ОБНОВЛЕНИЯ».\n• Включены все исправления v4.1.1–v4.2.7.",
+  "changelog_en": "• Release v4.2.8 — Experimental BC160-SoftRT (Ray Tracing emulation), Undervolt SPPT (1570 MHz / 850 mV), binary SPPT parser, and live GitHub access in AI Support:\n• Added experimental TOOLS → SOFTRT (BETA) sub-tab (BC160-SoftRT v0.9.1 / Layer v0.9.3 + VKD3D-Proton): auto-detects and auto-enables per-game RT emulation for DOOM: The Dark Ages and Indiana Jones and the Great Circle. All other games (Vulkan / DX12) are strictly opt-in experimental; anti-cheat titles are always blocked. Global HKCU Vulkan layer sits behind an explicit warning toggle.\n• Added stable bc160_undervolt_sppt.bin undervolt preset (1570 MHz / 1000 MHz HBM2 / 1267 MHz SoC / 850 mV / 175 W, TargetTemp=65°C) to Installer (Stock / UV / OC) and AMD BC-160 Software (Tools → Utilities).\n• Upgraded SUPPORT tab with binary Navi 10/12 SPPT table parsing + SHA-256 classification, read_sppt_and_tuning / set_sppt_profile tools, and full PC telemetry (CPU, DIMM/MHz, board/BIOS, drives, pagefile, display mode).\n• Live read-only GitHub repository integration in the AI Support server backend (cached manifest, last 5 releases/commits + github_get_releases, github_list_issues, github_read_file).\n• Fixed SPPT value clipping (e.g. Custom OC 1800/1200 250W) on the UPDATES tab.\n• Includes all v4.1.1–v4.2.7 fixes.",
   "delta": {
     "min_from_version": "4.1.0",
     "requires_offline": false,
-    "fsr4_url": "https://github.com/Ex1ze4456/AMD-BC160-Driver-All-in-One/releases/download/v4.2.7/BC160-v4.2.7-Hotfix-Patch.zip",
-    "fsr4_sha256": "29EF539FB9A6008A59B8037A71885CC91050300AB190BF9B6E0E6C3B64516DF0",
-    "fsr4_size": 23548407,
-    "clean_url": "https://github.com/Ex1ze4456/AMD-BC160-Driver-All-in-One/releases/download/v4.2.7/BC160-v4.2.7-Hotfix-Patch.zip",
-    "clean_sha256": "29EF539FB9A6008A59B8037A71885CC91050300AB190BF9B6E0E6C3B64516DF0",
-    "clean_size": 23548407
+    "fsr4_url": "https://github.com/Ex1ze4456/AMD-BC160-Driver-All-in-One/releases/download/v4.2.8/BC160-v4.2.8-Hotfix-Patch.zip",
+    "fsr4_sha256": "999A2F4F7BB46994E476D92E458CD8C45466076C83C25A7DBBFD1FD35BEBFBAA",
+    "fsr4_size": 30578337,
+    "clean_url": "https://github.com/Ex1ze4456/AMD-BC160-Driver-All-in-One/releases/download/v4.2.8/BC160-v4.2.8-Hotfix-Patch.zip",
+    "clean_sha256": "999A2F4F7BB46994E476D92E458CD8C45466076C83C25A7DBBFD1FD35BEBFBAA",
+    "clean_size": 30578337
   },
   "full": {
     "requires_offline": true,
-    "fsr4_url": "https://github.com/Ex1ze4456/AMD-BC160-Driver-All-in-One/releases/download/v4.2.7/BC160-WHQL-AllInOne-26.12.1-Native-v4.2.7.7z",
-    "fsr4_sha256": "B65F5C4181B27B250914325208E980E09293850A8F147AFE72143662417A08B3",
-    "fsr4_size": 1033358561,
-    "clean_url": "https://github.com/Ex1ze4456/AMD-BC160-Driver-All-in-One/releases/download/v4.2.7/BC160-WHQL-AllInOne-26.12.1-Native-v4.2.7.7z",
-    "clean_sha256": "B65F5C4181B27B250914325208E980E09293850A8F147AFE72143662417A08B3",
-    "clean_size": 1033358561
+    "fsr4_url": "https://github.com/Ex1ze4456/AMD-BC160-Driver-All-in-One/releases/download/v4.2.8/BC160-WHQL-AllInOne-26.12.1-Native-v4.2.8.7z",
+    "fsr4_sha256": "0225D2344590E1E58F4241AD93B97C49DD1FDFB5AB2C5EB8805FB290D0AA2327",
+    "fsr4_size": 1033518155,
+    "clean_url": "https://github.com/Ex1ze4456/AMD-BC160-Driver-All-in-One/releases/download/v4.2.8/BC160-WHQL-AllInOne-26.12.1-Native-v4.2.8.7z",
+    "clean_sha256": "0225D2344590E1E58F4241AD93B97C49DD1FDFB5AB2C5EB8805FB290D0AA2327",
+    "clean_size": 1033518155
   },
   "log_upload_url": "https://bc160-log-relay.vercel.app/api/upload",
   "log_upload_urls": [

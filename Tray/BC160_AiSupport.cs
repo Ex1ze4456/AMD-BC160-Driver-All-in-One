@@ -188,6 +188,196 @@ namespace BC160Updater
         }
     }
 
+    internal sealed class SpptInfo
+    {
+        public bool   Present       = false;
+        public int    Bytes         = 0;
+        public string Sha256        = "";
+        public string Mode          = "none"; // "safe" | "undervolt" | "oc" | "custom" | "none"
+        public string ShortLabel    = "VBIOS (no SPPT)";
+        public string ProfileName   = "Raw mining VBIOS (no SPPT)";
+        public bool   IsOverclocked = false;
+        public bool   IsUndervolted = false;
+        public int    GfxMaxMhz     = 0;
+        public int    SocMaxMhz     = 0;
+        public int    UclkMaxMhz    = 0;
+        public int    PptAcW        = 0;
+        public int    PptDcW        = 0;
+        public int    TdcGfxA       = 0;
+        public int    TdcSocA       = 0;
+        public double MinVddGfxMv   = 0;
+        public double MaxVddGfxMv   = 0;
+        public double MaxVddSocMv   = 0;
+        public double MemMvddMv     = 0;
+        public int    OdGfxFmax     = 0;
+        public int    OdUclkFmax    = 0;
+        public int    OdVoltMaxMv   = 0;
+        public int    OdPowerPct    = 0;
+        public int    FanMinPwmPct  = 0;
+        public int    FanAcousticRpm = 0;
+        public int    FanMaxRpm     = 0;
+        public int    FanTargetC    = 0;
+        public int    TedgeLimitC   = 0;
+        public int    ThotspotLimitC = 0;
+        public int    TmemLimitC    = 0;
+        public int    AutoOcEngine  = 0;
+        public bool   HasWattManOverride = false;
+        public string Od8Hex        = "";
+
+        public string FormatCompactLine()
+        {
+            if (!Present || Bytes < 1000) return "VBIOS (no SPPT)";
+            if (GfxMaxMhz <= 0) return ProfileName + " (" + Bytes + " B)";
+            return string.Format("{0} | Core={1} MHz, HBM2={2} MHz, SoC={3} MHz, VddGfx={4:0} mV, PPT={5} W, TDC={6} A",
+                ProfileName, GfxMaxMhz, UclkMaxMhz, SocMaxMhz, MaxVddGfxMv, PptAcW, TdcGfxA);
+        }
+
+        public string FormatDetailedReport()
+        {
+            var sb = new StringBuilder();
+            if (!Present || Bytes < 1000)
+            {
+                sb.AppendLine("  SPPT Profile : NONE (Raw mining VBIOS — clocks/power/voltage sliders locked)");
+            }
+            else
+            {
+                sb.AppendLine("  SPPT Profile : " + ProfileName + (IsOverclocked ? " [OVERCLOCKED / MODIFIED vs Stock!]" : (IsUndervolted ? " [UNDERVOLTED vs Stock]" : "")));
+                sb.AppendLine("  SPPT Size    : " + Bytes + " bytes | SHA256=" + Sha256);
+                if (GfxMaxMhz > 0)
+                {
+                    sb.AppendLine(string.Format("  Clocks (SMC) : Core={0} MHz ({1:+#;-#;0} vs 1570) | HBM2={2} MHz ({3:+#;-#;0} vs 1000) | SoC={4} MHz ({5:+#;-#;0} vs 1267)",
+                        GfxMaxMhz, GfxMaxMhz - 1570, UclkMaxMhz, UclkMaxMhz - 1000, SocMaxMhz, SocMaxMhz - 1267));
+                    sb.AppendLine(string.Format("  Voltage (SMC): VddGfx Max={0:0.##} mV ({1:+#;-#;0} vs 1000) | Min={2:0.##} mV | VddSoc Max={3:0.##} mV | HBM2 MVDD={4:0.##} mV",
+                        MaxVddGfxMv, Math.Round(MaxVddGfxMv - 1000), MinVddGfxMv, MaxVddSocMv, MemMvddMv));
+                    sb.AppendLine(string.Format("  Power / Curr : PPT AC={0} W / DC={1} W ({2:+#;-#;0}W vs 175W) | TDC GFX={3} A ({4:+#;-#;0}A vs 150A) | TDC SoC={5} A",
+                        PptAcW, PptDcW, PptAcW - 175, TdcGfxA, TdcGfxA - 150, TdcSocA));
+                    sb.AppendLine(string.Format("  OD Limits    : GfxFmax={0} MHz | UclkFmax={1} MHz | CurveVoltMax={2} mV | PowerLimit=+{3}%",
+                        OdGfxFmax, OdUclkFmax, OdVoltMaxMv, OdPowerPct));
+                    sb.AppendLine(string.Format("  Thermals/Fan : Tedge={0}C / Thotspot={1}C / Tmem={2}C | FanMin={3}% / Acoustic={4} RPM / Max={5} RPM / Target={6}C",
+                        TedgeLimitC, ThotspotLimitC, TmemLimitC, FanMinPwmPct, FanAcousticRpm, FanMaxRpm, FanTargetC));
+                }
+            }
+            sb.AppendLine("  Adrenalin OD : PP_AutoOCEngineClock=" + AutoOcEngine + " | OD8Settings=" + (string.IsNullOrEmpty(Od8Hex) ? "-" : Od8Hex) + " | WattManSoftWT=" + (HasWattManOverride ? "PRESENT (check Adrenalin Tuning)" : "none/default"));
+            return sb.ToString().TrimEnd();
+        }
+    }
+
+    internal static class SpptInspector
+    {
+        public const string HashSafe      = "4021397B8A5DB22EEF70534F7C583CDCFF8254848B8BFFEC2746B61FDAC8605B";
+        public const string HashUndervolt = "C682F3ACFC71373E061DCB34543D8882E1DA852C63E6ACB1FD9D018FCFD7B32A";
+        public const string HashOc        = "A4E6F79FE601417620574E800016D513CAD51B230CDE2222A0A3619DD7834DA7";
+
+        public static SpptInfo Inspect(string bcKeyPath)
+        {
+            var info = new SpptInfo();
+            if (string.IsNullOrEmpty(bcKeyPath)) return info;
+            try
+            {
+                using (var k = Registry.LocalMachine.OpenSubKey(bcKeyPath, false))
+                {
+                    if (k == null) return info;
+                    var raw = k.GetValue("PP_PhmSoftPowerPlayTable") as byte[];
+                    object autoOc = k.GetValue("PP_AutoOCEngineClock");
+                    if (autoOc is int) info.AutoOcEngine = (int)autoOc;
+                    var od8 = k.GetValue("OD8Settings") as byte[];
+                    if (od8 != null && od8.Length > 0) info.Od8Hex = BitConverter.ToString(od8);
+                    var wt = k.GetValue("PP_PhmSoftWTTable") as byte[];
+                    if (wt != null && wt.Length >= 16) info.HasWattManOverride = true;
+
+                    if (raw == null || raw.Length == 0) return info;
+                    return ParseBytes(raw, info);
+                }
+            }
+            catch { return info; }
+        }
+
+        public static SpptInfo ParseBytes(byte[] b, SpptInfo info = null)
+        {
+            if (info == null) info = new SpptInfo();
+            if (b == null || b.Length == 0) return info;
+
+            info.Present = true;
+            info.Bytes = b.Length;
+            try
+            {
+                using (var sha = System.Security.Cryptography.SHA256.Create())
+                    info.Sha256 = BitConverter.ToString(sha.ComputeHash(b)).Replace("-", "").ToUpperInvariant();
+            }
+            catch { }
+
+            // Exact verified Navi 10/12 smu_11_0_powerplay_table layout (1674 bytes, fmt=14, smc_off=0x01E2)
+            if (b.Length >= 0x0486)
+            {
+                int smc = BitConverter.ToUInt16(b, 5);
+                if (smc >= 0x0100 && smc + 0x70 <= b.Length)
+                {
+                    info.PptAcW      = BitConverter.ToUInt16(b, smc + 0x0C);
+                    info.PptDcW      = BitConverter.ToUInt16(b, smc + 0x1C);
+                    info.TdcSocA     = BitConverter.ToUInt16(b, smc + 0x2C);
+                    info.TdcGfxA     = BitConverter.ToUInt16(b, smc + 0x30);
+                    info.TedgeLimitC = BitConverter.ToUInt16(b, smc + 0x34);
+                    info.ThotspotLimitC = BitConverter.ToUInt16(b, smc + 0x36);
+                    info.TmemLimitC  = BitConverter.ToUInt16(b, smc + 0x38);
+                    info.MinVddGfxMv = BitConverter.ToUInt16(b, smc + 0x68) / 4.0;
+                    info.MaxVddGfxMv = BitConverter.ToUInt16(b, smc + 0x6C) / 4.0;
+                    info.MaxVddSocMv = BitConverter.ToUInt16(b, smc + 0x6E) / 4.0;
+                }
+                info.OdGfxFmax      = (int)BitConverter.ToUInt32(b, 0x00E2);
+                info.OdVoltMaxMv    = (int)BitConverter.ToUInt32(b, 0x00EE);
+                info.OdUclkFmax     = (int)BitConverter.ToUInt32(b, 0x0102);
+                info.OdPowerPct     = (int)BitConverter.ToUInt32(b, 0x0106);
+                info.GfxMaxMhz      = BitConverter.ToUInt16(b, 0x032E);
+                info.SocMaxMhz      = BitConverter.ToUInt16(b, 0x0370);
+                info.UclkMaxMhz     = BitConverter.ToUInt16(b, 0x040A);
+                info.MemMvddMv      = BitConverter.ToUInt16(b, 0x0434) / 4.0;
+                info.FanMinPwmPct   = BitConverter.ToUInt16(b, 0x0476);
+                info.FanAcousticRpm = BitConverter.ToUInt16(b, 0x0478);
+                info.FanMaxRpm      = BitConverter.ToUInt16(b, 0x047C);
+                info.FanTargetC     = BitConverter.ToUInt16(b, 0x047E);
+            }
+
+            if (string.Equals(info.Sha256, HashSafe, StringComparison.OrdinalIgnoreCase))
+            {
+                info.Mode = "safe";
+                info.ProfileName = "Safe Stock (1570 / 1000 mV / 175W)";
+                info.ShortLabel = "Stock 1570 / 1000 mV";
+            }
+            else if (string.Equals(info.Sha256, HashUndervolt, StringComparison.OrdinalIgnoreCase))
+            {
+                info.Mode = "undervolt";
+                info.ProfileName = "Undervolt (1570 / 850 mV / 175W)";
+                info.ShortLabel = "UV 1570 / 850 mV";
+                info.IsUndervolted = true;
+            }
+            else if (string.Equals(info.Sha256, HashOc, StringComparison.OrdinalIgnoreCase))
+            {
+                info.Mode = "oc";
+                info.ProfileName = "OC Unlock (1800 / 1100 mV / 190W)";
+                info.ShortLabel = "OC 1800 / 1100 mV";
+                info.IsOverclocked = true;
+            }
+            else
+            {
+                info.Mode = "custom";
+                info.IsOverclocked = (info.GfxMaxMhz > 1570 || info.UclkMaxMhz > 1000 || info.SocMaxMhz > 1267 || info.PptAcW > 175 || info.MaxVddGfxMv > 1000 || info.TdcGfxA > 150);
+                info.IsUndervolted = (!info.IsOverclocked && info.MaxVddGfxMv > 0 && info.MaxVddGfxMv < 990);
+                string tag = info.IsOverclocked ? "Custom OC" : (info.IsUndervolted ? "Custom UV" : "Custom SPPT");
+                if (info.GfxMaxMhz > 0)
+                {
+                    info.ProfileName = string.Format("{0} ({1}/{2} MHz, {3:0} mV, {4}W)", tag, info.GfxMaxMhz, info.UclkMaxMhz, info.MaxVddGfxMv, info.PptAcW);
+                    info.ShortLabel = string.Format("{0} {1}/{2} {3}W", tag, info.GfxMaxMhz, info.UclkMaxMhz, info.PptAcW);
+                }
+                else
+                {
+                    info.ProfileName = tag + " (" + b.Length + " B)";
+                    info.ShortLabel = tag + " (" + b.Length + " B)";
+                }
+            }
+            return info;
+        }
+    }
+
     internal sealed class AiReadToolCall
     {
         public string Name = "";
@@ -217,9 +407,10 @@ namespace BC160Updater
         public string Error  = "";
         public string Reply  = "";
         public string Status = "investigating"; // investigating | need_confirmation | resolved | not_driver | escalate_driver
-        public List<AiReadToolCall> ReadTools     = new List<AiReadToolCall>();
-        public List<AiProposedFix>  ProposedFixes = new List<AiProposedFix>();
-        public AiEscalation         Escalation    = new AiEscalation();
+        public List<AiReadToolCall> ReadTools       = new List<AiReadToolCall>();
+        public List<AiProposedFix>  ProposedFixes   = new List<AiProposedFix>();
+        public List<string>         ServerToolsUsed = new List<string>();
+        public AiEscalation         Escalation      = new AiEscalation();
     }
 
     internal static class AiSupportClient
@@ -295,7 +486,7 @@ namespace BC160Updater
                     LastSentEndpoint = url.Trim();
                     var req = (HttpWebRequest)WebRequest.Create(url.Trim());
                     req.Method = "POST";
-                    req.UserAgent = "BC160-Support/4.2.7";
+                    req.UserAgent = "BC160-Support/4.2.8";
                     req.ContentType = "application/json; charset=utf-8";
                     req.Timeout = 65000;
                     req.ReadWriteTimeout = 65000;
@@ -414,6 +605,13 @@ namespace BC160Updater
                 }
             }
 
+            if (root.ContainsKey("server_tools_used") && root["server_tools_used"] is IEnumerable && !(root["server_tools_used"] is string))
+            {
+                foreach (var st in (IEnumerable)root["server_tools_used"])
+                    if (st != null && !string.IsNullOrWhiteSpace(st.ToString()))
+                        res.ServerToolsUsed.Add(st.ToString());
+            }
+
             var esc = agent.ContainsKey("escalation") ? agent["escalation"] as Dictionary<string, object> : null;
             if (esc != null)
             {
@@ -466,18 +664,29 @@ namespace BC160Updater
                 sb.AppendLine("Driver   : " + st.DriverDesc + " | Ver=" + st.DriverVer + " | KMD=" + st.KernelLabel);
                 sb.AppendLine("UMD/FSR4 : UMD=" + st.UmdVersion + " | FSR4=" + st.Fsr4Mode + " (" + st.Fsr4ShortMode + ")");
                 sb.AppendLine("BC Key   : " + (string.IsNullOrEmpty(st.BcKeyPath) ? "NOT FOUND" : st.BcKeyPath));
-                sb.AppendLine("Topology : Hybrid=" + st.HybridModeActive + " | DCEVM=" + st.DceVm + " | MPO_Disabled=" + st.MpoDisabled + " | BootWake=" + st.BootWakeActive + " | GfxOff=" + st.GfxOffControl);
-                sb.AppendLine("SPPT     : " + (st.SpptBytes >= 1000 ? (st.SpptBytes + " bytes") : "NONE (Raw VBIOS!)"));
+                sb.AppendLine("Topology : Hybrid=" + st.HybridModeActive + " | DCEVM=" + st.DceVm + " | MPO_Disabled=" + st.MpoDisabled + " | BootWake=" + st.BootWakeActive + " | GfxOff=" + st.GfxOffControl + " | BackStore=" + st.BackingStore);
                 if (!string.IsNullOrEmpty(st.LegacyNvidia))
                     sb.AppendLine("LegacyNV : " + st.LegacyNvidia);
+
+                sb.AppendLine("--- BC-160 SPPT / Clocks / Voltage / Power (BINARY PARSED — AUTHORITATIVE!) ---");
+                var spptInfo = SpptInspector.Inspect(st.BcKeyPath);
+                sb.AppendLine(spptInfo.FormatDetailedReport());
+
+                sb.AppendLine("--- Hardware & System Config ---");
+                AppendSystemHardwareSummary(sb);
 
                 sb.AppendLine("--- GPUs (Win32_VideoController) ---");
                 try
                 {
-                    using (var s = new ManagementObjectSearcher("SELECT Name, PNPDeviceID, DriverVersion, Status, ConfigManagerErrorCode FROM Win32_VideoController"))
+                    using (var s = new ManagementObjectSearcher("SELECT Name, PNPDeviceID, DriverVersion, Status, ConfigManagerErrorCode, CurrentHorizontalResolution, CurrentVerticalResolution, CurrentRefreshRate FROM Win32_VideoController"))
                     {
                         foreach (ManagementObject mo in s.Get())
-                            sb.AppendLine("  * " + mo["Name"] + " | Ver=" + mo["DriverVersion"] + " | Status=" + mo["Status"] + " | ErrCode=" + mo["ConfigManagerErrorCode"] + " | PNP=" + mo["PNPDeviceID"]);
+                        {
+                            string resStr = (mo["CurrentHorizontalResolution"] != null && mo["CurrentVerticalResolution"] != null)
+                                ? (" | Mode=" + mo["CurrentHorizontalResolution"] + "x" + mo["CurrentVerticalResolution"] + "@" + mo["CurrentRefreshRate"] + "Hz")
+                                : "";
+                            sb.AppendLine("  * " + mo["Name"] + " | Ver=" + mo["DriverVersion"] + " | Status=" + mo["Status"] + " | ErrCode=" + mo["ConfigManagerErrorCode"] + resStr + " | PNP=" + mo["PNPDeviceID"]);
+                        }
                     }
                 }
                 catch (Exception ex) { sb.AppendLine("  [WMI err: " + ex.Message + "]"); }
@@ -505,6 +714,74 @@ namespace BC160Updater
             return Engine.Sanitize(sb.ToString());
         }
 
+        private static void AppendSystemHardwareSummary(StringBuilder sb)
+        {
+            try
+            {
+                using (var s = new ManagementObjectSearcher("SELECT Name, NumberOfCores, NumberOfLogicalProcessors, MaxClockSpeed FROM Win32_Processor"))
+                {
+                    foreach (ManagementObject mo in s.Get())
+                    {
+                        sb.AppendLine("  CPU      : " + (mo["Name"] ?? "").ToString().Trim() + " (" + mo["NumberOfCores"] + "C/" + mo["NumberOfLogicalProcessors"] + "T, max " + mo["MaxClockSpeed"] + " MHz)");
+                        break;
+                    }
+                }
+            }
+            catch { }
+            try
+            {
+                long ramBytes = 0; int sticks = 0; string spd = "";
+                using (var s = new ManagementObjectSearcher("SELECT Capacity, Speed, ConfiguredClockSpeed FROM Win32_PhysicalMemory"))
+                {
+                    foreach (ManagementObject mo in s.Get())
+                    {
+                        if (mo["Capacity"] != null) ramBytes += Convert.ToInt64(mo["Capacity"]);
+                        sticks++;
+                        object clk = mo["ConfiguredClockSpeed"] ?? mo["Speed"];
+                        if (clk != null && string.IsNullOrEmpty(spd)) spd = clk.ToString() + " MHz";
+                    }
+                }
+                double ramGb = ramBytes / 1073741824.0;
+                sb.AppendLine("  RAM      : " + ramGb.ToString("0.0") + " GB (" + sticks + "x DIMM" + (string.IsNullOrEmpty(spd) ? "" : ", " + spd) + ")");
+            }
+            catch { }
+            try
+            {
+                string mb = "", bios = "";
+                using (var s = new ManagementObjectSearcher("SELECT Manufacturer, Product FROM Win32_BaseBoard"))
+                    foreach (ManagementObject mo in s.Get()) { mb = ((mo["Manufacturer"] ?? "") + " " + (mo["Product"] ?? "")).Trim(); break; }
+                using (var s = new ManagementObjectSearcher("SELECT SMBIOSBIOSVersion, ReleaseDate FROM Win32_BIOS"))
+                    foreach (ManagementObject mo in s.Get()) { bios = (mo["SMBIOSBIOSVersion"] ?? "").ToString().Trim(); break; }
+                if (!string.IsNullOrEmpty(mb) || !string.IsNullOrEmpty(bios))
+                    sb.AppendLine("  Board    : " + mb + " | BIOS=" + bios);
+            }
+            catch { }
+            try
+            {
+                var drvList = new List<string>();
+                foreach (var di in DriveInfo.GetDrives())
+                {
+                    if (di.DriveType == DriveType.Fixed && di.IsReady)
+                        drvList.Add(string.Format("{0} {1:0.0}/{2:0.0}GB free", di.Name.TrimEnd('\\'), di.AvailableFreeSpace / 1073741824.0, di.TotalSize / 1073741824.0));
+                }
+                if (drvList.Count > 0) sb.AppendLine("  Storage  : " + string.Join(" | ", drvList.ToArray()));
+            }
+            catch { }
+            try
+            {
+                using (var s = new ManagementObjectSearcher("SELECT TotalVirtualMemorySize, FreeVirtualMemory FROM Win32_OperatingSystem"))
+                {
+                    foreach (ManagementObject mo in s.Get())
+                    {
+                        double virtGb = Convert.ToDouble(mo["TotalVirtualMemorySize"]) / 1048576.0;
+                        sb.AppendLine("  Pagefile+: TotalCommit=" + virtGb.ToString("0.0") + " GB");
+                        break;
+                    }
+                }
+            }
+            catch { }
+        }
+
         public static string DescribeReadTool(string name)
         {
             switch (name)
@@ -516,6 +793,10 @@ namespace BC160Updater
                 case "check_running_gpu_state": return SLoc.T("tool_check_running_gpu_state");
                 case "verify_eac":              return SLoc.T("tool_verify_eac");
                 case "inspect_game_folder":     return SLoc.T("tool_inspect_game_folder");
+                case "read_sppt_and_tuning":    return SLoc.T("tool_check_running_gpu_state");
+                case "github_get_releases":     return "GitHub Releases";
+                case "github_list_issues":      return "GitHub Issues";
+                case "github_read_file":        return "GitHub Repo File";
                 default:                        return SLoc.T("tool_default");
             }
         }
@@ -554,6 +835,8 @@ namespace BC160Updater
                     }
                     case "inspect_game_folder":
                         return Engine.Sanitize(InspectGameFolder(GetArgStr(call.Args, "path")));
+                    case "read_sppt_and_tuning":
+                        return Engine.Sanitize(ReadSpptAndLiveInfo(st));
                     default:
                         return "[error: unknown read tool '" + call.Name + "']";
                 }
@@ -596,6 +879,18 @@ namespace BC160Updater
                         else if (mode == "stock" || mode == "off") act = "SetFsr4Stock";
                         else return "Недопустимый режим FSR 4: " + mode;
                         return RunGuiAction(act, st, psLang, out ok);
+                    }
+
+                    case "set_sppt_profile":
+                    {
+                        string prof = GetArgStr(fix.Args, "profile").Trim().ToLowerInvariant();
+                        string act;
+                        if (prof == "safe" || prof == "stock") act = "SetSpptSafe";
+                        else if (prof == "undervolt" || prof == "uv" || prof == "850") act = "SetSpptUndervolt";
+                        else if (prof == "oc" || prof == "overclock") act = "SetSpptOc";
+                        else if (prof == "none" || prof == "vbios") act = "SetSpptNone";
+                        else return "Недопустимый профиль SPPT: " + prof;
+                        return ApplySpptProfileDirectOrPs(prof, act, st, psLang, out ok);
                     }
 
                     case "clear_shader_cache":
@@ -765,6 +1060,8 @@ namespace BC160Updater
             sb.AppendLine("=== BC-160 & WINDOWS GRAPHICS REGISTRY ===");
             if (st != null && !string.IsNullOrEmpty(st.BcKeyPath))
             {
+                sb.AppendLine("--- SPPT & Tuning (Parsed Binary) ---");
+                sb.AppendLine(SpptInspector.Inspect(st.BcKeyPath).FormatDetailedReport());
                 sb.AppendLine("Key: HKLM\\" + st.BcKeyPath);
                 try
                 {
@@ -772,7 +1069,7 @@ namespace BC160Updater
                     {
                         if (k != null)
                         {
-                            string[] prefixes = { "KMD_", "PP_", "Dal", "EnableUlps", "HighPerf", "DriverVersion", "ReleaseVersion", "RadeonSoftware", "FeatureScore" };
+                            string[] prefixes = { "KMD_", "PP_", "Dal", "EnableUlps", "HighPerf", "DriverVersion", "ReleaseVersion", "RadeonSoftware", "FeatureScore", "DisableDrmdma", "DisableSdma", "DisableGfxCG", "DisableDynamicGfx", "DisableVCE", "DisableUVD" };
                             foreach (var vn in k.GetValueNames())
                             {
                                 bool keep = false;
@@ -793,10 +1090,43 @@ namespace BC160Updater
                                     if (sc is byte[]) sb.AppendLine("  UMD\\ShaderCache = " + BitConverter.ToString((byte[])sc));
                                 }
                             }
+                            using (var dxva = k.OpenSubKey(@"UMD\DXVA"))
+                            {
+                                if (dxva != null)
+                                {
+                                    object cpm = dxva.GetValue("Cm_EnableContextBasedPowerManagement");
+                                    if (cpm != null) sb.AppendLine("  UMD\\DXVA\\Cm_EnableContextBasedPowerManagement = " + cpm);
+                                }
+                            }
                         }
                     }
                 }
                 catch (Exception ex) { sb.AppendLine("  [Reg err: " + ex.Message + "]"); }
+
+                // Also inspect active KMD service flags (critical for v4.2.7 Hybrid SDMA / BackingStore!)
+                string svcKey = @"SYSTEM\CurrentControlSet\Services\amduw23g-206915-0f6fb46c";
+                try
+                {
+                    using (var sk = Registry.LocalMachine.OpenSubKey(svcKey))
+                    {
+                        if (sk != null)
+                        {
+                            sb.AppendLine("--- Active KMD Service (amduw23g-206915-0f6fb46c) ---");
+                            string[] sNames = {
+                                "KMD_BackingStoreMgrEnabled", "KMD_HybridGraphicsSupport", "KMD_HybridGraphicsLocalDisplaySupport",
+                                "KMD_EnableMultiadapter", "KMD_EnableDceVmSupport", "KMD_EnableContextBasedPowerManagement",
+                                "DisableDrmdmaPowerGating", "DisableDrmdmaMGCG", "DisableSdmaMGCG", "DisableSdmaMGLS",
+                                "KMD_EnableSDMAPreemption", "KMD_EnableSdmaRefetchPageBugWA"
+                            };
+                            foreach (var sn in sNames)
+                            {
+                                object sv = sk.GetValue(sn);
+                                if (sv != null) sb.AppendLine("  " + sn + " = " + sv);
+                            }
+                        }
+                    }
+                }
+                catch { }
             }
             else
             {
@@ -918,6 +1248,69 @@ namespace BC160Updater
                 catch { }
             }
             return sb.ToString();
+        }
+
+        private static string ReadSpptAndLiveInfo(LocalStatus st)
+        {
+            var sb = new StringBuilder();
+            sb.AppendLine("=== BC-160 FULL SPPT / TUNING / POWER TELEMETRY ===");
+            string keyPath = (st != null && !string.IsNullOrEmpty(st.BcKeyPath)) ? st.BcKeyPath : ("SYSTEM\\CurrentControlSet\\Control\\Class\\{4d36e968-e325-11ce-bfc1-08002be10318}\\" + Engine.FindBc160ClassIndex());
+            sb.AppendLine(SpptInspector.Inspect(keyPath).FormatDetailedReport());
+            sb.AppendLine();
+            sb.AppendLine("--- Active Power Plan & GPU Counters ---");
+            try
+            {
+                string outPwr;
+                RunPowerShellCapture("-NoProfile -Command \"powercfg /getactivescheme\"", Engine.CustomRoot, 6000, out outPwr);
+                if (!string.IsNullOrWhiteSpace(outPwr)) sb.AppendLine("  " + outPwr.Trim());
+            }
+            catch { }
+            try
+            {
+                string outGpu;
+                RunPowerShellCapture("-NoProfile -Command \"$ProgressPreference='SilentlyContinue'; $mem=(Get-Counter '\\GPU Adapter Memory(*)\\Dedicated Usage' -EA 0).CounterSamples | ?{$_.CookedValue -gt 0} | Select -First 4; foreach($m in $mem){ '{0} = {1:N1} MB' -f $m.InstanceName, ($m.CookedValue/1MB) }\"", Engine.CustomRoot, 8000, out outGpu);
+                if (!string.IsNullOrWhiteSpace(outGpu)) sb.AppendLine(outGpu.TrimEnd());
+            }
+            catch { }
+            sb.AppendLine("--- Full Hardware ---");
+            AppendSystemHardwareSummary(sb);
+            return sb.ToString();
+        }
+
+        private static string ApplySpptProfileDirectOrPs(string prof, string guiAction, LocalStatus st, string psLang, out bool ok)
+        {
+            ok = false;
+            string ps1 = Engine.FindInstallerScript(st);
+            if (!string.IsNullOrEmpty(ps1))
+                return RunGuiAction(guiAction, st, psLang, out ok);
+
+            // Direct registry fallback when installer pack folder was removed/moved
+            string keyIdx = (st != null && !string.IsNullOrEmpty(st.BcKeyIndex)) ? st.BcKeyIndex : Engine.FindBc160ClassIndex();
+            if (string.IsNullOrEmpty(keyIdx)) return "BC-160 не найдена в реестре.";
+            string regPath = Engine.ClassRegSub + "\\" + keyIdx;
+            if (prof == "none" || prof == "vbios")
+            {
+                using (var k = Registry.LocalMachine.OpenSubKey(regPath, true))
+                {
+                    if (k != null) k.DeleteValue("PP_PhmSoftPowerPlayTable", false);
+                }
+                ok = true;
+                return "Профиль SPPT удалён (чистый VBIOS). Перезагрузите ПК для применения.";
+            }
+            string fileName = (prof == "undervolt" || prof == "uv" || prof == "850") ? "bc160_undervolt_sppt.bin"
+                            : ((prof == "oc" || prof == "overclock") ? "bc160_stock_unlock_sppt.bin" : "bc160_safe_stock_sppt.bin");
+            string binPath = FindExistingPath(
+                Path.Combine(Engine.CustomRoot, "SPPT\\" + fileName),
+                st != null && !string.IsNullOrEmpty(st.InstallDir) ? Path.Combine(st.InstallDir, @"Data\Adrenalin_26.12.1\OD8_Bridge\" + fileName) : "");
+            if (string.IsNullOrEmpty(binPath)) return "Не найден файл SPPT: " + fileName;
+            byte[] data = File.ReadAllBytes(binPath);
+            using (var k = Registry.LocalMachine.OpenSubKey(regPath, true))
+            {
+                if (k == null) return "Нет доступа к ключу реестра BC-160.";
+                k.SetValue("PP_PhmSoftPowerPlayTable", data, RegistryValueKind.Binary);
+            }
+            ok = true;
+            return "Записан профиль SPPT (" + fileName + ", " + data.Length + " B). Перезагрузите ПК для применения!";
         }
 
         private static string ClearShaderCaches()

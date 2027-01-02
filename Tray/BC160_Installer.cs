@@ -669,7 +669,7 @@ namespace BC160Installer
         // Install tab controls
         private Panel _kvHwPanel;
         private FlatButton _btnKmd2451, _btnKmd22103;
-        private FlatButton _btnSpptSafe, _btnSpptOc;
+        private FlatButton _btnSpptSafe, _btnSpptUv, _btnSpptOc;
         private FlatButton _btnFsrNavi12, _btnFsrLite, _btnFsrFull, _btnFsrStock;
         private AdrenalinToggle _togCleanInstall, _togIgpu, _togUmd, _togAutoReboot;
         private FlatProgressBar _pbInstall;
@@ -738,7 +738,9 @@ namespace BC160Installer
             if (_resetSppt && _btnSpptSafe != null)
             {
                 _selSppt = "safe";
-                _btnSpptSafe.IsSelected = true; _btnSpptOc.IsSelected = false;
+                _btnSpptSafe.IsSelected = true;
+                if (_btnSpptUv != null) _btnSpptUv.IsSelected = false;
+                _btnSpptOc.IsSelected = false;
             }
 
             SetLanguage(Loc.Current);
@@ -799,7 +801,7 @@ namespace BC160Installer
 
             _lblBrand = new Label
             {
-                Text = "BC-160  |  v4.2.7",
+                Text = "BC-160  |  v4.2.8",
                 Font = Theme.FontBrand, ForeColor = Theme.TextPrimary, AutoSize = true, Location = new Point(62, 15), BackColor = Color.Transparent
             };
             _lblBrand.MouseDown += (s, e) => { if (e.Button == MouseButtons.Left) { ReleaseCapture(); SendMessage(Handle, WM_NCLBUTTONDOWN, HT_CAPTION, 0); } };
@@ -919,17 +921,21 @@ namespace BC160Installer
             _btnKmd22103 = new FlatButton { Visible = false, Location = new Point(0, 0), Size = new Size(1, 1) };
             _btnKmd2451.Click += (s, e) => { _selKmd = "26.12.1"; _btnKmd2451.IsSelected = true; _btnKmd2451.Invalidate(); };
 
-            // SPPT selector
+            // SPPT selector (Stock 1570 / 1000mV | Undervolt 1570 / 850mV | OC 1800 / 1100mV)
             cardOpt.Controls.Add(K(new Label { Font = Theme.FontSmall, ForeColor = Theme.TextSecondary, Location = new Point(18, 102), AutoSize = true }, "lbl_sppt"));
-            _btnSpptSafe = new FlatButton { Location = new Point(18, 122),  Size = new Size(275, 32), IsSelected = true,  Text = "Safe Stock 1570 MHz" };
-            _btnSpptOc   = new FlatButton { Location = new Point(301, 122), Size = new Size(275, 32), IsSelected = false, Text = "OC Unlock 1800 MHz" };
+            _btnSpptSafe = new FlatButton { Location = new Point(18, 122),  Size = new Size(181, 32), IsSelected = true,  Text = "Stock 1570 / 1000mV" };
+            _btnSpptUv   = new FlatButton { Location = new Point(207, 122), Size = new Size(181, 32), IsSelected = false, Text = "UV 1570 / 850mV" };
+            _btnSpptOc   = new FlatButton { Location = new Point(396, 122), Size = new Size(180, 32), IsSelected = false, Text = "OC 1800 / 1100mV" };
             Action<string> setSppt = m =>
             {
                 _selSppt = m;
-                _btnSpptSafe.IsSelected = (m == "safe"); _btnSpptOc.IsSelected = (m == "oc");
-                _btnSpptSafe.Invalidate(); _btnSpptOc.Invalidate();
+                _btnSpptSafe.IsSelected = (m == "safe");
+                _btnSpptUv.IsSelected   = (m == "undervolt");
+                _btnSpptOc.IsSelected   = (m == "oc");
+                _btnSpptSafe.Invalidate(); _btnSpptUv.Invalidate(); _btnSpptOc.Invalidate();
             };
             _btnSpptSafe.Click += (s, e) => setSppt("safe");
+            _btnSpptUv.Click   += (s, e) => setSppt("undervolt");
             _btnSpptOc.Click   += (s, e) => setSppt("oc");
 
             // Toggles
@@ -939,7 +945,7 @@ namespace BC160Installer
             _togUmd          = AddOptToggleK(cardOpt, "opt_mpt",    ty + 64, true);
             _togAutoReboot   = AddOptToggleK(cardOpt, "opt_reboot", ty + 96, true);
 
-            cardOpt.Controls.AddRange(new Control[] { _btnKmd2451, _btnKmd22103, _btnSpptSafe, _btnSpptOc });
+            cardOpt.Controls.AddRange(new Control[] { _btnKmd2451, _btnKmd22103, _btnSpptSafe, _btnSpptUv, _btnSpptOc });
 
             // FSR 4 selector
             if (_hw.IsFsr4Edition)

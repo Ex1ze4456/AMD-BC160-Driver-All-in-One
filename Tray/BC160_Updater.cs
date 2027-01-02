@@ -310,7 +310,7 @@ namespace BC160Updater
     // =========================================================================
     internal sealed class LocalStatus
     {
-        public string PackageVersion = "4.2.7";
+        public string PackageVersion = "4.2.8";
         public string Edition        = "FSR4-Auto";
         public string BcKeyIndex     = "";
         public string BcKeyPath      = "";
@@ -323,6 +323,11 @@ namespace BC160Updater
         public string UmdSignature   = "N/A";
         public string Fsr4Mode       = "OFF";
         public int    SpptBytes      = 0;
+        public string SpptMode       = "none";
+        public string SpptShortLabel = "VBIOS";
+        public string SpptSummary    = "VBIOS (no SPPT)";
+        public bool   SpptIsOc       = false;
+        public bool   SpptIsUv       = false;
         public int    DceVm          = -1;
         public int    DisableWs      = -1;
         public string DpAudioStatus  = "Нет (1002:AB38 скрыт)";
@@ -382,6 +387,11 @@ namespace BC160Updater
         public string UmdVersion     = "";
         public string Fsr4Mode       = "";
         public int    SpptBytes      = 0;
+        public string SpptMode       = "none";
+        public string SpptShortLabel = "VBIOS";
+        public string SpptSummary    = "VBIOS (no SPPT)";
+        public bool   SpptIsOc       = false;
+        public bool   SpptIsUv       = false;
         public long   TotalBytes     = 0;
     }
 
@@ -788,6 +798,12 @@ namespace BC160Updater
                             st.InfPath    = (k.GetValue("InfPath") as string) ?? "";
                             var sppt      = k.GetValue("PP_PhmSoftPowerPlayTable") as byte[];
                             st.SpptBytes  = sppt != null ? sppt.Length : 0;
+                            var spInfo    = SpptInspector.Inspect(st.BcKeyPath);
+                            st.SpptMode       = spInfo.Mode;
+                            st.SpptShortLabel = spInfo.ShortLabel;
+                            st.SpptSummary    = spInfo.FormatCompactLine();
+                            st.SpptIsOc       = spInfo.IsOverclocked;
+                            st.SpptIsUv       = spInfo.IsUndervolted;
                             object dv     = k.GetValue("KMD_EnableDceVmSupport");
                             st.DceVm      = dv is int ? (int)dv : -1;
                             object dw     = k.GetValue("DisableWorkstation");
@@ -1758,7 +1774,7 @@ namespace BC160Updater
                 {
                     var req = (HttpWebRequest)WebRequest.Create(url.Trim());
                     req.Method = "POST";
-                    req.UserAgent = "BC160-Updater/4.2.7";
+                    req.UserAgent = "BC160-Updater/4.2.8";
                     req.ContentType = "application/json; charset=utf-8";
                     req.Timeout = 25000;
                     req.ContentLength = payload.Length;
@@ -1997,6 +2013,7 @@ namespace BC160Updater
         private const int SUB_READINESS = 1;
         private const int SUB_BACKUPS   = 2;
         private const int SUB_AUDIT     = 3;
+        private const int SUB_SOFTRT    = 4;
 
         [StructLayout(LayoutKind.Sequential)]
         private struct POINT_API { public int X, Y; }
@@ -2138,10 +2155,22 @@ namespace BC160Updater
 
         // Tools sub-navigation bar (Utilities / Readiness / Backups / Audit)
         private Panel _pageToolsHub, _toolsSubBar, _toolsSubContent, _subTabUnderline;
-        private Label _subTabUtil, _subTabReady, _subTabBackups, _subTabVerify;
+        private Label _subTabUtil, _subTabReady, _subTabBackups, _subTabVerify, _subTabSoftRt;
 
         // Pages
-        private Panel _pageUpdates, _pageReady, _pageTools, _pageBackups, _pageVerify, _pageSystem, _pageSendLog, _pageLang;
+        private Panel _pageUpdates, _pageReady, _pageTools, _pageBackups, _pageVerify, _pageSoftRt, _pageSystem, _pageSendLog, _pageLang;
+
+        // Experimental SoftRT tab controls
+        private SharpPanel _srBannerCard, _srActionBar, _srListHost, _srLogBox;
+        private Label _srBadge, _srTitle, _srDesc, _srLblQuality, _srLblGlobal, _srLblGlobalWarn;
+        private ComboBox _srCmbQuality;
+        private AdrenalinToggle _srTogGlobal;
+        private bool _srSyncingToggle = false;
+        private FlatButton _srBtnScan, _srBtnAdd, _srBtnToggle, _srBtnLaunch, _srBtnPrecompile, _srBtnTest;
+        private ListView _srListView;
+        private TextBox _srTxtLog;
+        private List<SoftRtGameEntry> _srGames = new List<SoftRtGameEntry>();
+        private bool _srBusy = false;
 
         // Readiness tab controls
         private ReadinessReport _readyReport;
@@ -2181,12 +2210,13 @@ namespace BC160Updater
         private readonly List<Tuple<Label, AdrenalinToggle, int>> _updToggleRows = new List<Tuple<Label, AdrenalinToggle, int>>();
 
         // Tools tab controls
-        private SharpPanel _toolsCardMaint, _toolsCardModes, _toolsCardFsr, _toolsLogBox;
+        private SharpPanel _toolsCardMaint, _toolsCardModes, _toolsCardFsr, _toolsCardSppt, _toolsLogBox;
         private readonly List<Tuple<Label, FlatButton, Panel, int>> _toolsMaintRows = new List<Tuple<Label, FlatButton, Panel, int>>();
         private readonly List<Tuple<Label, Label, Label, AdrenalinToggle, Panel, int>> _toolsModeRows = new List<Tuple<Label, Label, Label, AdrenalinToggle, Panel, int>>();
         private AdrenalinToggle _dtHybrid, _dtMpo, _dtBootWake;
-        private Label _stHybrid, _stMpo, _stBootWake, _lblFsrHeader, _lblToolsStatus;
+        private Label _stHybrid, _stMpo, _stBootWake, _lblFsrHeader, _lblSpptHeader, _lblToolsStatus;
         private FlatButton _btnToolFsrNavi12, _btnToolFsrLite, _btnToolFsrFull, _btnToolFsrStock, _btnToolScanGames, _btnToolAddGame;
+        private FlatButton _btnToolSpptSafe, _btnToolSpptUv, _btnToolSpptOc, _btnToolSpptNone;
         private TextBox _txtToolsLog;
 
         // Verify tab controls
@@ -2292,6 +2322,29 @@ namespace BC160Updater
 
             // Silent background game compatibility check (on startup + every 3 minutes)
             Task.Run(() => Engine.ApplyGameCompatFixesSilent());
+            // Auto-detect mandatory-RT titles (DOOM: The Dark Ages, Indiana Jones and the Great Circle)
+            Task.Run(() =>
+            {
+                try
+                {
+                    string idir = _local != null ? _local.InstallDir : "";
+                    var autoAdded = SoftRtManager.QuickAutoEnableMandatoryOnly(idir, null);
+                    if (autoAdded.Count > 0 && !IsDisposed)
+                    {
+                        try
+                        {
+                            BeginInvoke((Action)(() =>
+                            {
+                                string msg = SoftRtLoc.T("toast_auto_msg") + string.Join(", ", autoAdded.ToArray());
+                                if (_tray != null) _tray.ShowBalloonTip(5000, SoftRtLoc.T("toast_auto_title"), msg, ToolTipIcon.Info);
+                                AppendSoftRtLog("[AUTO-ON] " + msg);
+                            }));
+                        }
+                        catch { }
+                    }
+                }
+                catch { }
+            });
             _compatTimer = new System.Windows.Forms.Timer();
             _compatTimer.Interval = 3 * 60 * 1000;
             _compatTimer.Tick += (s, e) => Task.Run(() => Engine.ApplyGameCompatFixesSilent());
@@ -2776,6 +2829,7 @@ namespace BC160Updater
                 _lblMaxBackupsVal.Text = RLoc.T("no_limit");
             UpdateLangButtons();
             RefreshSupportLocalization();
+            RefreshSoftRtLocalization();
             LayoutHeaderTabs();
             LayoutToolsSubTabs();
             if (_uiBuilt) LayoutAll();
@@ -2871,6 +2925,7 @@ namespace BC160Updater
                 if (_activeToolsSub == SUB_READINESS && _readyReport == null && !_readyLoading) { var _ = RunReadinessCheckAsync(); }
                 if (_activeToolsSub == SUB_UTILITIES) RefreshLocalState();
                 if (_activeToolsSub == SUB_BACKUPS) RefreshBackupList();
+                if (_activeToolsSub == SUB_SOFTRT && _srGames.Count == 0 && !_srBusy) { var _ = RunSoftRtScanAsync(true); }
                 LayoutToolsSubTabs();
             }
             if (idx == TAB_SYSTEM) RefreshLocalState();
@@ -2899,6 +2954,7 @@ namespace BC160Updater
             _subTabReady   = K(MakeToolsSubTabLabel("ПРОВЕРКА ПК", 110, SUB_READINESS), "tab_ready");
             _subTabBackups = K(MakeToolsSubTabLabel("БЭКАПЫ",      230, SUB_BACKUPS),   "tab_backups");
             _subTabVerify  = K(MakeToolsSubTabLabel("АУДИТ",       320, SUB_AUDIT),     "tab_verify");
+            _subTabSoftRt  = MakeToolsSubTabLabel(SoftRtLoc.T("subtab"), 400, SUB_SOFTRT);
 
             _subTabUnderline = new Panel
             {
@@ -2907,7 +2963,7 @@ namespace BC160Updater
                 Location  = new Point(20, 38)
             };
 
-            _toolsSubBar.Controls.AddRange(new Control[] { _subTabUtil, _subTabReady, _subTabBackups, _subTabVerify, _subTabUnderline });
+            _toolsSubBar.Controls.AddRange(new Control[] { _subTabUtil, _subTabReady, _subTabBackups, _subTabVerify, _subTabSoftRt, _subTabUnderline });
 
             _toolsSubContent = new Panel
             {
@@ -2920,6 +2976,7 @@ namespace BC160Updater
             BuildReadinessPage(_toolsSubContent);
             BuildBackupsPage(_toolsSubContent);
             BuildVerifyPage(_toolsSubContent);
+            BuildSoftRtPage(_toolsSubContent);
 
             _pageToolsHub.Controls.Add(_toolsSubBar);
             _pageToolsHub.Controls.Add(_toolsSubContent);
@@ -2949,7 +3006,7 @@ namespace BC160Updater
         private void LayoutToolsSubTabs()
         {
             if (_toolsSubBar == null || _subTabUtil == null) return;
-            Label[] subs = { _subTabUtil, _subTabReady, _subTabBackups, _subTabVerify };
+            Label[] subs = { _subTabUtil, _subTabReady, _subTabBackups, _subTabVerify, _subTabSoftRt };
             int x = 22;
             int gap = 24;
             int maxRight = Math.Max(400, _toolsSubBar.Width - 20);
@@ -2968,9 +3025,9 @@ namespace BC160Updater
 
         private void SwitchToolsSubTab(int subIdx)
         {
-            if (subIdx < 0 || subIdx > SUB_AUDIT) subIdx = SUB_UTILITIES;
+            if (subIdx < 0 || subIdx > SUB_SOFTRT) subIdx = SUB_UTILITIES;
             _activeToolsSub = subIdx;
-            Panel[] subPages = { _pageTools, _pageReady, _pageBackups, _pageVerify };
+            Panel[] subPages = { _pageTools, _pageReady, _pageBackups, _pageVerify, _pageSoftRt };
             if (_toolsSubContent != null) _toolsSubContent.SuspendLayout();
             for (int i = 0; i < subPages.Length; i++)
             {
@@ -2991,12 +3048,18 @@ namespace BC160Updater
             if (_subTabReady   != null) _subTabReady.ForeColor   = subIdx == SUB_READINESS ? Color.White : Theme.TextSecondary;
             if (_subTabBackups != null) _subTabBackups.ForeColor = subIdx == SUB_BACKUPS   ? Color.White : Theme.TextSecondary;
             if (_subTabVerify  != null) _subTabVerify.ForeColor  = subIdx == SUB_AUDIT     ? Color.White : Theme.TextSecondary;
+            if (_subTabSoftRt  != null) _subTabSoftRt.ForeColor  = subIdx == SUB_SOFTRT    ? Theme.WarnAmber : Theme.TextSecondary;
 
             LayoutToolsSubTabs();
 
             if (subIdx == SUB_READINESS && _readyReport == null && !_readyLoading) { var _ = RunReadinessCheckAsync(); }
             if (subIdx == SUB_UTILITIES && _local != null) RefreshLocalState();
             if (subIdx == SUB_BACKUPS) RefreshBackupList();
+            if (subIdx == SUB_SOFTRT)
+            {
+                if (_srTogGlobal != null) { _srSyncingToggle = true; _srTogGlobal.Checked = SoftRtManager.IsGlobalLayerEnabled(); _srSyncingToggle = false; }
+                if (_srGames.Count == 0 && !_srBusy) { var _ = RunSoftRtScanAsync(true); }
+            }
         }
 
         // =====================================================================
@@ -3102,15 +3165,17 @@ namespace BC160Updater
         {
             if (host == null || host.Controls.Count == 0) return;
             int w = host.Width;
-            int keyW = Math.Max(110, Math.Min(145, (int)(w * 0.44)));
+            int maxKeyW = Math.Max(90, Math.Min(138, (int)(w * 0.46)));
             for (int i = 0; i + 2 < host.Controls.Count; i += 3)
             {
                 var lk  = host.Controls[i];
                 var lv  = host.Controls[i + 1];
                 var sep = host.Controls[i + 2];
-                lk.Width  = keyW;
-                lv.Left   = keyW + 4;
-                lv.Width  = Math.Max(80, w - keyW - 4);
+                int measured = TextRenderer.MeasureText(lk.Text ?? "", lk.Font).Width + 8;
+                int rowKeyW = Math.Max(56, Math.Min(maxKeyW, measured));
+                lk.Width  = rowKeyW;
+                lv.Left   = rowKeyW + 4;
+                lv.Width  = Math.Max(80, w - rowKeyW - 4);
                 sep.Width = w;
             }
         }
@@ -3129,11 +3194,13 @@ namespace BC160Updater
             if (_pageReady   != null) _pageReady.Bounds   = subRect;
             if (_pageBackups != null) _pageBackups.Bounds = subRect;
             if (_pageVerify  != null) _pageVerify.Bounds  = subRect;
+            if (_pageSoftRt  != null) _pageSoftRt.Bounds  = subRect;
 
             LayoutToolsUtilitiesPage();
             LayoutReadinessPage();
             LayoutBackupsPage();
             LayoutVerifyPage();
+            LayoutSoftRtPage();
         }
 
         private void LayoutToolsUtilitiesPage()
@@ -3144,7 +3211,7 @@ namespace BC160Updater
             int m = 20, topM = 14, botM = 14, gap = 14;
             int availW = Math.Max(500, sw - m * 2);
 
-            int topCardsH = 262;
+            int topCardsH = 242;
             int c1W = Math.Max(390, (int)((availW - gap) * 0.46));
             int c2W = Math.Max(410, availW - gap - c1W);
 
@@ -3152,9 +3219,9 @@ namespace BC160Updater
             int btnW = Math.Max(156, Math.Min(194, (int)(c1W * 0.37)));
             foreach (var row in _toolsMaintRows)
             {
-                row.Item2.Bounds = new Rectangle(c1W - 16 - btnW, row.Item4 + 4, btnW, 34);
-                row.Item1.Bounds = new Rectangle(16, row.Item4 + 4, Math.Max(160, row.Item2.Left - 24), 36);
-                if (row.Item3 != null) row.Item3.Bounds = new Rectangle(16, row.Item4 + 46, c1W - 32, 1);
+                row.Item2.Bounds = new Rectangle(c1W - 16 - btnW, row.Item4 + 4, btnW, 32);
+                row.Item1.Bounds = new Rectangle(16, row.Item4 + 4, Math.Max(160, row.Item2.Left - 24), 34);
+                if (row.Item3 != null) row.Item3.Bounds = new Rectangle(16, row.Item4 + 42, c1W - 32, 1);
             }
 
             _toolsCardModes.Bounds = new Rectangle(m + c1W + gap, topM, c2W, topCardsH);
@@ -3168,8 +3235,8 @@ namespace BC160Updater
                 if (row.Item5 != null) row.Item5.Bounds = new Rectangle(16, row.Item6 + 48, c2W - 32, 1);
             }
 
-            int fsrY = topM + topCardsH + 12;
-            int fsrH = 92;
+            int fsrY = topM + topCardsH + 10;
+            int fsrH = 82;
             _toolsCardFsr.Bounds = new Rectangle(m, fsrY, availW, fsrH);
             FlatButton[] fsrBtns = { _btnToolFsrNavi12, _btnToolFsrLite, _btnToolFsrFull, _btnToolFsrStock, _btnToolScanGames, _btnToolAddGame };
             double[] weights = { 1.06, 0.92, 0.92, 0.84, 1.13, 1.13 };
@@ -3180,16 +3247,33 @@ namespace BC160Updater
             for (int i = 0; i < fsrBtns.Length; i++)
             {
                 int bw = (i == fsrBtns.Length - 1) ? (availW - 16 - bx) : Math.Max(90, (int)Math.Round(innerW * (weights[i] / sumW)));
-                fsrBtns[i].Bounds = new Rectangle(bx, 40, bw, 36);
+                fsrBtns[i].Bounds = new Rectangle(bx, 36, bw, 34);
                 bx += bw + bGap;
             }
 
-            int stY = fsrY + fsrH + 10;
+            int spptY = fsrY + fsrH + 10;
+            int spptH = 76;
+            if (_toolsCardSppt != null)
+            {
+                _toolsCardSppt.Bounds = new Rectangle(m, spptY, availW, spptH);
+                FlatButton[] spptBtns = { _btnToolSpptSafe, _btnToolSpptUv, _btnToolSpptOc, _btnToolSpptNone };
+                int sGap = 8;
+                int sInner = availW - 32 - sGap * (spptBtns.Length - 1);
+                int sx = 16;
+                for (int i = 0; i < spptBtns.Length; i++)
+                {
+                    int sw2 = (i == spptBtns.Length - 1) ? (availW - 16 - sx) : Math.Max(120, sInner / spptBtns.Length);
+                    spptBtns[i].Bounds = new Rectangle(sx, 34, sw2, 32);
+                    sx += sw2 + sGap;
+                }
+            }
+
+            int stY = spptY + spptH + 8;
             _lblToolsStatus.Bounds = new Rectangle(m, stY, availW, 20);
-            int logY = stY + 24;
-            int logH = Math.Max(74, sh - logY - botM);
+            int logY = stY + 22;
+            int logH = Math.Max(58, sh - logY - botM);
             _toolsLogBox.Bounds = new Rectangle(m, logY, availW, logH);
-            _txtToolsLog.Bounds = new Rectangle(10, 8, Math.Max(100, availW - 20), Math.Max(40, logH - 16));
+            _txtToolsLog.Bounds = new Rectangle(10, 6, Math.Max(100, availW - 20), Math.Max(36, logH - 12));
         }
 
         private void LayoutReadinessPage()
@@ -3591,12 +3675,404 @@ namespace BC160Updater
         private void AddKvRow(Panel host, string k, string v, int rowIdx, Color? valColor = null)
         {
             int y = rowIdx * 34;
-            var lk = new Label { Text = k, Font = Theme.FontSmall, ForeColor = Theme.TextSecondary, Location = new Point(0, y + 6), Size = new Size(118, 20) };
-            var lv = new Label { Text = v, Font = Theme.FontBodyBold, ForeColor = valColor ?? Theme.TextPrimary, Location = new Point(120, y + 5), Size = new Size(157, 22), TextAlign = ContentAlignment.TopRight };
+            var lk = new Label { Text = k, Font = Theme.FontSmall, ForeColor = Theme.TextSecondary, Location = new Point(0, y + 6), Size = new Size(100, 20), AutoEllipsis = true };
+            var lv = new Label { Text = v, Font = Theme.FontBodyBold, ForeColor = valColor ?? Theme.TextPrimary, Location = new Point(104, y + 5), Size = new Size(173, 22), TextAlign = ContentAlignment.TopRight, AutoEllipsis = true };
             var sep = new Panel { Location = new Point(0, y + 32), Size = new Size(host.Width, 1), BackColor = Theme.Divider };
             host.Controls.Add(lk);
             host.Controls.Add(lv);
             host.Controls.Add(sep);
+        }
+
+        // =====================================================================
+        // TOOLS SUB-TAB: SOFTRT (EXPERIMENTAL RAY TRACING EMULATION)
+        // =====================================================================
+        private void BuildSoftRtPage(Panel host)
+        {
+            _pageSoftRt = new Panel { Location = new Point(0, 0), Size = host.Size, BackColor = Theme.BgWindow, Visible = false };
+            SoftRtState st = SoftRtManager.LoadState();
+
+            _srBannerCard = new SharpPanel { Location = new Point(20, 14), Size = new Size(938, 108), LeftAccent = Theme.WarnAmber };
+            _srBadge = new Label
+            {
+                Text      = SoftRtLoc.T("badge"),
+                Font      = Theme.FontSection,
+                ForeColor = Color.FromArgb(20, 16, 8),
+                BackColor = Theme.WarnAmber,
+                Location  = new Point(16, 13),
+                Size      = new Size(134, 20),
+                TextAlign = ContentAlignment.MiddleCenter
+            };
+            _srTitle = new Label
+            {
+                Text      = SoftRtLoc.T("title"),
+                Font      = Theme.FontBodyBold,
+                ForeColor = Theme.TextPrimary,
+                Location  = new Point(160, 12),
+                AutoSize  = true
+            };
+            _srDesc = new Label
+            {
+                Text      = SoftRtLoc.T("desc"),
+                Font      = Theme.FontSmall,
+                ForeColor = Theme.TextSecondary,
+                Location  = new Point(16, 39),
+                Size      = new Size(640, 34)
+            };
+            _srLblGlobalWarn = new Label
+            {
+                Text      = SoftRtLoc.T("global_warn"),
+                Font      = Theme.FontSmall,
+                ForeColor = Theme.WarnAmber,
+                Location  = new Point(16, 76),
+                Size      = new Size(640, 26)
+            };
+
+            _srLblQuality = new Label
+            {
+                Text      = SoftRtLoc.T("quality"),
+                Font      = Theme.FontSmall,
+                ForeColor = Theme.TextSecondary,
+                Location  = new Point(680, 16),
+                AutoSize  = true
+            };
+            _srCmbQuality = new ComboBox
+            {
+                DropDownStyle = ComboBoxStyle.DropDownList,
+                BackColor     = Theme.BgInput,
+                ForeColor     = Theme.TextPrimary,
+                FlatStyle     = FlatStyle.Flat,
+                Font          = Theme.FontSmall,
+                Location      = new Point(744, 13),
+                Size          = new Size(178, 24)
+            };
+            _srCmbQuality.Items.AddRange(new object[] { "0 — UltraFast (Lumen Proxy)", "1 — Balanced (Hybrid)", "2 — Exact (Full Triangle)" });
+            _srCmbQuality.SelectedIndex = Math.Max(0, Math.Min(2, st.QualityMode));
+            _srCmbQuality.SelectedIndexChanged += (s, e) =>
+            {
+                var cur = SoftRtManager.LoadState();
+                cur.QualityMode = _srCmbQuality.SelectedIndex;
+                SoftRtManager.SaveState(cur);
+                try { if (SoftRtManager.HasPayload(_local != null ? _local.InstallDir : "")) SoftRtManager.SyncLocalRuntime(_local != null ? _local.InstallDir : "", cur, null); } catch { }
+            };
+
+            _srLblGlobal = new Label
+            {
+                Text      = SoftRtLoc.T("global_layer"),
+                Font      = Theme.FontSmall,
+                ForeColor = Theme.TextPrimary,
+                Location  = new Point(680, 56),
+                Size      = new Size(188, 22)
+            };
+            _srTogGlobal = new AdrenalinToggle { Location = new Point(880, 54), Checked = SoftRtManager.IsGlobalLayerEnabled() };
+            _srTogGlobal.CheckedChanged += (s, e) =>
+            {
+                if (_srSyncingToggle) return;
+                try
+                {
+                    bool next = _srTogGlobal.Checked;
+                    SoftRtManager.SetGlobalLayerEnabled(next, _local != null ? _local.InstallDir : "", SoftRtManager.LoadState(), AppendSoftRtLog);
+                }
+                catch (Exception ex)
+                {
+                    _srSyncingToggle = true;
+                    _srTogGlobal.Checked = SoftRtManager.IsGlobalLayerEnabled();
+                    _srSyncingToggle = false;
+                    AppendSoftRtLog("[ERROR] " + ex.Message);
+                }
+            };
+
+            _srBannerCard.Controls.AddRange(new Control[] { _srBadge, _srTitle, _srDesc, _srLblGlobalWarn, _srLblQuality, _srCmbQuality, _srLblGlobal, _srTogGlobal });
+
+            _srActionBar = new SharpPanel { Location = new Point(20, 130), Size = new Size(938, 48) };
+            _srBtnScan       = new FlatButton { Text = SoftRtLoc.T("btn_scan"),       IsPrimary = true,  Location = new Point(10, 8), Size = new Size(192, 32) };
+            _srBtnAdd        = new FlatButton { Text = SoftRtLoc.T("btn_add"),        IsPrimary = false, Location = new Point(210, 8), Size = new Size(138, 32) };
+            _srBtnToggle     = new FlatButton { Text = SoftRtLoc.T("btn_toggle"),     IsPrimary = false, Location = new Point(356, 8), Size = new Size(118, 32) };
+            _srBtnLaunch     = new FlatButton { Text = SoftRtLoc.T("btn_launch"),     IsPrimary = false, Location = new Point(482, 8), Size = new Size(162, 32) };
+            _srBtnPrecompile = new FlatButton { Text = SoftRtLoc.T("btn_precompile"), IsPrimary = false, Location = new Point(652, 8), Size = new Size(132, 32) };
+            _srBtnTest       = new FlatButton { Text = SoftRtLoc.T("btn_test"),       IsPrimary = false, Location = new Point(792, 8), Size = new Size(136, 32) };
+
+            _srBtnScan.Click       += async (s, e) => await RunSoftRtScanAsync(true);
+            _srBtnAdd.Click        += OnSoftRtAddGameClick;
+            _srBtnToggle.Click     += OnSoftRtToggleSelected;
+            _srBtnLaunch.Click     += OnSoftRtLaunchSelected;
+            _srBtnPrecompile.Click += async (s, e) => await RunSoftRtPrecompileAsync();
+            _srBtnTest.Click       += (s, e) =>
+            {
+                try { SoftRtManager.RunCornellBoxTest(_local != null ? _local.InstallDir : "", SoftRtManager.LoadState(), AppendSoftRtLog); }
+                catch (Exception ex) { AppendSoftRtLog("[ERROR] " + ex.Message); }
+            };
+            _srActionBar.Controls.AddRange(new Control[] { _srBtnScan, _srBtnAdd, _srBtnToggle, _srBtnLaunch, _srBtnPrecompile, _srBtnTest });
+
+            _srListHost = new SharpPanel { Location = new Point(20, 188), Size = new Size(938, 224) };
+            _srListView = new ListView
+            {
+                Location      = new Point(1, 1),
+                Size          = new Size(936, 222),
+                View          = View.Details,
+                FullRowSelect = true,
+                MultiSelect   = false,
+                BorderStyle   = BorderStyle.None,
+                BackColor     = Theme.BgPanelAlt,
+                ForeColor     = Theme.TextPrimary,
+                Font          = Theme.FontBody,
+                OwnerDraw     = true,
+                HeaderStyle   = ColumnHeaderStyle.Nonclickable
+            };
+            _srListView.Columns.Add(SoftRtLoc.T("col_name"), 220);
+            _srListView.Columns.Add(SoftRtLoc.T("col_type"), 140);
+            _srListView.Columns.Add(SoftRtLoc.T("col_api"), 120);
+            _srListView.Columns.Add(SoftRtLoc.T("col_status"), 110);
+            _srListView.Columns.Add(SoftRtLoc.T("col_path"), 340);
+            ApplyDarkTheme(_srListView);
+
+            _srListView.DrawColumnHeader += (s, e) =>
+            {
+                using (var br = new SolidBrush(Theme.BgHeader)) e.Graphics.FillRectangle(br, e.Bounds);
+                using (var pen = new Pen(Theme.Border, 1)) e.Graphics.DrawLine(pen, e.Bounds.Left, e.Bounds.Bottom - 1, e.Bounds.Right, e.Bounds.Bottom - 1);
+                TextRenderer.DrawText(e.Graphics, e.Header.Text.ToUpperInvariant(), Theme.FontSection,
+                    new Rectangle(e.Bounds.X + 8, e.Bounds.Y, e.Bounds.Width - 10, e.Bounds.Height),
+                    Theme.TextSecondary, TextFormatFlags.VerticalCenter | TextFormatFlags.Left | TextFormatFlags.NoPrefix);
+            };
+            _srListView.DrawItem += (s, e) => { };
+            _srListView.DrawSubItem += (s, e) =>
+            {
+                bool sel = e.Item.Selected;
+                Color bg = sel ? Theme.BgRowSel : ((e.ItemIndex % 2 == 0) ? Theme.BgPanelAlt : Theme.BgPanel);
+                using (var br = new SolidBrush(bg)) e.Graphics.FillRectangle(br, e.Bounds);
+                if (sel && e.ColumnIndex == 0)
+                    using (var ab = new SolidBrush(Theme.AmdRed)) e.Graphics.FillRectangle(ab, e.Bounds.X, e.Bounds.Y, 3, e.Bounds.Height);
+                Color fg = sel ? Color.White : Theme.TextPrimary;
+                SoftRtGameEntry g = e.Item.Tag as SoftRtGameEntry;
+                if (g != null && !sel)
+                {
+                    if (e.ColumnIndex == 1)
+                        fg = g.IsAntiCheat ? Theme.AmdRed : (g.IsMandatoryRt ? Theme.WarnAmber : Theme.TextSecondary);
+                    else if (e.ColumnIndex == 3)
+                        fg = g.IsAntiCheat ? Theme.AmdRed : (g.IsInstalled ? Theme.OkGreen : Theme.TextSecondary);
+                }
+                TextRenderer.DrawText(e.Graphics, e.SubItem.Text, Theme.FontBody,
+                    new Rectangle(e.Bounds.X + 8, e.Bounds.Y, e.Bounds.Width - 10, e.Bounds.Height),
+                    fg, TextFormatFlags.VerticalCenter | TextFormatFlags.Left | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
+            };
+            _srListView.DoubleClick += OnSoftRtToggleSelected;
+            _srListHost.Controls.Add(_srListView);
+
+            _srLogBox = new SharpPanel { Location = new Point(20, 422), Size = new Size(938, 108), BackColor = Theme.BgInput };
+            _srTxtLog = new TextBox
+            {
+                Location    = new Point(10, 8),
+                Size        = new Size(918, 92),
+                Multiline   = true,
+                ReadOnly    = true,
+                ScrollBars  = ScrollBars.Vertical,
+                BackColor   = Theme.BgInput,
+                ForeColor   = Color.FromArgb(208, 208, 208),
+                BorderStyle = BorderStyle.None,
+                Font        = Theme.FontMono,
+                Text        = "BC160-SoftRT v0.9.1 (Layer v0.9.3) — " + (SoftRtManager.HasPayload(_local != null ? _local.InstallDir : "") ? "Payload OK" : "Data\\SoftRT missing") + "\r\n"
+            };
+            _srLogBox.Controls.Add(_srTxtLog);
+
+            _pageSoftRt.Controls.AddRange(new Control[] { _srBannerCard, _srActionBar, _srListHost, _srLogBox });
+            host.Controls.Add(_pageSoftRt);
+            LayoutSoftRtPage();
+        }
+
+        private void LayoutSoftRtPage()
+        {
+            if (_pageSoftRt == null || _srBannerCard == null) return;
+            int sw = _pageSoftRt.Width;
+            int sh = _pageSoftRt.Height;
+            int m = 20, topM = 12, botM = 12;
+            int availW = Math.Max(520, sw - m * 2);
+
+            _srBannerCard.Bounds = new Rectangle(m, topM, availW, 108);
+            int rightColW = 258;
+            int rightX = availW - rightColW - 14;
+            int textW = Math.Max(220, rightX - 28);
+            _srDesc.Bounds          = new Rectangle(16, 38, textW, 34);
+            _srLblGlobalWarn.Bounds = new Rectangle(16, 74, textW, 28);
+            _srLblQuality.Location  = new Point(rightX, 16);
+            _srCmbQuality.Bounds    = new Rectangle(rightX + 68, 13, Math.Max(120, rightColW - 68), 24);
+            _srLblGlobal.Bounds     = new Rectangle(rightX, 56, rightColW - 52, 22);
+            _srTogGlobal.Location   = new Point(availW - 56, 54);
+
+            int actY = topM + 108 + 8;
+            _srActionBar.Bounds = new Rectangle(m, actY, availW, 48);
+            FlatButton[] btns = { _srBtnScan, _srBtnAdd, _srBtnToggle, _srBtnLaunch, _srBtnPrecompile, _srBtnTest };
+            int bGap = 8;
+            int bAvail = availW - 20 - bGap * (btns.Length - 1);
+            double[] bp = { 0.21, 0.15, 0.13, 0.19, 0.15, 0.17 };
+            int bx = 10;
+            for (int i = 0; i < btns.Length; i++)
+            {
+                int bw = (i == btns.Length - 1) ? Math.Max(80, availW - 10 - bx) : Math.Max(80, (int)Math.Round(bAvail * bp[i]));
+                btns[i].Bounds = new Rectangle(bx, 8, bw, 32);
+                bx += bw + bGap;
+            }
+
+            int listY = actY + 48 + 8;
+            int logH = Math.Max(86, Math.Min(155, (int)((sh - listY - botM) * 0.27)));
+            int logY = sh - botM - logH;
+            _srLogBox.Bounds = new Rectangle(m, logY, availW, logH);
+            _srTxtLog.Bounds = new Rectangle(10, 8, Math.Max(120, availW - 20), Math.Max(46, logH - 16));
+
+            int listH = Math.Max(110, logY - 8 - listY);
+            _srListHost.Bounds = new Rectangle(m, listY, availW, listH);
+            _srListView.Bounds = new Rectangle(1, 1, Math.Max(220, availW - 2), Math.Max(80, listH - 2));
+            if (_srListView.Columns.Count >= 5)
+            {
+                int cw = Math.Max(480, _srListView.ClientSize.Width);
+                double[] cp = { 0.24, 0.15, 0.13, 0.12, 0.36 };
+                int used = 0;
+                for (int i = 0; i < 5; i++)
+                {
+                    int colW = (i == 4) ? Math.Max(100, cw - used) : Math.Max(70, (int)Math.Round(cw * cp[i]));
+                    _srListView.Columns[i].Width = colW;
+                    used += colW;
+                }
+            }
+        }
+
+        private void RefreshSoftRtLocalization()
+        {
+            if (_subTabSoftRt != null) _subTabSoftRt.Text = SoftRtLoc.T("subtab");
+            if (_srBadge != null) _srBadge.Text = SoftRtLoc.T("badge");
+            if (_srTitle != null) _srTitle.Text = SoftRtLoc.T("title");
+            if (_srDesc != null) _srDesc.Text = SoftRtLoc.T("desc");
+            if (_srLblQuality != null) _srLblQuality.Text = SoftRtLoc.T("quality");
+            if (_srLblGlobal != null) _srLblGlobal.Text = SoftRtLoc.T("global_layer");
+            if (_srLblGlobalWarn != null) _srLblGlobalWarn.Text = SoftRtLoc.T("global_warn");
+            if (_srBtnScan != null) _srBtnScan.Text = SoftRtLoc.T("btn_scan");
+            if (_srBtnAdd != null) _srBtnAdd.Text = SoftRtLoc.T("btn_add");
+            if (_srBtnToggle != null) _srBtnToggle.Text = SoftRtLoc.T("btn_toggle");
+            if (_srBtnLaunch != null) _srBtnLaunch.Text = SoftRtLoc.T("btn_launch");
+            if (_srBtnPrecompile != null) _srBtnPrecompile.Text = SoftRtLoc.T("btn_precompile");
+            if (_srBtnTest != null) _srBtnTest.Text = SoftRtLoc.T("btn_test");
+            if (_srListView != null && _srListView.Columns.Count >= 5)
+            {
+                _srListView.Columns[0].Text = SoftRtLoc.T("col_name");
+                _srListView.Columns[1].Text = SoftRtLoc.T("col_type");
+                _srListView.Columns[2].Text = SoftRtLoc.T("col_api");
+                _srListView.Columns[3].Text = SoftRtLoc.T("col_status");
+                _srListView.Columns[4].Text = SoftRtLoc.T("col_path");
+                RenderSoftRtList();
+            }
+        }
+
+        private void AppendSoftRtLog(string line)
+        {
+            if (_srTxtLog == null || _srTxtLog.IsDisposed) return;
+            if (InvokeRequired) { try { BeginInvoke((Action)(() => AppendSoftRtLog(line))); } catch { } return; }
+            if (_srTxtLog.TextLength > 24000) _srTxtLog.Text = _srTxtLog.Text.Substring(_srTxtLog.TextLength - 12000);
+            _srTxtLog.AppendText(line + "\r\n");
+            _srTxtLog.SelectionStart = _srTxtLog.TextLength;
+            _srTxtLog.ScrollToCaret();
+        }
+
+        private async Task RunSoftRtScanAsync(bool autoEnableMandatory)
+        {
+            if (_srBusy) return;
+            _srBusy = true;
+            if (_srBtnScan != null) _srBtnScan.Enabled = false;
+            try
+            {
+                string idir = _local != null ? _local.InstallDir : "";
+                List<string> autoEnabled = new List<string>();
+                var found = await Task.Run(() => SoftRtManager.ScanGamesAndAutoEnable(idir, autoEnableMandatory, AppendSoftRtLog, out autoEnabled));
+                _srGames = found;
+                RenderSoftRtList();
+                if (autoEnabled.Count > 0 && _tray != null)
+                    _tray.ShowBalloonTip(4500, SoftRtLoc.T("toast_auto_title"), SoftRtLoc.T("toast_auto_msg") + string.Join(", ", autoEnabled.ToArray()), ToolTipIcon.Info);
+            }
+            catch (Exception ex) { AppendSoftRtLog("[ERROR] " + ex.Message); }
+            finally
+            {
+                _srBusy = false;
+                if (_srBtnScan != null) _srBtnScan.Enabled = true;
+            }
+        }
+
+        private void RenderSoftRtList()
+        {
+            if (_srListView == null || _srListView.IsDisposed) return;
+            _srListView.BeginUpdate();
+            _srListView.Items.Clear();
+            foreach (var g in _srGames)
+            {
+                string typeStr = g.IsAntiCheat ? SoftRtLoc.T("type_ac") : (g.IsMandatoryRt ? SoftRtLoc.T("type_auto") : SoftRtLoc.T("type_exp"));
+                string apiStr = g.ApiMode == SoftRtApiMode.VulkanOnly ? "Vulkan" : "DX12 -> VKD3D";
+                string stStr;
+                if (g.Status == "SkippedAC") stStr = SoftRtLoc.T("st_ac");
+                else if (g.Status == "AutoOn") stStr = SoftRtLoc.T("st_auto_on");
+                else if (g.Status == "Enabled") stStr = SoftRtLoc.T("st_on");
+                else if (g.Status == "DisabledByUser") stStr = SoftRtLoc.T("st_disabled_user");
+                else stStr = SoftRtLoc.T("st_off");
+                var lvi = new ListViewItem(new[] { g.Name, typeStr, apiStr, stStr, g.ExePath }) { Tag = g };
+                _srListView.Items.Add(lvi);
+            }
+            _srListView.EndUpdate();
+        }
+
+        private SoftRtGameEntry GetSelectedSoftRtGame()
+        {
+            if (_srListView == null || _srListView.SelectedItems.Count == 0) return null;
+            return _srListView.SelectedItems[0].Tag as SoftRtGameEntry;
+        }
+
+        private void OnSoftRtAddGameClick(object sender, EventArgs e)
+        {
+            using (var ofd = new OpenFileDialog { Filter = "Game EXE (*.exe)|*.exe", Title = SoftRtLoc.T("btn_add") })
+            {
+                if (ofd.ShowDialog(this) != DialogResult.OK) return;
+                var entry = SoftRtManager.AddManualPath(ofd.FileName, _local != null ? _local.InstallDir : "", AppendSoftRtLog);
+                if (entry == null) return;
+                _srGames.RemoveAll(x => string.Equals(x.ExePath, entry.ExePath, StringComparison.OrdinalIgnoreCase));
+                _srGames.Insert(0, entry);
+                RenderSoftRtList();
+                AppendSoftRtLog("[ADDED] " + entry.Name + " (" + entry.ApiReason + ")");
+            }
+        }
+
+        private void OnSoftRtToggleSelected(object sender, EventArgs e)
+        {
+            var g = GetSelectedSoftRtGame();
+            if (g == null) { AppendSoftRtLog("[INFO] " + SoftRtLoc.T("no_selection")); return; }
+            if (g.IsAntiCheat) { AppendSoftRtLog("[BLOCKED] " + SoftRtLoc.T("ac_blocked")); return; }
+            try
+            {
+                if (g.IsInstalled) SoftRtManager.UninstallFromGame(g, AppendSoftRtLog);
+                else SoftRtManager.InstallToGame(g, _local != null ? _local.InstallDir : "", SoftRtManager.LoadState(), AppendSoftRtLog);
+                RenderSoftRtList();
+            }
+            catch (Exception ex) { AppendSoftRtLog("[ERROR] " + ex.Message); }
+        }
+
+        private void OnSoftRtLaunchSelected(object sender, EventArgs e)
+        {
+            var g = GetSelectedSoftRtGame();
+            if (g == null) { AppendSoftRtLog("[INFO] " + SoftRtLoc.T("no_selection")); return; }
+            if (g.IsAntiCheat) { AppendSoftRtLog("[BLOCKED] " + SoftRtLoc.T("ac_blocked")); return; }
+            string idir = _local != null ? _local.InstallDir : "";
+            var st = SoftRtManager.LoadState();
+            Task.Run(() =>
+            {
+                try { SoftRtManager.LaunchGame(g, idir, st, AppendSoftRtLog); }
+                catch (Exception ex) { AppendSoftRtLog("[ERROR] " + ex.Message); }
+                try { BeginInvoke((Action)RenderSoftRtList); } catch { }
+            });
+        }
+
+        private async Task RunSoftRtPrecompileAsync()
+        {
+            if (_srBtnPrecompile != null) _srBtnPrecompile.Enabled = false;
+            try
+            {
+                string idir = _local != null ? _local.InstallDir : "";
+                await Task.Run(() => SoftRtManager.RunPrecompile(idir, AppendSoftRtLog));
+            }
+            catch (Exception ex) { AppendSoftRtLog("[ERROR] " + ex.Message); }
+            finally { if (_srBtnPrecompile != null) _srBtnPrecompile.Enabled = true; }
         }
 
         // =====================================================================
@@ -3797,10 +4273,10 @@ namespace BC160Updater
             _toolsCardMaint.Controls.Add(K(new Label { Font = Theme.FontSection, ForeColor = Theme.TextSecondary, Location = new Point(16, 12), AutoSize = true }, "card_maint"));
 
             _toolsMaintRows.Clear();
-            AddToolRowK(_toolsCardMaint, "tool_audio_desc",  "tool_audio_btn",  42,  true,  () => LaunchAudioTool());
-            AddToolRowK(_toolsCardMaint, "tool_repair_desc", "tool_repair_btn", 98,  false, async () => await RunToolActionAsync("RepairAdrenalin"));
-            AddToolRowK(_toolsCardMaint, "tool_inst_desc",   "tool_inst_btn",   154, false, () => LaunchInstallerExe());
-            AddToolRowK(_toolsCardMaint, "tool_wipe_desc",   "tool_wipe_btn",   210, false, async () =>
+            AddToolRowK(_toolsCardMaint, "tool_audio_desc",  "tool_audio_btn",  36,  true,  () => LaunchAudioTool());
+            AddToolRowK(_toolsCardMaint, "tool_repair_desc", "tool_repair_btn", 86,  false, async () => await RunToolActionAsync("RepairAdrenalin"));
+            AddToolRowK(_toolsCardMaint, "tool_inst_desc",   "tool_inst_btn",   136, false, () => LaunchInstallerExe());
+            AddToolRowK(_toolsCardMaint, "tool_wipe_desc",   "tool_wipe_btn",   186, false, async () =>
             {
                 if (MessageBox.Show(RLoc.T("msg_wipe_q"), Loc.T("tool_wipe_btn"), MessageBoxButtons.YesNo, MessageBoxIcon.Warning) == DialogResult.Yes)
                     await RunToolActionAsync("CleanAmdOnly");
@@ -3837,19 +4313,34 @@ namespace BC160Updater
             _btnToolAddGame.Click   += async (s, e) => await AddManualFsr4GameAsync();
             _toolsCardFsr.Controls.AddRange(new Control[] { _btnToolFsrNavi12, _btnToolFsrLite, _btnToolFsrFull, _btnToolFsrStock, _btnToolScanGames, _btnToolAddGame });
 
+            // SPPT Power / Voltage profile strip (Stock 1570 / Undervolt 1570 @ 850 mV / OC 1800 / VBIOS)
+            _toolsCardSppt = new SharpPanel { Location = new Point(20, 358), Size = new Size(938, 76) };
+            _lblSpptHeader = new Label { Text = "SPPT", Font = Theme.FontSection, ForeColor = Theme.TextSecondary, Location = new Point(16, 10), AutoSize = true, UseMnemonic = false };
+            _toolsCardSppt.Controls.Add(_lblSpptHeader);
+
+            _btnToolSpptSafe = new FlatButton { Text = "STOCK (1570 / 1000 mV)", Location = new Point(16, 34), Size = new Size(220, 32) };
+            _btnToolSpptSafe.Click += async (s, e) => await SwitchSpptProfileAsync("safe", "SetSpptSafe");
+            _btnToolSpptUv   = new FlatButton { Text = "UNDERVOLT (1570 / 850 mV)", Location = new Point(244, 34), Size = new Size(220, 32) };
+            _btnToolSpptUv.Click   += async (s, e) => await SwitchSpptProfileAsync("undervolt", "SetSpptUndervolt");
+            _btnToolSpptOc   = new FlatButton { Text = "OC (1800 / 1100 mV)", Location = new Point(472, 34), Size = new Size(220, 32) };
+            _btnToolSpptOc.Click   += async (s, e) => await SwitchSpptProfileAsync("oc", "SetSpptOc");
+            _btnToolSpptNone = new FlatButton { Text = "VBIOS (NO SPPT)", Location = new Point(700, 34), Size = new Size(220, 32) };
+            _btnToolSpptNone.Click += async (s, e) => await SwitchSpptProfileAsync("none", "SetSpptNone");
+            _toolsCardSppt.Controls.AddRange(new Control[] { _btnToolSpptSafe, _btnToolSpptUv, _btnToolSpptOc, _btnToolSpptNone });
+
             // Bottom live log for Tools
             _lblToolsStatus = K(new Label
             {
                 Font      = Theme.FontMono,
                 ForeColor = Theme.TextSecondary,
-                Location  = new Point(20, 390),
+                Location  = new Point(20, 442),
                 Size      = new Size(938, 20)
             }, "tools_log_ready");
-            _toolsLogBox = new SharpPanel { Location = new Point(20, 414), Size = new Size(938, 110), BackColor = Theme.BgInput };
+            _toolsLogBox = new SharpPanel { Location = new Point(20, 464), Size = new Size(938, 66), BackColor = Theme.BgInput };
             _txtToolsLog = K(new TextBox
             {
-                Location    = new Point(10, 8),
-                Size        = new Size(918, 94),
+                Location    = new Point(10, 6),
+                Size        = new Size(918, 54),
                 Multiline   = true,
                 ReadOnly    = true,
                 ScrollBars  = ScrollBars.Vertical,
@@ -3861,7 +4352,7 @@ namespace BC160Updater
             ApplyDarkTheme(_txtToolsLog);
             _toolsLogBox.Controls.Add(_txtToolsLog);
 
-            _pageTools.Controls.AddRange(new Control[] { _toolsCardMaint, _toolsCardModes, _toolsCardFsr, _lblToolsStatus, _toolsLogBox });
+            _pageTools.Controls.AddRange(new Control[] { _toolsCardMaint, _toolsCardModes, _toolsCardFsr, _toolsCardSppt, _lblToolsStatus, _toolsLogBox });
             host.Controls.Add(_pageTools);
         }
 
@@ -3927,6 +4418,16 @@ namespace BC160Updater
                 _btnToolFsrStock.IsPrimary = (m == "stock"); _btnToolFsrStock.Invalidate();
                 _lblFsrHeader.Text = Loc.T("fsr_hdr") + (_local.Fsr4Mode ?? Loc.T("off"));
             }
+            if (_btnToolSpptSafe != null)
+            {
+                string sm = _local.SpptMode ?? "none";
+                _btnToolSpptSafe.IsPrimary = (sm == "safe");      _btnToolSpptSafe.Invalidate();
+                _btnToolSpptUv.IsPrimary   = (sm == "undervolt"); _btnToolSpptUv.Invalidate();
+                _btnToolSpptOc.IsPrimary   = (sm == "oc");        _btnToolSpptOc.Invalidate();
+                _btnToolSpptNone.IsPrimary = (sm == "none");      _btnToolSpptNone.Invalidate();
+                _lblSpptHeader.Text = "SPPT — " + (_local.SpptSummary ?? "VBIOS");
+                _lblSpptHeader.ForeColor = _local.SpptIsOc ? Theme.WarnAmber : (_local.SpptIsUv ? Theme.OkGreen : Theme.TextSecondary);
+            }
         }
 
         private static void SetDynVisual(AdrenalinToggle t, Label st, bool active, string onText, string offText)
@@ -3941,8 +4442,28 @@ namespace BC160Updater
         {
             foreach (var t in new[] { _dtHybrid, _dtMpo, _dtBootWake })
                 if (t != null) t.Enabled = en;
-            foreach (var b in new[] { _btnToolFsrNavi12, _btnToolFsrLite, _btnToolFsrFull, _btnToolFsrStock, _btnToolScanGames, _btnToolAddGame, _btnVerifyEac, _btnVerifyDiag })
+            foreach (var b in new[] { _btnToolFsrNavi12, _btnToolFsrLite, _btnToolFsrFull, _btnToolFsrStock, _btnToolScanGames, _btnToolAddGame, _btnToolSpptSafe, _btnToolSpptUv, _btnToolSpptOc, _btnToolSpptNone, _btnVerifyEac, _btnVerifyDiag })
                 if (b != null) b.Enabled = en;
+        }
+
+        private async Task SwitchSpptProfileAsync(string profile, string guiAction)
+        {
+            if (_isBusy) return;
+            _txtToolsLog.Clear();
+            _lblToolsStatus.ForeColor = Theme.WarnAmber;
+            _lblToolsStatus.Text = RLoc.F("st_running", guiAction);
+            bool ok = false;
+            string outTxt = await Task.Run(() =>
+            {
+                string act = guiAction;
+                return AiAgentToolbox.ExecuteFixTool(
+                    new AiProposedFix { Name = "set_sppt_profile", Args = new Dictionary<string, object> { { "profile", profile } } },
+                    _local, PsLang, out ok);
+            });
+            _txtToolsLog.AppendText(outTxt + "\r\n");
+            RefreshLocalState();
+            _lblToolsStatus.ForeColor = ok ? Theme.OkGreen : Theme.WarnAmber;
+            _lblToolsStatus.Text = ok ? RLoc.F("st_applied", guiAction) : RLoc.F("st_exit_code", -1);
         }
 
         private async Task RunToolActionAsync(string actionName)
@@ -4830,6 +5351,23 @@ namespace BC160Updater
                         return;
                     }
 
+                    // Show live GitHub repo checks executed server-side on Vercel (transparent activity card)
+                    if (turn.ServerToolsUsed != null && turn.ServerToolsUsed.Count > 0)
+                    {
+                        var ghCard = new UiChatEntry
+                        {
+                            Kind         = "activity",
+                            Title        = "GitHub: Ex1ze4456/AMD-BC160-Driver-All-in-One",
+                            Status       = "done",
+                            Timestamp    = DateTime.Now.ToString("HH:mm"),
+                            AnimProgress = 0f
+                        };
+                        foreach (var stName in turn.ServerToolsUsed)
+                            ghCard.Steps.Add("OK|" + stName);
+                        _activeChat.UiEntries.Add(ghCard);
+                        _chatFeed.NotifyEntriesChanged(true);
+                    }
+
                     // Store assistant reply in API history
                     if (!string.IsNullOrWhiteSpace(turn.Reply))
                         _activeChat.ApiHistory.Add(new AiChatMsg { Role = "assistant", Text = turn.Reply });
@@ -5242,7 +5780,8 @@ namespace BC160Updater
             AddKvRow(_kvConfigPanel, Loc.T("ver_umd"),  _local.UmdVersion, 3);
             AddKvRow(_kvConfigPanel, Loc.T("ver_fsr"),  _local.Fsr4Mode, 4, _local.Fsr4Mode.Contains("FSR 4") ? Theme.OkGreen : Theme.TextPrimary);
             AddKvRow(_kvConfigPanel, Loc.T("ver_key"),  string.IsNullOrEmpty(_local.BcKeyIndex) ? Loc.T("val_notinst") : ("BC-160 [" + _local.BcKeyIndex + "]"), 5);
-            AddKvRow(_kvConfigPanel, Loc.T("ver_sppt"), _local.SpptBytes >= 1000 ? (_local.SpptBytes + " B") : "VBIOS", 6);
+            Color spptCol = _local.SpptIsOc ? Theme.WarnAmber : (_local.SpptIsUv ? Theme.OkGreen : Theme.TextPrimary);
+            AddKvRow(_kvConfigPanel, Loc.T("ver_sppt"), _local.SpptBytes >= 1000 ? _local.SpptShortLabel : "VBIOS", 6, spptCol);
             AddKvRow(_kvConfigPanel, Loc.T("ver_dp"),   _local.HybridModeActive ? "Hybrid" : (_local.DceVm == 1 ? "Mini-DP (DCEVM)" : "Standard"), 7, Theme.OkGreen);
             LayoutKvRows(_kvConfigPanel);
             _kvConfigPanel.ResumeLayout(true);
@@ -5251,7 +5790,7 @@ namespace BC160Updater
             if (_lblAiSysSummary != null)
             {
                 string topo = _local.HybridModeActive ? "Hybrid" : (_local.DceVm == 1 ? "Mini-DP" : "Standard");
-                _lblAiSysSummary.Text = "v" + _local.PackageVersion + " | KMD " + _local.DriverVer + "\r\n" + topo + " | " + _local.Fsr4Mode;
+                _lblAiSysSummary.Text = "v" + _local.PackageVersion + " | " + _local.SpptShortLabel + "\r\n" + topo + " | " + _local.Fsr4Mode;
             }
 
             var sb = new StringBuilder();
@@ -5263,7 +5802,16 @@ namespace BC160Updater
             sb.AppendLine("  Package          : v" + _local.PackageVersion + " (" + _local.Edition + ")");
             sb.AppendLine("  UMD              : " + _local.UmdVersion);
             sb.AppendLine("  FSR 4            : " + _local.Fsr4Mode);
-            sb.AppendLine("  SPPT             : " + (_local.SpptBytes >= 1000 ? (_local.SpptBytes + " B") : "VBIOS"));
+            sb.AppendLine("  SPPT             : " + (_local.SpptBytes >= 1000 ? (_local.SpptSummary + " (" + _local.SpptBytes + " B)") : "VBIOS"));
+            if (!string.IsNullOrEmpty(_local.BcKeyPath))
+            {
+                var spDet = SpptInspector.Inspect(_local.BcKeyPath);
+                if (spDet.Present && spDet.GfxMaxMhz > 0)
+                {
+                    sb.AppendLine("  SPPT Detail      :");
+                    sb.AppendLine(spDet.FormatDetailedReport());
+                }
+            }
             sb.AppendLine("  Flags            : DceVm=" + (_local.DceVm >= 0 ? _local.DceVm.ToString() : "-") + " | BACO=" + (_local.BacoSupport >= 0 ? _local.BacoSupport.ToString() : "-") + " | GfxOff=" + (_local.GfxOffControl >= 0 ? _local.GfxOffControl.ToString() : "-") + " | BackStore=" + (_local.BackingStore >= 0 ? _local.BackingStore.ToString() : "-") + " | KMD_Tdr=" + (_local.KmdTdrDelay >= 0 ? _local.KmdTdrDelay.ToString() : "-"));
             if (!string.IsNullOrEmpty(_local.LegacyNvidia))
                 sb.AppendLine("  [!] NVIDIA <470  : " + _local.LegacyNvidia);

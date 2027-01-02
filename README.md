@@ -13,14 +13,16 @@
 
 ## Русский
 
-### Скачать (`v4.2.7`)
+### Скачать (`v4.2.8`)
 
-**[BC160-WHQL-AllInOne-26.12.1-Native-v4.2.7.7z](https://github.com/Ex1ze4456/AMD-BC160-Driver-All-in-One/releases/download/v4.2.7/BC160-WHQL-AllInOne-26.12.1-Native-v4.2.7.7z)** *(~985 МБ — всё в одном архиве)*
+**[BC160-WHQL-AllInOne-26.12.1-Native-v4.2.8.7z](https://github.com/Ex1ze4456/AMD-BC160-Driver-All-in-One/releases/download/v4.2.8/BC160-WHQL-AllInOne-26.12.1-Native-v4.2.8.7z)** *(~986 МБ — всё в одном архиве)*
 
 Что внутри:
 - **AMD Adrenalin 26.12.1 (WHQL)** — без тестового режима и Radeon.ID, рабочая панель Adrenalin, разгон, полный **OpenCL / HIP / Vulkan**, стабильные частоты в нагрузке, фикс чёрного экрана в простое на Mini-DP (`PP_GfxOffControl=0`), **фикс зависаний Intel UHD / Hybrid SDMA (`KMD_BackingStoreMgrEnabled=0` + анти-дедлок движка копирования SDMA)**, **MSI-Mode** (минимум DPC-задержек), **Shader Cache Always On** (меньше статтеров), поддержка и проверка реального **ReBAR / SAM (BAR0)**, нативный статус **FSR 4 (`UPSCALE UPGRADE`)** и задержка **Anti-Lag 2** в оверлее, авто-разблокировка прав реестра (фикс белого экрана / SPPT). Карта отображается как **AMD BC-160**.
 - **Обновлённый интерфейс `AMD BC-160 Software` (`BC160_Updater.exe`)** — разгруженная шапка из 5 вкладок (`Обновления`, `Инструменты` [с подвкладками `Утилиты`, `Проверка ПК`, `Бэкапы`, `Аудит`], `Система`, `Поддержка`, `Языки`), свободное изменение размера окна за края/углы и полноэкранный режим (`□` / двойной клик по шапке / `F11`) с адаптивной вёрсткой всех вкладок и 11 языками.
-- **Встроенная ИИ-поддержка (вкладка «ПОДДЕРЖКА», все 11 языков)** — интерактивный помощник в `AMD BC-160 Software`: сам проверяет драйвер, BIOS/ReBAR/PCIe, реестр, подписи и журналы Windows, предлагает безопасные фиксы в 1 клик (с подтверждением), отвечает строго на языке приложения (11 языков), хранит историю чатов, имеет окно проверки приватности/открытого кода (живой просмотр отправленного JSON + ссылки на GitHub) и автоматически передаёт подтверждённые баги драйвера разработчику.
+- **Экспериментальный SoftRT (`BC160-SoftRT v0.9.1` / Layer `v0.9.3`, `Инструменты → SOFTRT (БЕТА)`)** — программная эмуляция Ray Tracing на RDNA 1 / Navi 12 без RT-ядер. Автоматически находит и включает per-game эмуляцию для **DOOM: The Dark Ages** и **Indiana Jones and the Great Circle**; для остальных игр (Vulkan или DX12 через встроенный VKD3D-Proton + DXVK) — строго экспериментально по выбору пользователя. Игры с античитами всегда пропускаются, глобальный слой HKCU вынесен в отдельный переключатель с предупреждением.
+- **Профиль андервольта SPPT (`1570 МГц / 850 мВ`)** — стабильный пресет `bc160_undervolt_sppt.bin` (сток-частота ядра при 850 мВ, 175 Вт): переключение **Stock / Undervolt / OC** прямо в установщике и **Stock / Undervolt / OC / VBIOS** в `AMD BC-160 Software` (`Инструменты → Утилиты`).
+- **Встроенная ИИ-поддержка (вкладка «ПОДДЕРЖКА», все 11 языков)** — интерактивный помощник в `AMD BC-160 Software`: **бинарный парсер SPPT Navi 10/12** (видит реальный разгон/андервольт Core/HBM2/SoC, мВ и PPT/TDC), полная телеметрия ПК (CPU, RAM, матплата/BIOS, диски, pagefile, режим экрана), **прямой доступ к живому репозиторию GitHub** (релизы, коммиты, issues, manifest), безопасные фиксы в 1 клик (включая переключение SPPT-профилей), окно проверки приватности/открытого кода и авто-передача подтверждённых багов разработчику.
 - **Вторая карта или встройка AMD** — AM5 (Ryzen 7000/9000) и RDNA 1/2 работают сразу; для AM4 Vega (2200G–5700G), RX Vega, RX 400/500, R7/R9/HD 7000, AM5 8000G и RX 7000/9000 установщик сам докачивает официальный WHQL-драйвер из Microsoft Catalog и ставит его параллельно.
 - **Авто-FSR 4.1.2 (без трея)** — новый режим **FSR 4.1.2 Navi 12** (оптимизирован под BC-160, быстрее стокового Lite на ~0.4 мс в 1080p и ~1.3 мс в 4K без пропуска кадров) + переключение на стоковые **Lite / Full** в установщике и AMD BC-160 Software. Онлайн-игры с античитами пропускаются, системный WHQL-драйвер не меняется.
 - **Установщик (`BC160_Installer.exe`) и AMD BC-160 Software (`BC160_Updater.exe`)** — 11 языков (RU, EN, UK, ZH, JA, KO, ES, PT-BR, TR, DE, FR), проверка ПК, обновления, встроенная поддержка, бэкапы с откатом в 1 клик и аудит подписей.
@@ -98,14 +100,16 @@ sudo reboot
 
 ## English
 
-### Download (`v4.2.7`)
+### Download (`v4.2.8`)
 
-**[BC160-WHQL-AllInOne-26.12.1-Native-v4.2.7.7z](https://github.com/Ex1ze4456/AMD-BC160-Driver-All-in-One/releases/download/v4.2.7/BC160-WHQL-AllInOne-26.12.1-Native-v4.2.7.7z)** *(~985 MB — all-in-one archive)*
+**[BC160-WHQL-AllInOne-26.12.1-Native-v4.2.8.7z](https://github.com/Ex1ze4456/AMD-BC160-Driver-All-in-One/releases/download/v4.2.8/BC160-WHQL-AllInOne-26.12.1-Native-v4.2.8.7z)** *(~986 MB — all-in-one archive)*
 
 Included:
 - **AMD Adrenalin 26.12.1 (WHQL)** — no Test Signing, no Radeon.ID, working Adrenalin panel, tuning, full **OpenCL / HIP / Vulkan**, stable clocks under load, Mini-DP idle black-screen fix (`PP_GfxOffControl=0`), **Intel UHD / Hybrid SDMA anti-deadlock fix (`KMD_BackingStoreMgrEnabled=0` + SDMA copy-engine stability)**, **MSI-Mode** (lower DPC latency), **Shader Cache Always On** (less stutter), **ReBAR / SAM (BAR0)** support & detection, native **FSR 4 (`UPSCALE UPGRADE`)** status and **Anti-Lag 2** latency in overlay, and automatic GPU registry ACL unlock (white-screen / SPPT fix). Adapter name: **AMD BC-160**.
 - **Redesigned `AMD BC-160 Software` (`BC160_Updater.exe`)** — de-cluttered 5-tab top navigation (`Updates`, `Tools` [with `Utilities`, `Readiness`, `Backups`, `Audit` sub-tabs], `System`, `Support`, `Language`), full edge/corner window resizing, and Maximize / Full-Screen (`□` / header double-click / `F11`) with responsive layouts across all 11 languages.
-- **Built-in AI Support (SUPPORT tab, all 11 languages)** — interactive diagnostics assistant inside `AMD BC-160 Software`: automatically inspects your driver, BIOS/ReBAR/PCIe, registry, signatures, and Windows Event Logs, offers 1-click safe fixes (with confirmation), responds in the app's UI language across all 11 languages, includes a built-in Privacy & Open-Source Inspector (live JSON payload preview + GitHub links), and escalates confirmed driver bugs to the developer.
+- **Experimental SoftRT (`BC160-SoftRT v0.9.1` / Layer `v0.9.3`, `Tools → SOFTRT (BETA)`)** — software Ray Tracing emulation on RDNA 1 / Navi 12 without hardware RT cores. Auto-detects and enables per-game emulation for **DOOM: The Dark Ages** and **Indiana Jones and the Great Circle**; all other discovered or manually added games (Vulkan or DX12 via bundled VKD3D-Proton + DXVK) are strictly opt-in experimental. Anti-cheat titles are always blocked, and the global HKCU Vulkan layer stays behind an explicit warning toggle.
+- **Undervolt SPPT Profile (`1570 MHz / 850 mV`)** — stable `bc160_undervolt_sppt.bin` preset (stock core clocks at 850 mV, 175 W): selectable directly inside the installer (**Stock / UV / OC**) and in `AMD BC-160 Software` (`Tools → Utilities`: **Stock / Undervolt / OC / VBIOS**).
+- **Built-in AI Support (SUPPORT tab, all 11 languages)** — interactive diagnostics assistant inside `AMD BC-160 Software`: **binary Navi 10/12 SPPT parser** (reads actual Core/HBM2/SoC clocks, voltages, PPT/TDC & OC/UV status), full PC telemetry (CPU, RAM, motherboard/BIOS, drives, pagefile, display mode), **live GitHub repository access** (releases, commits, issues, manifest), 1-click confirmed fixes (including SPPT profile switching), Privacy & Open-Source Inspector, and automatic escalation of confirmed driver bugs.
 - **Secondary AMD GPU / iGPU** — AM5 Ryzen 7000/9000 and RDNA 1/2 work out of the box; for AM4 Vega (2200G–5700G), RX Vega, RX 400/500, R7/R9/HD 7000, AM5 8000G, and RX 7000/9000 the installer fetches the matching official WHQL driver from Microsoft Update Catalog side-by-side.
 - **Zero-Tray Auto-FSR 4.1.2** — new **FSR 4.1.2 Navi 12** mode (optimized for BC-160, ~0.4 ms faster at 1080p and ~1.3 ms faster at 4K with zero frame-skip) plus instant switching to stock **Lite / Full** in the installer and AMD BC-160 Software. Online anti-cheat titles are skipped and system WHQL DriverStore files stay unmodified.
 - **Installer (`BC160_Installer.exe`) & AMD BC-160 Software (`BC160_Updater.exe`)** — 11 languages (RU, EN, UK, ZH, JA, KO, ES, PT-BR, TR, DE, FR), system readiness check, built-in support chat, updates, 1-click backups, and signature audit.
@@ -174,7 +178,12 @@ Instant language switching across Installer, `AMD BC-160 Software`, and AI Suppo
 ## Технические подробности / Technical Details
 
 <details>
-<summary>Развернуть технические детали v4.2.7 (RU)</summary>
+<summary>Развернуть технические детали v4.2.8 (RU)</summary>
+
+- **Встроенная агентская техподдержка и SPPT-инспектор (v4.2.8):**
+  - Бинарный разбор таблицы `smu_11_0_powerplay_table` (`fmt=14`, Navi 10/12) + сверка по SHA-256 встроенных профилей (`Safe Stock` `1570 / 1000 mV`, `Undervolt` `1570 / 850 mV`, `OC Unlock` `1800 / 1100 mV`, `Custom OC/UV`, `VBIOS`). Исключены ложные ответы «карта в стоке» при кастомных MPT-таблицах.
+  - Инструменты `read_sppt_and_tuning` и `set_sppt_profile` (`safe` / `undervolt` / `oc` / `none`), расширенная аппаратная сводка (CPU, DIMM/MHz, плата/BIOS, диски, commit, разрешение/Hz), адаптивная ширина ключей в карточке `SPPT`.
+  - Серверный бэкенд `/api/ai-support` подтягивает живой кэшированный (TTL 5 мин) контекст репозитория (`update_manifest.json`, 5 последних релизов, 5 коммитов `main`) и умеет вызывать `github_get_releases`, `github_list_issues` и `github_read_file` строго в пределах `Ex1ze4456/AMD-BC160-Driver-All-in-One`.
 
 - **Встроенная агентская техподдержка (вкладка «ПОДДЕРЖКА» в `BC160_Updater.exe`):**
   - Современный анимированный чат с поддержкой Markdown (заголовки, жирный текст, код-плашки, списки), потоковым выводом текста, историей нескольких чатов (`SupportChats\chats.json`) и всплывающими pop-up уведомлениями.
@@ -213,7 +222,12 @@ Instant language switching across Installer, `AMD BC-160 Software`, and AI Suppo
 </details>
 
 <details>
-<summary>Expand Technical Details v4.2.7 (EN)</summary>
+<summary>Expand Technical Details v4.2.8 (EN)</summary>
+
+- **Built-in Agentic Support & SPPT Inspector (v4.2.8):**
+  - Binary `smu_11_0_powerplay_table` parser (`fmt=14`, Navi 10/12) + SHA-256 classification (`Safe Stock` `1570 / 1000 mV`, `Undervolt` `1570 / 850 mV`, `OC Unlock` `1800 / 1100 mV`, `Custom OC/UV`, `VBIOS`), eliminating false "stock clocks" answers on custom MPT tables.
+  - Added `read_sppt_and_tuning` and `set_sppt_profile` (`safe` / `undervolt` / `oc` / `none`) tools, full hardware telemetry (CPU, DIMM/MHz, board/BIOS, drives, commit, display mode), and auto-measured KV label width in the `SPPT` status row.
+  - Server-side `/api/ai-support` injects live cached (5 min TTL) GitHub context (`update_manifest.json`, last 5 releases, last 5 commits on `main`) and supports `github_get_releases`, `github_list_issues`, and `github_read_file` locked strictly to `Ex1ze4456/AMD-BC160-Driver-All-in-One`.
 
 - **Built-in Agentic Support (SUPPORT tab in `BC160_Updater.exe`):**
   - Modern animated chat UI with rich Markdown rendering (headings, bold, inline code chips, lists), progressive text streaming, persistent multi-chat history (`SupportChats\chats.json`), and sliding pop-up toast notifications.

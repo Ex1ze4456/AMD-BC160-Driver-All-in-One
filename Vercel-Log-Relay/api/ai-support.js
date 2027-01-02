@@ -12,9 +12,12 @@
 
 const MAX_BODY_CHARS = 360_000;
 const PER_KEY_TIMEOUT_MS = 28_000;
+const GITHUB_REPO = 'Ex1ze4456/AMD-BC160-Driver-All-in-One';
+const GITHUB_CACHE_TTL_MS = 5 * 60 * 1000;
 const ipHits = new Map();
 const keyCooldown = new Map(); // keyIdx -> resumeAtMs
 let rrCursor = 0;
+let ghCache = { expiresAt: 0, summary: '' };
 
 const ALLOWED_READ_TOOLS = new Set([
   'collect_diagnostics',
@@ -22,8 +25,18 @@ const ALLOWED_READ_TOOLS = new Set([
   'read_event_log',
   'read_install_log',
   'check_running_gpu_state',
+  'read_sppt_and_tuning',
   'verify_eac',
-  'inspect_game_folder'
+  'inspect_game_folder',
+  'github_get_releases',
+  'github_list_issues',
+  'github_read_file'
+]);
+
+const SERVER_SIDE_TOOLS = new Set([
+  'github_get_releases',
+  'github_list_issues',
+  'github_read_file'
 ]);
 
 const ALLOWED_FIX_TOOLS = new Set([
@@ -38,6 +51,7 @@ const ALLOWED_FIX_TOOLS = new Set([
   'fix_second_amd',
   'fix_re9',
   'set_fsr4_mode',
+  'set_sppt_profile',
   'scan_fsr4_games',
   'clear_shader_cache',
   'restart_bc160_device',
@@ -80,8 +94,14 @@ const SYSTEM_PROMPT = `Ты — встроенный ИИ-инженер тех�
   - Вторая видеокарта AMD (AM4 Vega 2200G–5700G, RX 400/500, RX Vega, AM5 8000G, RX 7000/9000): ставится параллельно из Microsoft Catalog (инструмент fix_second_amd).
   - BIOS: Above 4G Decoding = ON, CSM = OFF. На AM5 / проблемных платах ReBAR часто лучше OFF; если ReBAR ON, проверяется BAR0 8 ГБ.
   - AM5 холодный старт Код 43: решается задачей AM5 BootWake (install_bootwake) или перезапуском устройства (restart_bc160_device).
-- Стабильность, частоты, питание:
-  - Без SPPT карта работает на майнинговом VBIOS (лимит 930 мВ / низкие частоты). Safe Stock SPPT = 1570 МГц / 1000 МГц HBM2 / 175 Вт.
+- Стабильность, частоты, питание и SPPT-профили:
+  - В снимке системы (раздел BC-160 SPPT / Clocks / Voltage / Power) теперь передаётся РЕАЛЬНО распарсенный бинарный PP_PhmSoftPowerPlayTable! НИКОГДА не предполагай, что 1674 байта = «Safe Stock». Всегда сверяйся с конкретными полями Core MHz, HBM2 MHz, SoC MHz, VddGfx Max mV, VddSoc Max mV, MVDD mV, PPT W, TDC A, Fan RPM и SHA256-профилем!
+  - Встроенные SPPT-профили:
+    - safe (Safe Stock): 1570 МГц / 1000 МГц HBM2 / 1267 МГц SoC / 1000 мВ / 175 Вт (SHA256 4021397B...)
+    - undervolt (Undervolt, рекомендуемый для всех чипов!): 1570 МГц / 1000 МГц HBM2 / 1267 МГц SoC / 850 мВ / 175 Вт (SHA256 C682F3AC...) — стабильно снижает нагрев и потребление без потери стоковой производительности.
+    - oc (OC Unlock): 1800 МГц / 1200 МГц HBM2 / 1267 МГц SoC / 1100 мВ / 190 Вт (SHA256 A4E6F79F...) — только при хорошем охлаждении.
+    - Custom MorePowerTool (любой другой хэш): обязательно честно называй пользователю точные цифры разгона/андервольта и дельту от стока (1570 / 1000 / 1000 мВ / 175 Вт)! Если есть вылеты/артефакты при разгоне или кастомном SPPT — отмечай это как возможную причину нестабильности.
+  - Без SPPT карта работает на майнинговом VBIOS (лимит 930 мВ / низкие частоты).
   - Если пользователь сам крутил агрессивный андервольт/разгон в MorePowerTool — это причина вылетов/артефактов (не баг драйвера!).
   - Ошибки WHEA-Logger (CPU/RAM/PCIe) или Kernel-Power 41 при нормальных драйверах часто указывают на БП, XMP/ОЗУ, райзер PCIe или перегрев.
 - Auto-FSR 4.1.2 (Zero-Tray):
@@ -100,15 +120,19 @@ const SYSTEM_PROMPT = `Ты — встроенный ИИ-инженер тех�
 - run_readiness_check {} — запускает BC160_Readiness (BIOS, Above 4G, CSM, ReBAR/BAR0, Secure Boot, Test Signing, GfxOff, MSI-Mode, мониторы, вторая GPU).
 - read_event_log {} — свежие ошибки System/Application Event Log за 48ч (Display, amduw23g, amdkmdag, WHEA-Logger, BugCheck, LiveKernelEvent, Application Error).
 - read_install_log {} — хвост последнего лога установки BC160_WHQL_*_Install_*.log.
-- check_running_gpu_state {} — все ключевые параметры реестра BC-160, MPO, HAGS, TdrDelay, HighPerfAdapter, UserGpuPreferences.
+- check_running_gpu_state {} — все ключевые параметры реестра BC-160 (включая активную службу amduw23g-206915-0f6fb46c и SDMA-флаги), распарсенный SPPT, MPO, HAGS, TdrDelay, HighPerfAdapter, UserGpuPreferences.
+- read_sppt_and_tuning {} — детальный разбор бинарного SPPT, WattMan/OverDrive, схемы питания, использования VRAM и полной конфигурации железа (CPU/RAM/MB/BIOS/диски).
 - verify_eac {} — аудит подписей DLL и чистоты для античитов (EAC/BE/Vanguard).
 - inspect_game_folder {"path":"C:\\Games\\..."} — проверяет папку игры на dxgi.dll/version.dll/OptiScaler/FSR4/античиты/config.ini.
+- github_get_releases {} — прямой доступ к последним релизам и полному changelog на GitHub (Ex1ze4456/AMD-BC160-Driver-All-in-One). Выполняется прямо на сервере!
+- github_list_issues {"state":"all"} — читает свежие Issues на GitHub (открытые и закрытые), чтобы сравнивать проблему с известными багами и обходами. Выполняется прямо на сервере!
+- github_read_file {"path":"README.md"} — читает любой текстовый файл из ветки main на GitHub (напр. update_manifest.json, README.md, Scripts/Install_BC160_WHQL_v3.0.ps1, Tools/BC160_Hybrid_SDMA_AB_Test.bat). Выполняется прямо на сервере!
 
 2. Инструменты ИСПРАВЛЕНИЯ (proposed_fixes) — НЕ выполняются сами, пользователю показывается кнопка «Применить». Предлагай только действительно нужные!
-- apply_hotfix {} — переприменить актуальные фиксы стабильности v4.2.x (GfxOff=0, amdgcf.dat, Hybrid/Mini-DP, OpenCL/Vulkan, Safe SPPT, MSI-Mode, ShaderCache).
-- toggle_mpo_off {} — отключить Windows MPO (OverlayTestMode=5 + DisableOverlays=1, лечит фризы Win11 Hybrid/24H2/25H2).
+- apply_hotfix {} — переприменить актуальные фиксы стабильности v4.2.x (GfxOff=0, amdgcf.dat, Hybrid/SDMA/BackingStore=0, OpenCL/Vulkan, Safe SPPT, MSI-Mode, ShaderCache).
+- toggle_mpo_off {} — отключить Windows MPO (OverlayTestMode=5 + DisableOverlays=1, лечит фризы Win11 Hybrid/24H2/25H2/26H2).
 - toggle_mpo_on {} — вернуть стоковый Windows MPO.
-- toggle_hybrid_on {} — включить Hybrid Mode для слепой BC-160.
+- toggle_hybrid_on {} — включить Hybrid Mode для слепой BC-160 (с фиксом SDMA + BackingStore=0).
 - toggle_hybrid_off {} — переключить BC-160 в режим прямого Mini-DP (DCEVM).
 - install_bootwake {} — включить авто-снятие Кода 43 при холодном старте (AM5 BootWake).
 - remove_bootwake {} — отключить AM5 BootWake.
@@ -116,6 +140,7 @@ const SYSTEM_PROMPT = `Ты — встроенный ИИ-инженер тех�
 - fix_second_amd {} — установить/починить WHQL-драйвер для второй видеокарты/встройки AMD из Microsoft Catalog.
 - fix_re9 {} — применить фикс Resident Evil Requiem (config.ini + кэш).
 - set_fsr4_mode {"mode":"navi12|lite|full|stock"} — переключить режим Auto-FSR 4.1.2 (или выключить stock для теста/античита).
+- set_sppt_profile {"profile":"safe|undervolt|oc|none"} — переключить профиль частот/напряжения SPPT (safe=1570/1000mV, undervolt=1570/850mV, oc=1800/1100mV, none=чистый VBIOS; потребуется перезагрузка).
 - scan_fsr4_games {} — пересканировать игры для Auto-FSR 4.
 - clear_shader_cache {} — очистить кэши шейдеров AMD (DxCache/GLCache/VkCache/D3DSCache).
 - restart_bc160_device {} — перезапустить устройство BC-160 через pnputil (снятие Кода 43/31).
@@ -339,7 +364,100 @@ async function callGeminiOnce(apiKey, model, contents, thinkingLevel) {
   return text;
 }
 
-function buildGeminiContents(body) {
+function githubHeaders() {
+  const h = {
+    'User-Agent': 'BC160-Support-Vercel/4.2.8',
+    'Accept': 'application/vnd.github+json'
+  };
+  if (process.env.GITHUB_TOKEN) {
+    h.Authorization = `token ${process.env.GITHUB_TOKEN.trim()}`;
+  }
+  return h;
+}
+
+async function fetchLiveRepoContext() {
+  if (Date.now() < ghCache.expiresAt && ghCache.summary) {
+    return ghCache.summary;
+  }
+  const lines = [`=== LIVE GITHUB REPO: ${GITHUB_REPO} ===`];
+  try {
+    const [mfResp, relResp, cmtResp] = await Promise.all([
+      fetch(`https://raw.githubusercontent.com/${GITHUB_REPO}/main/update_manifest.json`, { headers: githubHeaders(), signal: AbortSignal.timeout(5000) }).catch(() => null),
+      fetch(`https://api.github.com/repos/${GITHUB_REPO}/releases?per_page=5`, { headers: githubHeaders(), signal: AbortSignal.timeout(5000) }).catch(() => null),
+      fetch(`https://api.github.com/repos/${GITHUB_REPO}/commits?per_page=5`, { headers: githubHeaders(), signal: AbortSignal.timeout(5000) }).catch(() => null)
+    ]);
+
+    if (mfResp && mfResp.ok) {
+      const mf = await mfResp.json();
+      lines.push(`Latest Manifest: v${mf.latest_version || '?'} | type=${mf.update_type || '?'} | UMD=${mf.umd_version || '?'} | KMD=${mf.kmd_versions || '?'}`);
+      if (mf.changelog_ru) lines.push(`Latest Changelog: ${String(mf.changelog_ru).replace(/\s+/g, ' ').slice(0, 700)}`);
+    }
+    if (relResp && relResp.ok) {
+      const rels = await relResp.json();
+      if (Array.isArray(rels) && rels.length > 0) {
+        lines.push('Recent Releases:');
+        for (const r of rels.slice(0, 5)) {
+          lines.push(`  - ${r.tag_name} (${String(r.published_at || '').slice(0, 10)}): ${r.name || ''}`);
+        }
+      }
+    }
+    if (cmtResp && cmtResp.ok) {
+      const cmts = await cmtResp.json();
+      if (Array.isArray(cmts) && cmts.length > 0) {
+        lines.push('Recent Commits on main:');
+        for (const c of cmts.slice(0, 5)) {
+          const msg = String(c?.commit?.message || '').split('\n')[0].slice(0, 120);
+          lines.push(`  - ${String(c.sha || '').slice(0, 7)} (${String(c?.commit?.author?.date || '').slice(0, 10)}): ${msg}`);
+        }
+      }
+    }
+  } catch (e) {
+    lines.push(`[GitHub fetch note: ${e.message}]`);
+  }
+  const summary = lines.join('\n');
+  ghCache = { expiresAt: Date.now() + GITHUB_CACHE_TTL_MS, summary };
+  return summary;
+}
+
+async function executeServerGitHubTool(call) {
+  const name = call.name;
+  const args = call.args || {};
+  try {
+    if (name === 'github_get_releases') {
+      const r = await fetch(`https://api.github.com/repos/${GITHUB_REPO}/releases?per_page=8`, { headers: githubHeaders(), signal: AbortSignal.timeout(7000) });
+      if (!r.ok) return `[GitHub HTTP ${r.status}]`;
+      const rels = await r.json();
+      return (Array.isArray(rels) ? rels : []).map((x) => {
+        const assets = Array.isArray(x.assets) ? x.assets.map((a) => `${a.name} (${(a.size / 1048576).toFixed(1)} MB)`).join(', ') : '';
+        return `### ${x.tag_name} — ${x.name} (${String(x.published_at || '').slice(0, 10)})\nAssets: ${assets}\n${String(x.body || '').slice(0, 1400)}`;
+      }).join('\n\n').slice(0, 14000);
+    }
+    if (name === 'github_list_issues') {
+      const state = ['open', 'closed', 'all'].includes(String(args.state || '').toLowerCase()) ? String(args.state).toLowerCase() : 'all';
+      const r = await fetch(`https://api.github.com/repos/${GITHUB_REPO}/issues?state=${state}&per_page=15`, { headers: githubHeaders(), signal: AbortSignal.timeout(7000) });
+      if (!r.ok) return `[GitHub HTTP ${r.status}]`;
+      const items = await r.json();
+      const filtered = (Array.isArray(items) ? items : []).filter((i) => !i.pull_request);
+      if (filtered.length === 0) return 'No issues found in repository.';
+      return filtered.map((i) => `#${i.number} [${i.state}] ${i.title} (${String(i.created_at || '').slice(0, 10)})\n  ${String(i.body || '').replace(/\s+/g, ' ').slice(0, 280)}`).join('\n').slice(0, 12000);
+    }
+    if (name === 'github_read_file') {
+      const rawPath = String(args.path || '').trim().replace(/^\/+/, '').replace(/\\/g, '/');
+      if (!rawPath || rawPath.includes('..') || rawPath.includes(':') || !/^[A-Za-z0-9._\-\/]+$/.test(rawPath)) {
+        return '[Invalid repo file path]';
+      }
+      const r = await fetch(`https://raw.githubusercontent.com/${GITHUB_REPO}/main/${rawPath}`, { headers: githubHeaders(), signal: AbortSignal.timeout(7000) });
+      if (!r.ok) return `[GitHub file not found or HTTP ${r.status}: ${rawPath}]`;
+      const txt = await r.text();
+      return `=== ${rawPath} (len=${txt.length}) ===\n${txt.slice(0, 18000)}`;
+    }
+    return `[Unknown server tool: ${name}]`;
+  } catch (e) {
+    return `[GitHub tool error ${name}: ${e.message}]`;
+  }
+}
+
+function buildGeminiContents(body, repoContext) {
   const lang = String(body.lang || 'ru').trim().toLowerCase().slice(0, 12);
   const langName = LANG_NAMES[lang] || LANG_NAMES.en;
   const snapshot = String(body.system_snapshot || '').slice(0, 24_000);
@@ -347,11 +465,11 @@ function buildGeminiContents(body) {
   const messages = rawMessages.slice(-18); // keep recent context bounded
 
   const contents = [];
-  if (snapshot) {
+  if (snapshot || repoContext) {
     contents.push({
       role: 'user',
       parts: [{
-        text: `[SYSTEM_CONTEXT | ui_lang=${lang} | ui_lang_name=${langName}]\nIMPORTANT: Write "reply" and "proposed_fixes" titles/reasons strictly in ${langName} (unless user explicitly writes in a different language).\n${snapshot}\n[/SYSTEM_CONTEXT]`
+        text: `[SYSTEM_CONTEXT | ui_lang=${lang} | ui_lang_name=${langName}]\nIMPORTANT: Write "reply" and "proposed_fixes" titles/reasons strictly in ${langName} (unless user explicitly writes in a different language).\n${repoContext ? repoContext + '\n\n' : ''}${snapshot}\n[/SYSTEM_CONTEXT]`
       }]
     });
     contents.push({
@@ -408,7 +526,9 @@ export default async function handler(req, res) {
       service: 'BC-160 AI Support (Vercel)',
       model: primaryModel,
       thinking_level: thinkingLevel,
-      configured_keys: keys.length
+      configured_keys: keys.length,
+      repo_access: GITHUB_REPO,
+      sppt_profiles: ['safe', 'undervolt', 'oc', 'none']
     });
   }
 
@@ -445,7 +565,8 @@ export default async function handler(req, res) {
     return res.status(400).json({ ok: false, error: 'Missing request body' });
   }
 
-  const contents = buildGeminiContents(body);
+  const repoContext = await fetchLiveRepoContext();
+  const contents = buildGeminiContents(body, repoContext);
   if (!contents) {
     return res.status(400).json({ ok: false, error: 'Empty messages array' });
   }
@@ -453,44 +574,89 @@ export default async function handler(req, res) {
   const modelsToTry = [primaryModel, ...fallbackModels];
   const order = getOrderedKeyIndices(keys.length);
   const attempts = [];
+  const serverToolsUsed = [];
 
-  for (const model of modelsToTry) {
-    let sawModelNotFound = 0;
-    for (const idx of order) {
-      try {
-        const rawText = await callGeminiOnce(keys[idx], model, contents, thinkingLevel);
-        const parsed = extractJsonObject(rawText);
-        if (!parsed) {
-          attempts.push({ key: idx + 1, model, status: 'bad_json' });
-          continue;
-        }
-        const agent = sanitizeAgentOutput(parsed, rawText);
-        return res.status(200).json({
-          ok: true,
-          model_used: model,
-          key_slot: idx + 1,
-          attempts_count: attempts.length + 1,
-          agent
-        });
-      } catch (err) {
-        const st = err.httpStatus || (err.name === 'TimeoutError' ? 408 : 500);
-        attempts.push({ key: idx + 1, model, status: st });
-        if (st === 429) {
-          keyCooldown.set(idx, Date.now() + 60_000); // 60s cooldown on quota/rate-limit
-        } else if (st === 401 || st === 403) {
-          keyCooldown.set(idx, Date.now() + 300_000); // 5m cooldown on invalid/blocked key
-        } else if (st === 404) {
-          sawModelNotFound += 1;
-          // If the model slug itself doesn't exist on Google AI Studio, break to fallback model immediately
-          if (sawModelNotFound >= 1) break;
+  async function runOneModelCall(convContents) {
+    for (const model of modelsToTry) {
+      let sawModelNotFound = 0;
+      for (const idx of order) {
+        try {
+          const rawText = await callGeminiOnce(keys[idx], model, convContents, thinkingLevel);
+          const parsed = extractJsonObject(rawText);
+          if (!parsed) {
+            attempts.push({ key: idx + 1, model, status: 'bad_json' });
+            continue;
+          }
+          return { model, keySlot: idx + 1, agent: sanitizeAgentOutput(parsed, rawText) };
+        } catch (err) {
+          const st = err.httpStatus || (err.name === 'TimeoutError' ? 408 : 500);
+          attempts.push({ key: idx + 1, model, status: st });
+          if (st === 429) {
+            keyCooldown.set(idx, Date.now() + 60_000);
+          } else if (st === 401 || st === 403) {
+            keyCooldown.set(idx, Date.now() + 300_000);
+          } else if (st === 404) {
+            sawModelNotFound += 1;
+            if (sawModelNotFound >= 1) break;
+          }
         }
       }
     }
+    return null;
+  }
+
+  // Execute up to 2 internal server-side GitHub tool hops seamlessly before returning to client
+  let workingContents = contents;
+  for (let hop = 0; hop < 3; hop++) {
+    const resObj = await runOneModelCall(workingContents);
+    if (!resObj) {
+      return res.status(503).json({
+        ok: false,
+        error: 'Все API-ключи Google AI Studio временно недоступны или исчерпали лимит. Попробуйте позже или сохраните лог локально.',
+        tried: attempts.slice(0, 12)
+      });
+    }
+    const agent = resObj.agent;
+    const ghCalls = (agent.read_tools || []).filter((t) => SERVER_SIDE_TOOLS.has(t.name));
+    const clientCalls = (agent.read_tools || []).filter((t) => !SERVER_SIDE_TOOLS.has(t.name));
+
+    if (ghCalls.length > 0 && clientCalls.length === 0 && hop < 2) {
+      const toolOut = ['[GITHUB_TOOL_RESULTS]'];
+      for (const tc of ghCalls) {
+        serverToolsUsed.push(tc.name + (tc.args?.path ? `(${tc.args.path})` : ''));
+        const txt = await executeServerGitHubTool(tc);
+        toolOut.push(`--- ${tc.name} ---\n${txt}`);
+      }
+      toolOut.push('[/GITHUB_TOOL_RESULTS]');
+      workingContents = [
+        ...workingContents,
+        { role: 'model', parts: [{ text: JSON.stringify(agent) }] },
+        { role: 'user', parts: [{ text: toolOut.join('\n\n') }] }
+      ];
+      continue;
+    }
+
+    // If model mixed client + server calls, keep client calls for client and attach server results inline if any
+    if (ghCalls.length > 0) {
+      for (const tc of ghCalls) {
+        serverToolsUsed.push(tc.name + (tc.args?.path ? `(${tc.args.path})` : ''));
+      }
+      agent.read_tools = clientCalls;
+    }
+
+    return res.status(200).json({
+      ok: true,
+      model_used: resObj.model,
+      key_slot: resObj.keySlot,
+      attempts_count: attempts.length + 1,
+      server_tools_used: serverToolsUsed,
+      agent
+    });
   }
 
   return res.status(503).json({
     ok: false,
-    error: 'Все API-ключи Google AI Studio временно недоступны или исчерпали лимит. Попробуйте позже или сохраните лог локально.',
+    error: 'Превышено число обращений к репозиторию за один ход.',
     tried: attempts.slice(0, 12)
   });
 }
